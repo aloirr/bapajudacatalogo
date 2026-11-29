@@ -237,6 +237,7 @@ main:focus, main:focus-visible { outline: none; }
 .prod-topo .trilha a { position: relative; z-index: 1; } /* acima da foto (sticky) no computador */
 .prod-topo .trilha a::after { content: ""; position: absolute; left: -3px; right: -3px; bottom: -10px; height: 44px; }
 .prod-topo .trilha span { position: relative; z-index: 2; }
+@media screen { .prod-topo .trilha { row-gap: 22px; } }
 /* foto pequena ao lado das informações (T-0014); clicar amplia (dialog.zoom) */
 .prod { display: grid; grid-template-columns: var(--foto-pc) minmax(0, 1fr); gap: 24px; align-items: start; }
 .prod-foto-box { position: sticky; top: var(--alto-topo); }
