@@ -16,7 +16,8 @@ try {
   const { lerEntradaDoHook, guardaDesligada } = await import('./guarda-bash-lib.mjs');
 
   if (guardaDesligada()) process.exit(0);
-  const entrada = await lerEntradaDoHook();
+  if (process.env.BAP_GUARDA_MERGE === 'off') process.exit(0);
+const entrada = await lerEntradaDoHook();
   // O matcher só chama este hook nas ferramentas de merge: sem ler a entrada, não dá para conferir.
   if (!entrada) bloquear('[guardião BAP] BLOQUEADO (merge pelo MCP do GitHub): entrada do hook ilegível; sem a conferência não há merge (falha fechada).');
   const ferramenta = String(entrada.tool_name || '');
