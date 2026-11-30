@@ -29,7 +29,7 @@ Texto: "\\n" separa parágrafos e "|" separa trechos (runs); o trecho k herda a 
 
 Macros no texto e nas notas: {{cod:AMT7004}} (confere na base e escreve o código), {{oj:AMT7004}} (o OFEREÇA JUNTO
 da base), {{prod:Cubo de Roda}} (confere o PRODUTO), {{n_itens}}, {{n_produtos}}, {{n_sistemas}}, {{versao_base}},
-{{n_motivos}} e {{motivos}} (os MOTIVOS do treinamento_tipos.py, unidos por " · "; {{motivos:, }} une por ", "). Valem também
+{{n_motivos}} e {{motivos}} (os MOTIVOS do treinamento_tipos.py, unidos por " · "; {{motivos:, }} une por ", "; {{motivos:frase}} dá "Prazo ou limite, preço, ... e sem necessidade"). Valem também
 no lado "para" do "trocar" de cada slide.
 
 Travas ([PARADO]): código fora da base ou não ATIVO; "estoque" ou "R$" em qualquer texto ou nota; foto de código
@@ -198,6 +198,10 @@ class Base:
                 if arg not in set(self.df.PRODUTO):
                     parar(f'produto "{arg}" não é um PRODUTO da base')
                 return arg
+            if tipo == 'motivos' and arg == 'frase':   # "Prazo ou limite, preço, ... e sem necessidade"
+                m = treinamento_tipos.MOTIVOS
+                txt = ', '.join(m[:-1]) + ' e ' + m[-1]
+                return txt[0].upper() + txt[1:]
             if tipo == 'motivos' and arg is not None:   # {{motivos:, }}: a mesma lista, com outro separador
                 return arg.join(treinamento_tipos.MOTIVOS)
             if tipo in self.vars and arg is None:
