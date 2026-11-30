@@ -124,7 +124,7 @@ Ordem fixa, igual nos 3 originais:
 
 **Ícones:** brancos, dentro de um círculo verde. São os dos próprios originais: o gerador os tira dos 3 .pptx pelo nome (ex.: `FaWrench`).
 
-**Cores no gerador:** o texto verde sobre fundo claro sai em `#2F7D36` e o laranja sobre fundo claro em `#8A3F00`; sobre o escuro, ficam como no original. Número sobre círculo laranja sai em escuro.
+**Cores no gerador:** o texto verde sobre fundo claro sai em `#2F7D36` e o laranja sobre fundo claro em `#8A3F00`; sobre o escuro, ficam como no original. Número sobre círculo laranja sai em escuro. Na tabela, o laranja só vira `#8A3F00` com a chave `"laranja_em_tabela": true` do JSON. Hoje ela está ligada só em Baterias (T-0032 onda 2b).
 
 ## 4. O que melhorar em relação aos originais (sugestões para aprovar)
 

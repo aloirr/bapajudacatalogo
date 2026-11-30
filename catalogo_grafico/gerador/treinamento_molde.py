@@ -582,7 +582,8 @@ def corrigir_cores(slide, laranja_em_tabela=False):
     formas = list(slide.shapes)
     for sh in formas:
         if getattr(sh, 'has_table', False) and sh.has_table:
-            # tabela: fundo claro; texto vermelho vira laranja-escuro (MC-0024); cabeçalho fica como está
+            # tabela: fundo claro; texto vermelho vira laranja-escuro (MC-0024) e, com laranja_em_tabela, o laranja
+            # (accent2) também; cabeçalho fica como está
             for clr in sh._element.iter(A + 'schemeClr'):
                 pai = clr.getparent()
                 if clr.get('val') in na_tabela and pai.tag == A + 'solidFill' and pai.getparent().tag == A + 'rPr':
