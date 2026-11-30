@@ -31,8 +31,8 @@ Ordem fixa, igual nos 3 originais:
    - argumentos e SPIN;
    - cross-sell;
    - "Fechamento em 3 etapas" (Peça, Não fechou, Você resolve), com os 6 motivos na faixa: prazo ou limite, preço, disponibilidade, aplicação, fornecedor, sem necessidade (RD-0631, R-20261127-200014-alexandre, item 2; a mesma lista em todos os decks, `MOTIVOS` do `treinamento_tipos.py`);
-   - "Não fechou? Os 6 motivos": uma linha por motivo, na ordem e com os nomes da faixa: prazo ou limite, preço, disponibilidade, aplicação, fornecedor, sem necessidade (R-20261127-224247-alexandre, item 5; tipo `naofechou` do `treinamento_tipos.py`, que para se a tabela fugir da faixa). O motivo Fornecedor começa com "Não peça para trocar tudo." em todos os decks (R-20261128-000107-alexandre, item 114). A faixa ATENÇÃO traz a alçada de 15% e diz que, acima dela, o Price aprova, sem repetir o prazo e o limite da tabela (item 115).
-5. **Fechamento**: checklist do vendedor (10 itens) e teste de conhecimentos (6 perguntas).
+   - "Não fechou? Os 6 motivos": uma linha por motivo, na ordem e com os nomes da faixa (R-20261127-224247-alexandre, item 5; tipo `naofechou` do `treinamento_tipos.py`, que para se a tabela fugir da faixa). O motivo Fornecedor começa com "Não peça para trocar tudo." em todos os decks (R-20261128-000107-alexandre, item 114). A faixa ATENÇÃO traz a alçada de 15% e diz que, acima dela, o Price aprova, sem repetir o prazo e o limite da tabela (item 115).
+5. **Fechamento**: checklist do vendedor (12 itens; 10 em Linha Moto e Lubrificantes) e teste de conhecimentos (6 perguntas).
 6. **Obrigado** (no desenho da capa): frase-resumo e site.
 
 **Notas do apresentador:** todo slide tem notas em blocos com título em caixa alta:
@@ -60,7 +60,7 @@ Ordem fixa, igual nos 3 originais:
 | Fechamento em 3 etapas | 3 cartões (Peça, Não fechou, Você resolve) e faixa escura com os 6 motivos, numa linha (15 pt). O cartão 2 remete à faixa, sem repetir a lista. | `fechamento` |
 | Foto e 2 itens | Foto grande no cartão da esquerda; à direita, um item por linha: foto de 2,1" × 1,9" e o texto ao lado, até a margem (MENOS É MAIS, T-0045). Foto com marca de outro fabricante não entra: no lugar, um desenho (ex.: a cuíca do Freio). | `foto2` |
 | Não fechou | Tabela com Motivo, Responda com prova e Volte ao pedido: 6 linhas de 0,65 pol., na ordem e com os nomes da faixa, mais a faixa ATENÇÃO da alçada. | `naofechou` |
-| Checklist | 2 colunas de 5 cartões, cada um com um "✓" no círculo verde. | `checklist` |
+| Checklist | 2 colunas de 6 cartões (12 itens), cada um com um "✓" no círculo verde. Em Linha Moto e Lubrificantes, 2 colunas de 5 (10 itens). | `checklist` |
 | Quiz | 6 faixas, cada uma com o número em escuro num círculo laranja e a pergunta. As respostas ficam só nas notas. | `quiz` |
 | Obrigado | Desenho da capa: "TREINAMENTO X BAP", "Obrigado!", frase e site. | `capa` |
 | Mitos e verdades | Está no original de Lubrificantes (slide 27). **A desenhar depois:** fica fora do padrão, sem slide, até ter desenho e simulação aprovados. | — |
