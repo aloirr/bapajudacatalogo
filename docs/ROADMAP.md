@@ -1,5 +1,28 @@
 # Roadmap do catálogo BAP online (20/11/2026)
 
+## Plano até o fim (revisto em 30/11/2026)
+> Revisão RM1 (Alexandre, 30/11/2026, ~15h10: "RM1 sim"). A prioridade do time é o ERP e o FDV; por isso os marcos do catálogo ficam **sem data** e avançam quando o Alexandre pedir. Previsões marcadas como **[estimativa do gerente, 30/11]**.
+
+**Em produção:** site com login (T-0022) e base unificada v31.
+
+| Marco | Conteúdo | Previsão | Dependência |
+|---|---|---|---|
+| T-0047 base v32 | BIE20014, TER552120, VEL7520 e ROL84888 (em simulação com o Alexandre) | sem data **[estimativa do gerente, 30/11]** | aprovação da simulação (P1 a P6) |
+| T-0006 fases 2 e 3 | Busca por medida (pneus, rolamentos, baterias) | sem data **[estimativa do gerente, 30/11]** | merge da v31; simulação da tela |
+| T-0032 onda 2 | Portfólios por linha e treinamentos | sem data **[estimativa do gerente, 30/11]** | onda 1 concluída |
+| T-0048 | 287 produtos com o veículo só no texto da aplicação, em lotes | sem data **[estimativa do gerente, 30/11]** | T-0047 |
+| T-0046 | Nova pesquisa de anos (o que ficou da T-0040) | sem data **[estimativa do gerente, 30/11]** | CSV da sessão local |
+| Fase 2 | Domínio próprio | sem data | decisão do Alexandre |
+| Fase 5 | BAP Ajuda 2.0 como aplicativo | a planejar | catálogo estável |
+
+**Fim do projeto:** busca por medida no ar, base sem produto com veículo só no texto e o BAP Ajuda 2.0 lendo os mesmos dados.
+
+**Pré-requisitos da produção real:** o catálogo já está em produção; cada mudança na base ou na tela segue a regra "Simule" (simulação aprovada antes do PR).
+
+**Fora do plano (backlog):** este repositório não tem documento de backlog; o que não está acima fica no quadro (`.coord/quadro.md`), sem data até o Alexandre priorizar.
+
+## Histórico: fases do roadmap de 20/11/2026
+
 | Fase | Entrega | Situação |
 |---|---|---|
 | 1 | Site estático com a busca geral, por veículo (montadora, modelo, ano, sistema) e por código ou referência cruzada. A página do produto tem foto, aplicação, referências, ficha técnica e leve também. | **Feito** (20/11) |
