@@ -4,6 +4,7 @@
  "arquivo": "Treinamento_Baterias_BAP_Vendedores.pptx",
  "rodape": "Treinamento Baterias BAP  |  Equipe Comercial Externa · uso interno",
  "formatar_notas": true,
+ "laranja_em_tabela": true,
  "mosaico_original": [
   1,
   6,
@@ -125,6 +126,12 @@
      "mesmo CCA ({{dado:60D-LP-18;CCA-18°}} A, o da {{cod:60D-LP-18}} na base), mesma reserva ({{dado:60D-LP-18;RESERVA DE CAPACIDADE}} min)"
     ]
    ]
+  },
+  "23": {
+   "cor_texto": {
+    "7": "tx1",
+    "17": "tx1"
+   }
   },
   "24": {
    "t": {

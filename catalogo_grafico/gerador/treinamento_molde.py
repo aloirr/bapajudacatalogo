@@ -20,6 +20,7 @@ O deck novo é montado DUPLICANDO os slides do treinamento original de Baterias 
          "altura_linhas": {"3": [0.65]},           # altura de cada linha da tabela (polegadas; null mantém)
          "notas": "MENSAGEM-CHAVE\\n..."}],
      "negrito_uma_coluna": true,                   # corpo da tabela com negrito só na 1.ª coluna que não é só número
+     "laranja_em_tabela": true,                    # texto laranja da tabela sai em #8A3F00 (hoje só Baterias)
      "nota_base": false}                           # ver Travas
 
 Texto: "\\n" separa parágrafos e "|" separa trechos (runs); o trecho k herda a formatação do trecho k do modelo
@@ -573,15 +574,18 @@ def cor_fundo(sh):
     return f[0].get('val')
 
 
-def corrigir_cores(slide):
-    """Texto verde ou laranja sobre fundo claro passa para #2F7D36 e #8A3F00; sobre laranja, número escuro."""
+def corrigir_cores(slide, laranja_em_tabela=False):
+    """Texto verde ou laranja sobre fundo claro passa para #2F7D36 e #8A3F00; sobre laranja, número escuro.
+    laranja_em_tabela (chave do JSON): o texto laranja #F28C28 da tabela também vira #8A3F00 (T-0032 onda 2b;
+    por ora só Baterias, a pedido do Alexandre)."""
+    na_tabela = ('accent5', 'accent2') if laranja_em_tabela else ('accent5',)
     formas = list(slide.shapes)
     for sh in formas:
         if getattr(sh, 'has_table', False) and sh.has_table:
             # tabela: fundo claro; texto vermelho vira laranja-escuro (MC-0024); cabeçalho fica como está
             for clr in sh._element.iter(A + 'schemeClr'):
                 pai = clr.getparent()
-                if clr.get('val') == 'accent5' and pai.tag == A + 'solidFill' and pai.getparent().tag == A + 'rPr':
+                if clr.get('val') in na_tabela and pai.tag == A + 'solidFill' and pai.getparent().tag == A + 'rPr':
                     pai.replace(clr, etree.Element(A + 'srgbClr', val=LARANJA_TEXTO))
             continue
         if not sh.has_text_frame:
@@ -840,7 +844,7 @@ def montar(nome, saida=None):
         for txt in textos_do_slide(s):
             base.conferir_deck(txt, onde, nao_codigo)
         if s.slide_layout.name == 'CONTENT':
-            corrigir_cores(s)
+            corrigir_cores(s, cfg.get('laranja_em_tabela', False))
 
     for a, _ in cfg.get('trocar', []):
         if not contagem.get(a):
