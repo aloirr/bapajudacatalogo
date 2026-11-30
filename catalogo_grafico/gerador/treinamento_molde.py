@@ -27,7 +27,9 @@ Texto: "\\n" separa parágrafos e "|" separa trechos (runs); o trecho k herda a 
 (ex.: "DICA DE CAMPO  |texto"). Índices = ordem das formas do slide-modelo (python inv. em LEIA_GERADOR.md).
 
 Macros no texto e nas notas: {{cod:AMT7004}} (confere na base e escreve o código), {{oj:AMT7004}} (o OFEREÇA JUNTO
-da base), {{prod:Cubo de Roda}} (confere o PRODUTO), {{n_itens}}, {{n_produtos}}, {{n_sistemas}}, {{versao_base}}.
+da base), {{prod:Cubo de Roda}} (confere o PRODUTO), {{n_itens}}, {{n_produtos}}, {{n_sistemas}}, {{versao_base}},
+{{n_motivos}} e {{motivos}} (os MOTIVOS do treinamento_tipos.py, unidos por " · "; {{motivos:, }} une por ", "). Valem também
+no lado "para" do "trocar" de cada slide.
 
 Travas ([PARADO]): código fora da base ou não ATIVO; "estoque" ou "R$" em qualquer texto ou nota; foto de código
 inexistente; slide sem notas; bloco BASE num deck sem código (use "nota_base": false).
@@ -102,6 +104,8 @@ class Base:
             'n_produtos': str(cat.PRODUTO.nunique()),
             'n_sistemas': str(cat[cat.SISTEMA.ne('OUTROS') & cat.SISTEMA.ne('')].SISTEMA.nunique()),
             'versao_base': re.search(r'_(v\d+)\.xlsx$', vs[-1]).group(1) if vs else '?',
+            'n_motivos': str(len(treinamento_tipos.MOTIVOS)),   # RD-0746: a faixa dos motivos vem só do MOTIVOS
+            'motivos': ' · '.join(treinamento_tipos.MOTIVOS),
         }
         self.citados = set()
         cods = sorted((c for c in self.idx if len(c) >= 4), key=len, reverse=True)
@@ -193,6 +197,8 @@ class Base:
                 if arg not in set(self.df.PRODUTO):
                     parar(f'produto "{arg}" não é um PRODUTO da base')
                 return arg
+            if tipo == 'motivos' and arg is not None:   # {{motivos:, }}: a mesma lista, com outro separador
+                return arg.join(treinamento_tipos.MOTIVOS)
             if tipo in self.vars and arg is None:
                 return self.vars[tipo]
             parar('macro desconhecida: ' + m.group(0))

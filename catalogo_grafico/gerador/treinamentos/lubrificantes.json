@@ -500,15 +500,15 @@
    "trocar": [
     [
      "Escute até o fim. O motivo cai num destes 5: preço, prazo ou limite, estoque, fornecedor ou sem necessidade.",
-     "Escute até o fim: o motivo é um dos 6 da faixa abaixo."
+     "Escute até o fim: o motivo é um dos {{n_motivos}} da faixa abaixo."
     ],
     [
      "preço · prazo · estoque · fornecedor · sem necessidade",
-     "prazo ou limite · preço · disponibilidade · aplicação · fornecedor · sem necessidade"
+     "{{motivos}}"
     ],
     [
      "o motivo cai num de 5 (preço, prazo ou limite, estoque, já tem fornecedor, sem necessidade agora)",
-     "o motivo cai num de 6 (prazo ou limite, preço, disponibilidade, aplicação, fornecedor, sem necessidade)"
+     "o motivo cai num de {{n_motivos}} ({{motivos:, }})"
     ]
    ],
    "tamanho": {
