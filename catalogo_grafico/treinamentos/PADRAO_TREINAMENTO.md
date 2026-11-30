@@ -30,9 +30,9 @@ Ordem fixa, igual nos 3 originais:
 4. **Último módulo: Vender**. Segue sempre esta sequência:
    - argumentos e SPIN;
    - cross-sell;
-   - "Fechamento em 3 etapas" (Peça, Não fechou, Você resolve);
-   - "Não fechou? Os 5 motivos": preço, prazo ou limite, estoque, fornecedor, sem necessidade. A faixa ATENÇÃO traz a alçada de 15% e diz que, acima dela, o Price aprova.
-5. **Fechamento**: checklist do vendedor (10 itens) e teste de conhecimentos (6 perguntas).
+   - "Fechamento em 3 etapas" (Peça, Não fechou, Você resolve), com os 6 motivos na faixa: prazo ou limite, preço, disponibilidade, aplicação, fornecedor, sem necessidade (RD-0631, R-20261127-200014-alexandre, item 2; a mesma lista em todos os decks, `MOTIVOS` do `treinamento_tipos.py`);
+   - "Não fechou? Os 6 motivos": uma linha por motivo, na ordem e com os nomes da faixa (R-20261127-224247-alexandre, item 5; tipo `naofechou` do `treinamento_tipos.py`, que para se a tabela fugir da faixa). O motivo Fornecedor começa com "Não peça para trocar tudo." em todos os decks (R-20261128-000107-alexandre, item 114). A faixa ATENÇÃO traz a alçada de 15% e diz que, acima dela, o Price aprova, sem repetir o prazo e o limite da tabela (item 115).
+5. **Fechamento**: checklist do vendedor (12 itens; 10 em Linha Moto e Lubrificantes) e teste de conhecimentos (6 perguntas).
 6. **Obrigado** (no desenho da capa): frase-resumo e site.
 
 **Notas do apresentador:** todo slide tem notas em blocos com título em caixa alta:
@@ -57,9 +57,10 @@ Ordem fixa, igual nos 3 originais:
 | Dica de campo | Faixa verde-clara no pé do conteúdo, com lâmpada, "DICA DE CAMPO" em negrito e 1 ou 2 linhas. Uma por slide, no máximo. | `dica` em qualquer conteúdo |
 | Atenção | A mesma faixa, em laranja-claro, com o ícone de alerta laranja e a palavra "ATENÇÃO" em laranja-escuro `#8A3F00`. Uso: regra que não pode ser quebrada (norma, alçada, segurança). | `atencao` |
 | Cross-sell | Círculo escuro no centro, com a venda-âncora, e 3 cartões de cada lado com o que vai junto. | `hub` |
-| Fechamento em 3 etapas | 3 cartões (Peça, Não fechou, Você resolve) e faixa escura com os 5 motivos. | a fazer |
-| Não fechou | Tabela com Motivo, Responda com prova e Volte ao pedido, mais a faixa ATENÇÃO da alçada. | `tabela` |
-| Checklist | 2 colunas de 5 cartões, cada um com um "✓" no círculo verde. | `checklist` |
+| Fechamento em 3 etapas | 3 cartões (Peça, Não fechou, Você resolve) e faixa escura com os 6 motivos, numa linha (15 pt). O cartão 2 remete à faixa, sem repetir a lista. | `fechamento` |
+| Foto e 2 itens | Foto grande no cartão da esquerda; à direita, um item por linha: foto de 2,1" × 1,9" e o texto ao lado, até a margem (MENOS É MAIS, T-0045). Foto com marca de outro fabricante não entra: no lugar, um desenho (ex.: a cuíca do Freio). | `foto2` |
+| Não fechou | Tabela com Motivo, Responda com prova e Volte ao pedido: 6 linhas de 0,65 pol., na ordem e com os nomes da faixa, mais a faixa ATENÇÃO da alçada. | `naofechou` |
+| Checklist | 2 colunas de 6 cartões (12 itens), cada um com um "✓" no círculo verde. Em Linha Moto e Lubrificantes, 2 colunas de 5 (10 itens). | `checklist` |
 | Quiz | 6 faixas, cada uma com o número em escuro num círculo laranja e a pergunta. As respostas ficam só nas notas. | `quiz` |
 | Obrigado | Desenho da capa: "TREINAMENTO X BAP", "Obrigado!", frase e site. | `capa` |
 | Mitos e verdades | Está no original de Lubrificantes (slide 27). **A desenhar depois:** fica fora do padrão, sem slide, até ter desenho e simulação aprovados. | — |
@@ -123,7 +124,7 @@ Ordem fixa, igual nos 3 originais:
 
 **Ícones:** brancos, dentro de um círculo verde. São os dos próprios originais: o gerador os tira dos 3 .pptx pelo nome (ex.: `FaWrench`).
 
-**Cores no gerador:** o texto verde sobre fundo claro sai em `#2F7D36` e o laranja sobre fundo claro em `#8A3F00`; sobre o escuro, ficam como no original. Número sobre círculo laranja sai em escuro.
+**Cores no gerador:** o texto verde sobre fundo claro sai em `#2F7D36` e o laranja sobre fundo claro em `#8A3F00`; sobre o escuro, ficam como no original. Número sobre círculo laranja sai em escuro. Na tabela, o laranja só vira `#8A3F00` com a chave `"laranja_em_tabela": true` do JSON. Hoje ela está ligada só em Baterias (T-0032 onda 2b).
 
 ## 4. O que melhorar em relação aos originais (sugestões para aprovar)
 
@@ -182,5 +183,7 @@ PYTHONHASHSEED=0 python treinamento_molde.py mecanica_basica --sim PASTA
 As saídas e o formato do JSON estão na docstring do `treinamento_molde.py`. Regras do JSON:
 - Treinamentos atualizados (Baterias, Linha Moto, Lubrificantes): o JSON aponta o `original` e só lista o que muda (`editar`, `inserir_depois`, `remover`); o resto sai igual ao original.
 - Um treinamento novo = um JSON novo, com o `molde` de cada slide.
+- **Cartões "Cada peça tem uma função":** todos os ícones em verde; a remissão a outro treinamento vai no rodapé do slide ("ver o treinamento de..."), nunca por cor. O laranja no último cartão fica só como alerta, nos slides de causas de falha, como no original.
+- Treinamentos de sistema (onda 2: Suspensão, Direção, Transmissão, Freio, Arrefecimento): JSON por tipo de slide; cada tipo é um slide-modelo do original de Baterias (lista em `gerador/treinamento_tipos.py`). Estrutura: capa, 3 aberturas, 7 módulos com divisória (o 07 é Vender), checklist, quiz e Obrigado.
 - Mitos e verdades e passo a passo numerado (Lubrificantes) ficam fora até ter desenho aprovado.
 - Grafia: "ProActive", "Shiftease" e "Effitech" (o `taxo.LINHA_BAP`); caixa alta só no kicker. Nome de produto no texto: macro `{{prod:...}}`, conferida na base.

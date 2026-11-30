@@ -4,6 +4,7 @@
  "arquivo": "Treinamento_Baterias_BAP_Vendedores.pptx",
  "rodape": "Treinamento Baterias BAP  |  Equipe Comercial Externa · uso interno",
  "formatar_notas": true,
+ "laranja_em_tabela": true,
  "mosaico_original": [
   1,
   6,
@@ -126,6 +127,12 @@
     ]
    ]
   },
+  "23": {
+   "cor_texto": {
+    "7": "tx1",
+    "17": "tx1"
+   }
+  },
   "24": {
    "t": {
     "19": "Exemplo:  |{{cod:60D-LP-18}} com CCA de {{dado:60D-LP-18;CCA-18°}} A → descarregar com {{metade:60D-LP-18;CCA-18°}} A por 15 s. Se terminar com 9,6 V ou mais, a bateria está “ok” para uso."
@@ -174,25 +181,61 @@
   "43": {
    "trocar": [
     [
-     "prazo ou limite, estoque, fornecedor",
-     "prazo ou limite, falta do modelo, fornecedor"
+     "Escute até o fim. O motivo cai num destes 5: preço, prazo ou limite, estoque, fornecedor ou sem necessidade.",
+     "Escute até o fim: o motivo é um dos {{n_motivos}} da faixa abaixo."
     ],
     [
-     "prazo · estoque · fornecedor",
-     "prazo · falta do modelo · fornecedor"
+     "preço · prazo · estoque · fornecedor · sem necessidade",
+     "{{motivos}}"
     ],
     [
-     "prazo ou limite, estoque, já tem fornecedor",
-     "prazo ou limite, falta do modelo, já tem fornecedor"
+     "o motivo cai num de 5 (preço, prazo ou limite, estoque, já tem fornecedor, sem necessidade agora)",
+     "o motivo cai num de {{n_motivos}} ({{motivos:, }})"
+    ],
+    [
+     "Mostre isso antes de pedir o pedido.",
+     "Mostre isso antes de pedir."
     ]
-   ]
+   ],
+   "tamanho": {
+    "21": 15
+   }
   },
   "44": {
-   "celulas": {
-    "4": {
-     "0,0": "Falta do modelo"
-    }
-   }
+   "tipo": "naofechou",
+   "t": "Não fechou? Os 6 motivos em baterias",
+   "linhas": [
+    [
+     "Prazo ou limite",
+     "Não prometa prazo nem limite fora da regra. Monte um pedido menor com as amperagens que mais giram.",
+     "“Se eu ajustar o pedido ao seu limite, fechamos?”"
+    ],
+    [
+     "Preço",
+     "Compare o custo por mês de garantia (preço ÷ meses), não a etiqueta. E na BAP o cliente não precisa entregar a sucata.",
+     "“Se eu resolver isso, fechamos?”"
+    ],
+    [
+     "Disponibilidade",
+     "Ofereça a equivalente: mesma caixa, polaridade e tecnologia (SLI pode subir para EFB; AGM só por AGM). Anote a demanda.",
+     "“Se eu te passar a equivalente, fechamos?”"
+    ],
+    [
+     "Aplicação",
+     "Mostre no Catálogo BAP a aplicação, a caixa, a polaridade e as referências cruzadas.",
+     "“Se eu te mostrar que serve, fechamos?”"
+    ],
+    [
+     "Fornecedor",
+     "Não peça para trocar tudo. Entre onde ele perde venda: start-stop, linha pesada ou caixa baixa, com kit terminal junto.",
+     "“Começamos por essa linha que falta?”"
+    ],
+    [
+     "Sem necessidade",
+     "Teste a bateria dos carros da oficina e mostre o giro: onde ele deixa de vender. Deixe catálogo e tabela de aplicação.",
+     "“Que dia eu volto pra fechar?”"
+    ]
+   ]
   },
   "31": {
    "t": {

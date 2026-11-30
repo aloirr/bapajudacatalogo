@@ -7,7 +7,7 @@ O deck novo é montado DUPLICANDO os slides do treinamento original de Baterias 
         {"molde": 7,                                # nº do slide-modelo no original de Baterias
          "t": {"1": "Título", "4": "01  |Motor\\n02  |Arrefecimento"},
          "img": {"3": "desenho:motor_corte"},      # desenho:, foto:CÓDIGO, capa:cover_15, orig:image-6-1.png,
-                                                   # montagem:foto:A+foto:B
+                                                   # montagem:foto:A+foto:B, girar:-30:capa:catraca
          "icone": {"6": "FaWrench"},               # ícone branco tirado dos 3 originais
          "tabela": {"2": [["a", "b", "c"], ...]},  # troca o texto das células, linha a linha
          "mover": {"3": [x, y, w, h]},             # polegadas (null mantém)
@@ -17,15 +17,20 @@ O deck novo é montado DUPLICANDO os slides do treinamento original de Baterias 
                                                        # de outro slide do original
          "italico": {"4": ["0,2"]},                # na célula, os trechos depois do 1.º ficam em itálico
          "respiro": {"6": 0.08},                   # margem de cima e de baixo das células da tabela (polegadas)
+         "altura_linhas": {"3": [0.65]},           # altura de cada linha da tabela (polegadas; null mantém)
+         "tamanho": {"21": 15},                    # corpo (pt) de todos os trechos da forma
          "notas": "MENSAGEM-CHAVE\\n..."}],
      "negrito_uma_coluna": true,                   # corpo da tabela com negrito só na 1.ª coluna que não é só número
+     "laranja_em_tabela": true,                    # texto laranja da tabela sai em #8A3F00 (PADRAO_TREINAMENTO §3)
      "nota_base": false}                           # ver Travas
 
 Texto: "\\n" separa parágrafos e "|" separa trechos (runs); o trecho k herda a formatação do trecho k do modelo
 (ex.: "DICA DE CAMPO  |texto"). Índices = ordem das formas do slide-modelo (python inv. em LEIA_GERADOR.md).
 
 Macros no texto e nas notas: {{cod:AMT7004}} (confere na base e escreve o código), {{oj:AMT7004}} (o OFEREÇA JUNTO
-da base), {{prod:Cubo de Roda}} (confere o PRODUTO), {{n_itens}}, {{n_produtos}}, {{n_sistemas}}, {{versao_base}}.
+da base), {{prod:Cubo de Roda}} (confere o PRODUTO), {{n_itens}}, {{n_produtos}}, {{n_sistemas}}, {{versao_base}},
+{{n_motivos}} e {{motivos}} (os MOTIVOS do treinamento_tipos.py, unidos por " · "; {{motivos:, }} une por ", "; {{motivos:frase}} dá "Prazo ou limite, preço, ... e sem necessidade"). Valem também
+no lado "para" do "trocar" de cada slide.
 
 Travas ([PARADO]): código fora da base ou não ATIVO; "estoque" ou "R$" em qualquer texto ou nota; foto de código
 inexistente; slide sem notas; bloco BASE num deck sem código (use "nota_base": false).
@@ -52,6 +57,7 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.util import Inches
 
 import treinamento_desenhos
+import treinamento_tipos
 from detalhe import BASE_UNIFICADA as BASE      # o caminho da base unificada, o mesmo do Portfólio e dos 3 PDFs
 from plural import fmt
 from taxo import grafia_bap
@@ -99,6 +105,8 @@ class Base:
             'n_produtos': str(cat.PRODUTO.nunique()),
             'n_sistemas': str(cat[cat.SISTEMA.ne('OUTROS') & cat.SISTEMA.ne('')].SISTEMA.nunique()),
             'versao_base': re.search(r'_(v\d+)\.xlsx$', vs[-1]).group(1) if vs else '?',
+            'n_motivos': str(len(treinamento_tipos.MOTIVOS)),   # RD-0746: a faixa dos motivos vem só do MOTIVOS
+            'motivos': ' · '.join(treinamento_tipos.MOTIVOS),
         }
         self.citados = set()
         cods = sorted((c for c in self.idx if len(c) >= 4), key=len, reverse=True)
@@ -152,7 +160,11 @@ class Base:
                 return self.ativo(arg).CODIGO_BAP
             if tipo == 'oj':
                 oj = [x.strip() for x in self.ativo(arg).OFERECA_JUNTO.split('·') if x.strip()]
-                cods = [RE_COD.search(x).group(0) for x in oj if RE_COD.search(x)]
+                cods = []
+                for x in oj:   # o código inteiro da base (ex.: ROL102949/102910) ou o que tem cara de código
+                    m = self.rx_base.search(x) or RE_COD.search(x)
+                    if m:
+                        cods.append(m.group(0))
                 for c in cods:
                     self.ativo(c)
                 return ' · '.join(cods) if cods else '—'
@@ -186,6 +198,12 @@ class Base:
                 if arg not in set(self.df.PRODUTO):
                     parar(f'produto "{arg}" não é um PRODUTO da base')
                 return arg
+            if tipo == 'motivos' and arg == 'frase':   # "Prazo ou limite, preço, ... e sem necessidade"
+                m = treinamento_tipos.MOTIVOS
+                txt = ', '.join(m[:-1]) + ' e ' + m[-1]
+                return txt[0].upper() + txt[1:]
+            if tipo == 'motivos' and arg is not None:   # {{motivos:, }}: a mesma lista, com outro separador
+                return arg.join(treinamento_tipos.MOTIVOS)
             if tipo in self.vars and arg is None:
                 return self.vars[tipo]
             parar('macro desconhecida: ' + m.group(0))
@@ -194,7 +212,9 @@ class Base:
     def conferir(self, txt, onde):
         if PROIBIDO.search(txt):
             parar(f'palavra proibida ("estoque" ou "R$") em {onde}: {PROIBIDO.search(txt).group(0)}')
-        for cod in RE_COD.findall(txt):
+        for m in self.rx_base.finditer(txt):
+            self.ativo(m.group(0))
+        for cod in RE_COD.findall(self.rx_base.sub(' ', txt)):
             self.ativo(cod)
 
 
@@ -253,6 +273,12 @@ class Imagens:
             p = os.path.join(self.tmp, 'montagem_%d.png' % len(self.usadas))
             tela.save(p)
             self.usadas.append(ref)
+            return p
+        if ref.startswith('girar:'):     # girar:-30:capa:catraca (graus, anti-horário; peça comprida fica mais alta)
+            _, graus, resto = ref.split(':', 2)
+            im = Image.open(self.caminho(resto)).convert('RGBA').rotate(float(graus), expand=True, resample=Image.BICUBIC)
+            p = os.path.join(self.tmp, 'girada_%d.png' % len(self.usadas))
+            aparar(im).save(p)
             return p
         tipo, nome = ref.split(':', 1)
         self.usadas.append(ref)
@@ -559,15 +585,17 @@ def cor_fundo(sh):
     return f[0].get('val')
 
 
-def corrigir_cores(slide):
-    """Texto verde ou laranja sobre fundo claro passa para #2F7D36 e #8A3F00; sobre laranja, número escuro."""
+def corrigir_cores(slide, laranja_em_tabela=False):
+    """Texto verde ou laranja sobre fundo claro passa para #2F7D36 e #8A3F00; sobre laranja, número escuro.
+    laranja_em_tabela (chave do JSON): o laranja da tabela também vira #8A3F00 (quais decks: PADRAO_TREINAMENTO §3)."""
+    na_tabela = ('accent5', 'accent2') if laranja_em_tabela else ('accent5',)
     formas = list(slide.shapes)
     for sh in formas:
         if getattr(sh, 'has_table', False) and sh.has_table:
-            # tabela: fundo claro; texto vermelho vira laranja-escuro (MC-0024); cabeçalho fica como está
+            # tabela (fundo claro): as cores de na_tabela viram laranja-escuro (MC-0024); o cabeçalho fica
             for clr in sh._element.iter(A + 'schemeClr'):
                 pai = clr.getparent()
-                if clr.get('val') == 'accent5' and pai.tag == A + 'solidFill' and pai.getparent().tag == A + 'rPr':
+                if clr.get('val') in na_tabela and pai.tag == A + 'solidFill' and pai.getparent().tag == A + 'rPr':
                     pai.replace(clr, etree.Element(A + 'srgbClr', val=LARANJA_TEXTO))
             continue
         if not sh.has_text_frame:
@@ -685,6 +713,7 @@ def montar(nome, saida=None):
     molde_ref = Presentation(arq_original)
     originais = list(prs.slides)
     cfg = expandir_slides(cfg, len(originais))
+    cfg = treinamento_tipos.expandir_cfg(cfg)
     outros = {}
     contagem = {}
     nao_codigo = set(cfg.get('nao_codigo', []))
@@ -760,6 +789,13 @@ def montar(nome, saida=None):
                 v = base.expandir(v)
                 base.conferir(v, onde)
                 escrever(tab.cell(i, j).text_frame._txBody, v)
+        for k, alts in spec.get('altura_linhas', {}).items():   # altura de cada linha da tabela (pol.; null mantém)
+            trs = formas[int(k)]._element.findall('.//' + A + 'tr')
+            if len(trs) != len(alts):
+                parar(f'{onde}: a tabela {k} tem {len(trs)} linhas')
+            for tr, h in zip(trs, alts):
+                if h is not None:
+                    tr.set('h', str(int(Inches(h))))
         for k, cels in spec.get('italico', {}).items():
             tab = formas[int(k)].table
             for rc in cels:
@@ -779,6 +815,9 @@ def montar(nome, saida=None):
             negrito_uma_coluna(formas)
         for k in spec.get('link_por_palavra', []):
             link_por_palavra(formas[int(k)].text_frame._txBody)
+        for k, pt in spec.get('tamanho', {}).items():      # tamanho da fonte (pt) de todos os trechos da forma
+            for rpr in formas[int(k)]._element.iter(A + 'rPr', A + 'endParaRPr'):
+                rpr.set('sz', str(int(pt * 100)))
         for k, cor in spec.get('cor_texto', {}).items():
             cor_do_texto(formas[int(k)], cor)
         for k, ref in spec.get('img', {}).items():
@@ -815,7 +854,7 @@ def montar(nome, saida=None):
         for txt in textos_do_slide(s):
             base.conferir_deck(txt, onde, nao_codigo)
         if s.slide_layout.name == 'CONTENT':
-            corrigir_cores(s)
+            corrigir_cores(s, cfg.get('laranja_em_tabela', False))
 
     for a, _ in cfg.get('trocar', []):
         if not contagem.get(a):
