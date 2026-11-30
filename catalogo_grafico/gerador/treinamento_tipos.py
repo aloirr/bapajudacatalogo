@@ -2,6 +2,8 @@
 Baterias (nº do slide) e os índices das formas, os mesmos que a Mecânica Básica usa.
 
 Comum a todos os tipos de conteúdo: "k" (kicker), "t" (título), "dica" (faixa DICA DE CAMPO), "notas".
+Ajustes por slide, por cima do que o tipo gera: "mover_extra" ({"índice": [x, y, w, h]}, polegadas, null mantém) e
+"t_extra" ({"índice": "texto"}); "tamanho" ({"índice": pt}) soma ao que o tipo já define.
 Textos aceitam as macros do treinamento_molde.py ({{cod:...}}, {{oj:...}}, {{prod:...}}, {{n:PRODUTO}}...).
 """
 import copy
@@ -161,7 +163,8 @@ def expandir(s):
             o['icone'][str(b)] = ic
             o['t'].update({str(b + 1): grande, str(b + 2): sub, str(b + 3): desc, str(b + 4): sig})
         if any(len(w) > 9 for c in s['cards'] for w in c[1].replace('-', ' ').split()) or any('-' in c[1] for c in s['cards']):
-            o['tamanho'] = {str(4 + 7 * k + 1): 22 for k in range(4)}   # palavra longa: título menor, sem quebrar
+            # palavra longa: título menor, sem quebrar; o "tamanho" do JSON vale por cima
+            o['tamanho'] = {**{str(4 + 7 * k + 1): 22 for k in range(4)}, **s.get('tamanho', {})}
         if any(len(c[1]) > 10 for c in s['cards']):   # título em 2 linhas (Arial): o resto do cartão desce
             for k in range(4):
                 b = 4 + 7 * k
@@ -223,7 +226,7 @@ def expandir(s):
             '18': '“Se eu resolver isso, fechamos?”',
             '19': 'Prenda o cliente antes de resolver. Só resolva o que está dentro da regra.',
             '21': 'Sem pedido? Anote o motivo:  |' + ' · '.join(MOTIVOS)})
-        o['tamanho'] = {'21': 15}   # a lista dos 6 motivos numa linha só
+        o['tamanho'] = {'21': 15, **s.get('tamanho', {})}   # a lista dos motivos numa linha só; o JSON vale por cima
         _dica(o, 25, s)
         o.setdefault('notas', NOTAS_FECHAMENTO)
     elif tp == 'checklist':

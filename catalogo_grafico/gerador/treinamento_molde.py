@@ -18,6 +18,7 @@ O deck novo é montado DUPLICANDO os slides do treinamento original de Baterias 
          "italico": {"4": ["0,2"]},                # na célula, os trechos depois do 1.º ficam em itálico
          "respiro": {"6": 0.08},                   # margem de cima e de baixo das células da tabela (polegadas)
          "altura_linhas": {"3": [0.65]},           # altura de cada linha da tabela (polegadas; null mantém)
+         "tamanho": {"21": 15},                    # corpo (pt) de todos os trechos da forma
          "notas": "MENSAGEM-CHAVE\\n..."}],
      "negrito_uma_coluna": true,                   # corpo da tabela com negrito só na 1.ª coluna que não é só número
      "laranja_em_tabela": true,                    # texto laranja da tabela sai em #8A3F00 (PADRAO_TREINAMENTO §3)

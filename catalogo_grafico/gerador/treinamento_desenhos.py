@@ -800,7 +800,6 @@ def freio_pesado():
     o.append(circ(cx, cy, 300, fill='#F4F7F5', stroke=LINHA, sw=14))
     o.append(path(f'M{cx - 240},{cy - 120} A270,270 0 0,1 {cx - 120},{cy - 245}', stroke=LAR, sw=26))
     o.append(path(f'M{cx - 240},{cy + 120} A270,270 0 0,0 {cx - 120},{cy + 245}', stroke=LAR, sw=26))
-    o.append(path(f'M{cx + 240},{cy - 120} A270,270 0 0,0 {cx + 120},{cy - 245}', stroke=C3, sw=0))
     o.append(path(f'M{cx - 210},{cy - 120} A240,240 0 0,1 {cx + 200},{cy - 140}', stroke=C3, sw=22))
     o.append(path(f'M{cx - 210},{cy + 120} A240,240 0 0,0 {cx + 200},{cy + 140}', stroke=C3, sw=22))
     o.append(path(f'M{cx - 230},{cy - 110} A250,250 0 0,1 {cx + 190},{cy - 160}', stroke=LAR, sw=14))
