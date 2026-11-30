@@ -1,0 +1,753 @@
+{
+ "quando": "2026-11-30T13:08:57.746Z",
+ "controle": "http://localhost:8101",
+ "candidato": "http://localhost:8102",
+ "gol": [
+  {
+   "nome": "digitada gol",
+   "controle": 220,
+   "candidato": 220,
+   "totalTelaCtrl": 220,
+   "totalTelaCand": 220,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "hash": "#/busca?q=gol",
+   "amostra": [
+    "AMT7002",
+    "AMT7004",
+    "AMT7005",
+    "AMT7006",
+    "AMT7168"
+   ]
+  },
+  {
+   "nome": "digitada golf",
+   "controle": 123,
+   "candidato": 123,
+   "totalTelaCtrl": 123,
+   "totalTelaCand": 123,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "hash": "#/busca?q=golf",
+   "amostra": [
+    "AMT7096",
+    "AMT7097",
+    "AMT7357",
+    "BIE20031",
+    "BOL40005"
+   ]
+  },
+  {
+   "nome": "digitada gol 2010",
+   "controle": 100,
+   "candidato": 100,
+   "totalTelaCtrl": 100,
+   "totalTelaCand": 100,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "hash": "#/busca?q=gol+2010",
+   "amostra": [
+    "AMT7002",
+    "AMT7004",
+    "BIE20000",
+    "BOL40000",
+    "BOR11045"
+   ]
+  },
+  {
+   "nome": "digitada golf 2010",
+   "controle": 52,
+   "candidato": 52,
+   "totalTelaCtrl": 52,
+   "totalTelaCand": 52,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "hash": "#/busca?q=golf+2010",
+   "amostra": [
+    "AMT7096",
+    "AMT7097",
+    "BV12",
+    "ELE1000",
+    "ELE1007"
+   ]
+  },
+  {
+   "nome": "estruturada VW › Gol",
+   "controle": 222,
+   "candidato": 222,
+   "totalTelaCtrl": 222,
+   "totalTelaCand": 222,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "opcoes": [
+    "Volkswagen (630)",
+    "Gol (207)"
+   ],
+   "hash": "#/busca?vm=VOLKSWAGEN&vmo=GOL",
+   "amostra": [
+    "AMT7002",
+    "AMT7004",
+    "AMT7005",
+    "AMT7006",
+    "AMT7168"
+   ]
+  },
+  {
+   "nome": "estruturada VW › Golf",
+   "controle": 133,
+   "candidato": 133,
+   "totalTelaCtrl": 133,
+   "totalTelaCand": 133,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "opcoes": [
+    "Volkswagen (630)",
+    "Golf (119)"
+   ],
+   "hash": "#/busca?vm=VOLKSWAGEN&vmo=GOLF",
+   "amostra": [
+    "AMT7096",
+    "AMT7097",
+    "AMT7357",
+    "BDA50007",
+    "BDA50009"
+   ]
+  },
+  {
+   "nome": "estruturada VW › Gol › 2010",
+   "controle": 109,
+   "candidato": 109,
+   "totalTelaCtrl": 109,
+   "totalTelaCand": 109,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "opcoes": [
+    "Volkswagen (630)",
+    "Gol (207)",
+    "2010 (109)"
+   ],
+   "hash": "#/busca?vm=VOLKSWAGEN&vmo=GOL&va=2010",
+   "amostra": [
+    "AMT7002",
+    "AMT7004",
+    "BIE20000",
+    "BOL40000",
+    "BOR11045"
+   ]
+  },
+  {
+   "nome": "estruturada VW › Golf › 2010",
+   "controle": 55,
+   "candidato": 55,
+   "totalTelaCtrl": 55,
+   "totalTelaCand": 55,
+   "entram": [],
+   "saem": [],
+   "mesmaOrdem": true,
+   "opcoes": [
+    "Volkswagen (630)",
+    "Golf (119)",
+    "2010 (55)"
+   ],
+   "hash": "#/busca?vm=VOLKSWAGEN&vmo=GOLF&va=2010",
+   "amostra": [
+    "AMT7096",
+    "AMT7097",
+    "BOL40000",
+    "BV12",
+    "ELE1000"
+   ]
+  }
+ ],
+ "partida": [
+  {
+   "nome": "c40 1990",
+   "controle": 1,
+   "candidato": 3,
+   "totalTelaCtrl": 1,
+   "totalTelaCand": 3,
+   "entram": [
+    "ROL15101/15245",
+    "ROL15103/15243"
+   ],
+   "saem": [],
+   "mesmaOrdem": false,
+   "controleHifen": 3,
+   "candidatoHifen": 3,
+   "candJuntoMenosCtrlHifen": [],
+   "ctrlHifenMenosCandJunto": [],
+   "hifenIgualNosDois": true,
+   "provas": [
+    {
+     "cod": "ROL15101/15245",
+     "trecho": ", F-600; GM D-20, D-40, A-40, C-40; AGRALE 6000, 7000;"
+    },
+    {
+     "cod": "ROL15103/15243",
+     "trecho": " FORD F-350, F-4000; GM D-40, C-40, A-40; DODGE D-400;"
+    }
+   ]
+  },
+  {
+   "nome": "c40",
+   "controle": 5,
+   "candidato": 8,
+   "totalTelaCtrl": 5,
+   "totalTelaCand": 8,
+   "entram": [
+    "ROL15101/15245",
+    "ROL15103/15243",
+    "TER55336"
+   ],
+   "saem": [],
+   "mesmaOrdem": false,
+   "controleHifen": 8,
+   "candidatoHifen": 8,
+   "candJuntoMenosCtrlHifen": [],
+   "ctrlHifenMenosCandJunto": [],
+   "hifenIgualNosDois": true,
+   "provas": [
+    {
+     "cod": "ROL15101/15245",
+     "trecho": ", F-600; GM D-20, D-40, A-40, C-40; AGRALE 6000, 7000;"
+    },
+    {
+     "cod": "ROL15103/15243",
+     "trecho": " FORD F-350, F-4000; GM D-40, C-40, A-40; DODGE D-400;"
+    },
+    {
+     "cod": "TER55336",
+     "trecho": "TERMINAL LEVE | FORD C 40, GM A/C/D20, BONANZ"
+    }
+   ]
+  },
+  {
+   "nome": "s10",
+   "controle": 135,
+   "candidato": 139,
+   "totalTelaCtrl": 135,
+   "totalTelaCand": 139,
+   "entram": [
+    "TAX10517",
+    "TAX10632",
+    "TER553018",
+    "CV-G74"
+   ],
+   "saem": [],
+   "mesmaOrdem": false,
+   "controleHifen": 139,
+   "candidatoHifen": 139,
+   "candJuntoMenosCtrlHifen": [],
+   "ctrlHifenMenosCandJunto": [],
+   "hifenIgualNosDois": true,
+   "provas": [
+    {
+     "cod": "TAX10517",
+     "trecho": "TERMINAL AXIAL | S-10 2012> · TRAILBLAZER"
+    },
+    {
+     "cod": "TAX10632",
+     "trecho": "TERMINAL AXIAL | S-10 · TRAILBLAZER 2017–"
+    },
+    {
+     "cod": "TER553018",
+     "trecho": "R DIANT. 01/1994–12/2006 + GM S-10 DIANT. 01/1994–12/2"
+    },
+    {
+     "cod": "CV-G74",
+     "trecho": "ATRAS DO MOTOR G ATE 1996; GM S-10 2.2 - EFI - TRANS. "
+    }
+   ]
+  },
+  {
+   "nome": "f1000",
+   "controle": 16,
+   "candidato": 35,
+   "totalTelaCtrl": 16,
+   "totalTelaCand": 35,
+   "entram": [
+    "CL16",
+    "CL18",
+    "CUB60157",
+    "FCB6154",
+    "FLU6031",
+    "FLU6032",
+    "INT16579",
+    "INT16620",
+    "PAF0019",
+    "PIV5080",
+    "ROL102949/102910",
+    "ROL104949/104911",
+    "ROL48548/48510",
+    "ROL501349/501310",
+    "ROL67048/67010",
+    "ROL802048/802011",
+    "TER552063",
+    "TER552065",
+    "TER55244"
+   ],
+   "saem": [],
+   "mesmaOrdem": false,
+   "controleHifen": 35,
+   "candidatoHifen": 35,
+   "candJuntoMenosCtrlHifen": [],
+   "ctrlHifenMenosCandJunto": [],
+   "hifenIgualNosDois": true,
+   "provas": [
+    {
+     "cod": "CL16",
+     "trecho": "A 1.8 L 8V 2005–2010 ; FORD - F-1000 3.9 L 8V 1979–1995 "
+    },
+    {
+     "cod": "CL18",
+     "trecho": "ESCORT 1983 · EXPLORER 1991 · F-1000 1992–1998 · F-4000 "
+    },
+    {
+     "cod": "CUB60157",
+     "trecho": "CUBO DE RODA | FORD - F 1000 - 01/1993 - 12/1996"
+    },
+    {
+     "cod": "FCB6154",
+     "trecho": "32/140 CV) 2000–2008 ; FORD - F-1000 XL CABINE SIMPLES 4"
+    },
+    {
+     "cod": "FLU6031",
+     "trecho": "RO OLEO LUBRIFICANTE | FORD - F-1000 3.9 L 8V 1979–1995 "
+    },
+    {
+     "cod": "FLU6032",
+     "trecho": "0 3.9 L 8V 1993–2003 ; FORD - F-1000 3.9 L 8V 1979–1995 "
+    },
+    {
+     "cod": "INT16579",
+     "trecho": " LUZ DE RE | FORD - CAMINHAO, F-1000, F-4000, F-12000, F"
+    },
+    {
+     "cod": "INT16620",
+     "trecho": " FORD - EXPLORER (1992–2000), F-1000 (1992–1998), RANGER"
+    },
+    {
+     "cod": "PAF0019",
+     "trecho": "1973–1985 D · F-1982–1986 D · F-1000 1979–1994 D · F-100"
+    },
+    {
+     "cod": "PIV5080",
+     "trecho": "SAO | (N2039)FORD / TROLLER - F 1000 / T4 - 04/1992 - 12"
+    },
+    {
+     "cod": "ROL102949/102910",
+     "trecho": " FORD/GM/DODGE/TROLLER - FORD F-1000, RANGER ; GM - D20,"
+    },
+    {
+     "cod": "ROL104949/104911",
+     "trecho": " FORD/GM/DODGE/TROLLER - FORD F-1000, F-250, F-350, F-40"
+    },
+    {
+     "cod": "ROL48548/48510",
+     "trecho": "IO, BONANZA, S10 4X2 ; FORD - F-1000, RANGER 4X2 1960–20"
+    },
+    {
+     "cod": "ROL501349/501310",
+     "trecho": "/TROLLER/DODGE - FORD RANGER, F-1000 ; GM - S10, BLAZER,"
+    },
+    {
+     "cod": "ROL67048/67010",
+     "trecho": "A, VERANEIO, S10 4X2 ; FORD - F-1000, RANGER 4X2 1960–20"
+    },
+    {
+     "cod": "ROL802048/802011",
+     "trecho": "/DODGE - FORD RANGER 4X2/4X4, F-1000 ; GM - S10 4X2/4X4,"
+    },
+    {
+     "cod": "TER552063",
+     "trecho": "TERMINAL LEVE | FORD F-1000 4X2 DIANTEIRO 04/92"
+    },
+    {
+     "cod": "TER552065",
+     "trecho": "TERMINAL LEVE | FORD F-1000 4X2 DIANTEIRO 04/92"
+    },
+    {
+     "cod": "TER55244",
+     "trecho": " DIANTEIRO 01/87 12/88 + FORD F-1000 DIANTEIRO 01/87 03/"
+    }
+   ]
+  },
+  {
+   "nome": "pickup",
+   "controle": 3,
+   "candidato": 65,
+   "totalTelaCtrl": 3,
+   "totalTelaCand": 65,
+   "entram": [
+    "AMT7000",
+    "AMT7009",
+    "AMT7042",
+    "AMT7128",
+    "BCE3001",
+    "BDA50023",
+    "CUB60011",
+    "ELE1059",
+    "ELE1072",
+    "ELE1094",
+    "JUH70023",
+    "KAP11308",
+    "KHC12499",
+    "PIV5003",
+    "PIV5005",
+    "PIV5006",
+    "SFR30036",
+    "TAX10285",
+    "TER553009",
+    "AMT7325",
+    "BAN14535D",
+    "BAN14535E",
+    "BOR11138",
+    "CUB60101",
+    "CXD13005",
+    "CXD13018",
+    "CXD13022",
+    "CXD13048",
+    "CXD13049",
+    "CXD13104",
+    "CXD13164",
+    "ELE1068",
+    "FAC6200",
+    "FCB6121",
+    "FCB6197",
+    "INT16502",
+    "INT16513",
+    "KAC11102",
+    "KAC11132",
+    "KAC11324",
+    "KAC11374",
+    "KAP11311",
+    "KHC12509",
+    "PAF0013",
+    "PAF0019",
+    "PAF0042",
+    "PAF0082",
+    "PAF0107",
+    "PAF0115",
+    "PAF0332",
+    "PAF0498S",
+    "PAF0528",
+    "PAF1533",
+    "PIV5046",
+    "ROL4505",
+    "ROL4544A",
+    "SFR30071",
+    "TAX10646",
+    "TER553008",
+    "TER553022",
+    "TER556007",
+    "TER556008"
+   ],
+   "saem": [],
+   "mesmaOrdem": false,
+   "controleHifen": 65,
+   "candidatoHifen": 65,
+   "candJuntoMenosCtrlHifen": [],
+   "ctrlHifenMenosCandJunto": [],
+   "hifenIgualNosDois": true,
+   "provas": [
+    {
+     "cod": "AMT7000",
+     "trecho": "IANTEIRO DIR/ESQ | GM - CORSA PICK-UP 01/1995–12/2003 | ["
+    },
+    {
+     "cod": "AMT7009",
+     "trecho": "2/2016 · FURGAO / FURGONETA / PICK-UP · CHASSIS CURTO / C"
+    },
+    {
+     "cod": "AMT7042",
+     "trecho": "0–12/2013 · CARAT / CLIPPER / PICK-UP | [[\"CODIGO DE BARR"
+    },
+    {
+     "cod": "AMT7128",
+     "trecho": "NO 01/1993–12/2012 · FURGAO / PICK-UP · CHASSIS LONGO | ["
+    },
+    {
+     "cod": "BCE3001",
+     "trecho": "99> ; GM - CORSA SEDAN, CORSA PICK-UP, KADET 1996>. | [[\""
+    },
+    {
+     "cod": "BDA50023",
+     "trecho": "1.0/1.3/1.5 (85..94) ; FIAT - PICK-UP 1.0 L 8V 1978–1979 "
+    },
+    {
+     "cod": "CUB60011",
+     "trecho": "CUBO DE RODA | FIAT - FIORINO PICK-UP (1994–2011) · STRAD"
+    },
+    {
+     "cod": "ELE1059",
+     "trecho": " EXPRESS 1.4/1.6 2009>, LOGAN PICK-UP 1.4/1.6 2008>, SAND"
+    },
+    {
+     "cod": "ELE1072",
+     "trecho": "SPI 1990–1996, FIORINO FURGAO/PICK-UP 1.0/1.0 SPI/1.3/1.5"
+    },
+    {
+     "cod": "ELE1094",
+     "trecho": "SPI 1990–1996, FIORINO FURGAO/PICK-UP 1.0/1.0 SPI/1.3/1.5"
+    },
+    {
+     "cod": "JUH70023",
+     "trecho": "SEDAN/WAGON (1994–2003) CORSA PICK-UP (1995–2003) S/ ABS "
+    },
+    {
+     "cod": "KAP11308",
+     "trecho": "/2007, CORSA 01/1994–12/2002, PICK-UP, CORSA CLASSIC · 01"
+    },
+    {
+     "cod": "KHC12499",
+     "trecho": "013 1.0, CORSA 1.0 / 1.6 1.4, PICK-UP 01/1995–12/2003 1.6"
+    },
+    {
+     "cod": "PIV5003",
+     "trecho": "CORSA / CORSA CLASSIC / CORSA PICK-UP / CORSA WAGON / PRI"
+    },
+    {
+     "cod": "PIV5005",
+     "trecho": "OTA - HILUX 01/2005–12/2018 · PICK-UP / SW4 DIANT. INFERI"
+    },
+    {
+     "cod": "PIV5006",
+     "trecho": "OTA - HILUX 01/2005–12/2018 · PICK-UP / SW4 DIANT. SUPERI"
+    },
+    {
+     "cod": "SFR30036",
+     "trecho": "· HILUX 4X4 4WD 1993> · HILUX PICK-UP 4X4 2004> ; NISSAN "
+    },
+    {
+     "cod": "TAX10285",
+     "trecho": "INAL AXIAL | HILUX SW4, HILUX PICK-UP 2005> | [[\"CODIGO D"
+    },
+    {
+     "cod": "TER553009",
+     "trecho": "T. 01/1994–12/2002 + GM CORSA PICK-UP DIANT. 01/1995–12/2"
+    },
+    {
+     "cod": "AMT7325",
+     "trecho": "/ESQ | GENERAL MOTORS - CORSA PICK-UP - 01/1995 - 12/2003"
+    },
+    {
+     "cod": "BAN14535D",
+     "trecho": "017 · CORSA 1996–2010 · CORSA PICK-UP 1998–2003 · MONTANA"
+    },
+    {
+     "cod": "BAN14535E",
+     "trecho": "017 · CORSA 1996–2010 · CORSA PICK-UP 1998–2003 · MONTANA"
+    },
+    {
+     "cod": "BOR11138",
+     "trecho": "ABILIZADORA DIANTEIRO | CORSA PICK-UP (1997>) · CORSA SED"
+    },
+    {
+     "cod": "CUB60101",
+     "trecho": "RODA | GENERAL MOTORS - CORSA PICK-UP / IPANEMA / KADETT "
+    },
+    {
+     "cod": "CXD13005",
+     "trecho": "DE DIRECAO MECANICA | CORSA / PICK UP 2000–2003 · CELTA 0"
+    },
+    {
+     "cod": "CXD13018",
+     "trecho": "DIRECAO MECANICA | FIAT 147 / PICK UP (1977–1986) / ELBA "
+    },
+    {
+     "cod": "CXD13022",
+     "trecho": "NICA | FIAT 147 (1983–1986) / PICK UP (1985–1988) ELBA (1"
+    },
+    {
+     "cod": "CXD13048",
+     "trecho": "O MECANICA | KOMBI / FURGAO / PICK-UP (1972–1983) | [[\"ME"
+    },
+    {
+     "cod": "CXD13049",
+     "trecho": "O MECANICA | KOMBI / FURGAO / PICK-UP (1984–1997) | [[\"ME"
+    },
+    {
+     "cod": "CXD13104",
+     "trecho": "DE DIRECAO HIDRAULICA | HILUX PICK UP / HILUX SW4 – 2005/"
+    },
+    {
+     "cod": "CXD13164",
+     "trecho": "DE DIRECAO MECANICA | PEUGEOT PICK UP 504 / 505 – TODOS |"
+    },
+    {
+     "cod": "ELE1068",
+     "trecho": "I/1.3/1.5 1988->1995, FIORINO PICK-UP 1.0/1.0 SPI/1.3/1.5"
+    },
+    {
+     "cod": "FAC6200",
+     "trecho": "06–2008 · CORSA 2002> · CORSA PICK-UP 2002> · MONTANA 1.4"
+    },
+    {
+     "cod": "FCB6121",
+     "trecho": " 8V 1993–1998 ; MAZDA - B2200 PICK-UP 2.2 L 8V 1990–1995 "
+    },
+    {
+     "cod": "FCB6197",
+     "trecho": "E COMBUSTIVEL | MAZDA · B2500 PICK-UP 2.5 L 12V 1999–2006"
+    },
+    {
+     "cod": "INT16502",
+     "trecho": "ANA, OMEGA 2.0 2.2 3.0, ONIX, PICK-UP CORSA, S10, SPIN, T"
+    },
+    {
+     "cod": "INT16513",
+     "trecho": ", CORSA (WIND, SEDAN, WAGON E PICK-UP), KADETT (1998), ME"
+    },
+    {
+     "cod": "KAC11102",
+     "trecho": " | ELBA 92/96 - MILLE 92/13 - PICK-UP / FURGAO (S/ AR) 92"
+    },
+    {
+     "cod": "KAC11132",
+     "trecho": " | ELBA 92/96 - MILLE 92/13 - PICK-UP / FURGAO S/ AR 92/9"
+    },
+    {
+     "cod": "KAC11324",
+     "trecho": "CORSA CLASSIC 03/2016 · CORSA PICK-UP 1995–2002 · CORSA S"
+    },
+    {
+     "cod": "KAC11374",
+     "trecho": "- CORSA CLASSIC 03/16 - CORSA PICK-UP 95/02 - CORSA SEDAN"
+    },
+    {
+     "cod": "KAP11311",
+     "trecho": "E AMORTECEDOR PARCIAL | CORSA PICK UP 1995 / 2003 | KIT B"
+    },
+    {
+     "cod": "KHC12509",
+     "trecho": "IC 01/1994–12/2015 1.0 / 1.6, PICK-UP 01/1995–12/2003 1.6"
+    },
+    {
+     "cod": "PAF0013",
+     "trecho": " · KOMBI FURGAO 1982> · KOMBI PICK-UP 1982> · TRAS. | [[\""
+    },
+    {
+     "cod": "PAF0019",
+     "trecho": "0–1985 D · D-15 1980–1985 D · PICK-UP A10 1985–1992 D · P"
+    },
+    {
+     "cod": "PAF0042",
+     "trecho": "A CLASSIC 2002–2009 D · CORSA PICK UP 1.6 1995–2011 D · C"
+    },
+    {
+     "cod": "PAF0082",
+     "trecho": "· CORSA CLASSIC 2010> · CORSA PICK UP 1.6 2010> · MONTANA"
+    },
+    {
+     "cod": "PAF0107",
+     "trecho": "G 2005–2009 D · PERUA 1996> · PICK-UP BANDEIRANTE 1996> ·"
+    },
+    {
+     "cod": "PAF0115",
+     "trecho": "89–1996 D · HILUX 4X4 1990> · PICK-UP HILUX 4X4 1989–2003"
+    },
+    {
+     "cod": "PAF0332",
+     "trecho": "R 1995> · RANGER 1995> MAZDA: PICK UP B-2500 2.5D/TD 1995"
+    },
+    {
+     "cod": "PAF0498S",
+     "trecho": "UCATO SERIE 15 2005> ; FORD - PICK-UP F-1998> · PICK-UP F"
+    },
+    {
+     "cod": "PAF0528",
+     "trecho": "LUX CD GR-S 4.0 2020> · HILUX PICK-UP 2.8 16V 2016> · HIL"
+    },
+    {
+     "cod": "PAF1533",
+     "trecho": " 16V TURBO MANUAL 2017> · S10 PICK-UP H. COUNTRY 2.8 4X4 "
+    },
+    {
+     "cod": "PIV5046",
+     "trecho": "CORSA / CORSA CLASSIC / CORSA PICK-UP / CORSA WAGON 01/19"
+    },
+    {
+     "cod": "ROL4505",
+     "trecho": "OMBI (CLIPPER, CARAT, FURGAO, PICK-UP, STANDARD) 1974–201"
+    },
+    {
+     "cod": "ROL4544A",
+     "trecho": "PER, GL, GSI, CLASSIC, WAGON, PICK-UP), CELTA, PRISMA (AN"
+    },
+    {
+     "cod": "SFR30071",
+     "trecho": "NISSAN: PICK-UP D21 4X2 1992>1997 T"
+    },
+    {
+     "cod": "TAX10646",
+     "trecho": "TERMINAL AXIAL | HILUX PICK-UP; HILUX SW4 2016/..."
+    },
+    {
+     "cod": "TER553008",
+     "trecho": "NTEIRO 01/94 12/02 + GM CORSA PICK-UP DIANTEIRO 01/95 12/"
+    },
+    {
+     "cod": "TER553022",
+     "trecho": "ERMINAL LEVE | GM CORSA/CORSA PICK-UP DIANTEIRO 99/03 | ["
+    },
+    {
+     "cod": "TER556007",
+     "trecho": "NTEIRO 01/77 04/84 + FIAT 147 PICK-UP DIANTEIRO 01/77 04/"
+    },
+    {
+     "cod": "TER556008",
+     "trecho": "NTEIRO 05/84 12/88 + FIAT 147 PICK-UP DIANTEIRO 01/77 04/"
+    }
+   ]
+  }
+ ],
+ "largura": [
+  {
+   "nome": "digitada gol",
+   "s": "controle",
+   "sw": 390,
+   "n": 220
+  },
+  {
+   "nome": "digitada gol",
+   "s": "candidato",
+   "sw": 390,
+   "n": 220
+  },
+  {
+   "nome": "estruturada VW › Golf › 2010",
+   "s": "controle",
+   "sw": 390,
+   "n": 55
+  },
+  {
+   "nome": "estruturada VW › Golf › 2010",
+   "s": "candidato",
+   "sw": 390,
+   "n": 55
+  },
+  {
+   "nome": "c40 1990",
+   "s": "controle",
+   "sw": 390,
+   "n": 1
+  },
+  {
+   "nome": "c40 1990",
+   "s": "candidato",
+   "sw": 390,
+   "n": 3
+  }
+ ],
+ "falhas": [],
+ "avisos": [
+  "net::ERR_TUNNEL_CONNECTION_FAILED https://bapajudacatalogo-placas.onrender.com/mais-vistos"
+ ]
+}
