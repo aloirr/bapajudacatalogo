@@ -333,3 +333,13 @@ test('hook v6: alterar o recado do Alexandre antes do add continua bloqueado (me
   assert.equal(r.codigo, 2);
   assert.match(r.erro, /conteúdo no índice difere do disco \(git status "AM"\)/);
 });
+
+test('T-0047 (G2 a): o código de recado citado como autorização num script de dados passa; recado em nome do Alexandre continua bloqueado', () => {
+  // o caso real: regerar a base com a autorização registrada no recado do Alexandre
+  assert.deepEqual(m('python3 dados/scripts/base_v32.py --refazer --autorizacao "R-20261128-000107-alexandre"', 'catalogo-dados'), []);
+  assert.deepEqual(m('py -3 dados/scripts/base_v32.py --refazer --autorizacao R-20261128-000107-alexandre', 'catalogo-dados'), []);
+  // continua bloqueado: gravar arquivo com nome de recado do Alexandre, citar alexandre fora do código ou mexer na pasta de recados
+  assert.ok(m('python3 x.py > /tmp/R-20261128-000107-alexandre.md', 'catalogo-dados').length > 0);
+  assert.ok(m('python3 x.py --de alexandre --autorizacao R-20261128-000107-alexandre', 'catalogo-dados').length > 0);
+  assert.ok(m('python3 x.py --autorizacao R-20261128-000107-alexandre .coord/recados/po/x.md', 'catalogo-dados').length > 0);
+});
