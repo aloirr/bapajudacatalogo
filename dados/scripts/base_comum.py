@@ -117,6 +117,36 @@ def antes_log(v) -> str:
     return "vazio" if v is None else "(o da revisão da P12)" if "duvid" in str(v).lower() else f"'{v}'"
 
 
+def fmt(v) -> str:
+    """O valor como a planilha antes e depois mostra: "(vazio)" e, no lugar da marca da revisão da P12, o antes_log."""
+    return "(vazio)" if v in (None, "") else antes_log(v) if limpo(v).lower() == "duvidoso" else str(v)
+
+
+def veiculo(r) -> str:
+    """FABRICANTE MODELO [VERSAO] ini–fim de uma linha da VEICULOS (os valores na ordem do CAB_VEICULOS)."""
+    ini, fim = r[CAB_VEICULOS.index("ANO_INICIO")], r[CAB_VEICULOS.index("ANO_FIM")]
+    ano = f"{ini or '?'}–{fim or '?'}" if ini or fim else "sem ano"
+    return " ".join(limpo(x) for x in (r[1], r[2], r[3]) if limpo(x)) + f" {ano}"
+
+
+def efeito_site(antes: dict, depois: dict, codigos: list[str], campos: tuple[str, ...]) -> list[list]:
+    """Por código: os campos do JSON do site (gerar_site_copia) que mudam entre antes e depois."""
+    saida = []
+    for c in codigos:
+        a, d = antes["produtos"].get(c, {}), depois["produtos"].get(c, {})
+        for k in campos:
+            if a.get(k) != d.get(k):
+                saida.append([c, k] + [json.dumps(x[k], ensure_ascii=False) if x.get(k) else "(não tem)" for x in (a, d)])
+        if not any(x[0] == c for x in saida):
+            saida.append([c, "(nada muda no JSON)", "", ""])
+    return saida
+
+
+def duvidoso_subiu(d0: dict, d1: dict) -> list[str]:
+    """As abas em que o número de células com "duvidoso" subiu (contar_duvidoso antes e depois)."""
+    return [f"{a}: 'duvidoso' subiu ({d0[a]} -> {d1[a]})" for a in d0 if d1[a] > d0[a]]
+
+
 def conferir_cabecalho(ws, cab: list[str]) -> None:
     """Para se o cabeçalho da aba não for cab (os nomes, na ordem)."""
     if [limpo(c.value) for c in ws[1]] != cab:
@@ -171,7 +201,8 @@ def conferir_celulas(p: Path, extra) -> list[str]:
 
 
 def acrescentar_log(wb, linhas: list[list]) -> int:
-    """Acrescenta as linhas no fim do LOG_CORRECOES (nenhuma linha antiga sai). Devolve a última linha de antes."""
+    """Acrescenta as linhas no fim do LOG_CORRECOES (nenhuma linha antiga sai) e estende o filtro até a nova última
+    linha (da v32). Devolve a última linha de antes."""
     lg = wb["LOG_CORRECOES"]
     if [limpo(c.value) for c in lg[1]][:5] != CAB_LOG:
         raise SystemExit("[PARADO] cabeçalho do LOG_CORRECOES mudou: nada foi gravado")
@@ -179,7 +210,15 @@ def acrescentar_log(wb, linhas: list[list]) -> int:
     for i, linha in enumerate(linhas, 1):
         for j, v in enumerate(linha, 1):
             lg.cell(ult + i, j).value = v
+    filtro_ate_o_fim(lg)
     return ult
+
+
+def filtro_ate_o_fim(ws) -> None:
+    """O filtro da aba (se houver) termina na última linha de hoje (da v24 nas abas de dados; da v32, T-0047, também
+    no LOG_CORRECOES)."""
+    if ws.auto_filter.ref:
+        ws.auto_filter.ref = re.sub(r"\d+$", str(ws.max_row), ws.auto_filter.ref)
 
 
 def acrescentar_linhas(ws, linhas: list[list]) -> dict[tuple[int, int], object]:
@@ -192,8 +231,7 @@ def acrescentar_linhas(ws, linhas: list[list]) -> dict[tuple[int, int], object]:
             cel.value = v
             cel._style = copy(ws.cell(ult, c)._style)
             feitas[(ult + i, c)] = v
-    if ws.auto_filter.ref:
-        ws.auto_filter.ref = re.sub(r"\d+$", str(ws.max_row), ws.auto_filter.ref)
+    filtro_ate_o_fim(ws)
     return feitas
 
 
@@ -260,7 +298,7 @@ def aba(wb, nome: str, cab: list[str], linhas: list) -> None:
 def comparar(novo: Path, velho: Path, celulas: dict[str, set], log_ult: int, rotulo: str,
              colunas_novas: dict[str, list[str]] | None = None, leia_n: int = 0,
              removidas: dict[str, set[int]] | None = None, novas_no_fim: dict[str, int] | None = None,
-             filtro_log_ate_o_fim: bool = False) -> list[str]:
+             filtro_log_ate_o_fim: bool = True) -> list[str]:
     """Diferenças entre a base nova e a versão anterior fora das permitidas. Lista vazia = só o que a tarefa pede.
 
     celulas: {aba: {(linha, coluna), ...}} que TÊM de mudar de valor (a formatação delas não pode mudar).
@@ -272,8 +310,8 @@ def comparar(novo: Path, velho: Path, celulas: dict[str, set], log_ult: int, rot
     última linha. As células de celulas ficam na numeração da versão anterior.
     novas_no_fim: {aba: quantas linhas novas no fim da aba} (da v24). As linhas de cima não mudam de lugar; o filtro
     termina na nova última linha; o valor das linhas novas é conferido à parte (conferir_extra do rodar()).
-    filtro_log_ate_o_fim: o filtro do LOG_CORRECOES tem de terminar na nova última linha (da v32, T-0047: as linhas
-    novas do histórico ficam dentro do filtro); sem ele, o filtro do LOG_CORRECOES não muda.
+    filtro_log_ate_o_fim: o filtro do LOG_CORRECOES tem de terminar na nova última linha (acrescentar_log); padrão
+    desde a v32 (T-0047); False só no rodar(), para conferir as versões até a v28 (o filtro delas não muda).
     """
     colunas_novas = colunas_novas or {}
     removidas = removidas or {}
@@ -379,7 +417,8 @@ def rodar(anterior: int, nova: int, ler, aplicar, conferir_extra=None,
     dados = ler()
 
     def diferencas(p: Path, wb, celulas, ult, leia_n, extra) -> list[str]:
-        dif = comparar(p, va, celulas, ult, f"v{anterior}", colunas_novas, leia_n, removidas, novas_no_fim)
+        dif = comparar(p, va, celulas, ult, f"v{anterior}", colunas_novas, leia_n, removidas, novas_no_fim,
+                       filtro_log_ate_o_fim=False)
         dif += texto_novo_difere(p, wb, ult, leia_n)
         return dif + (conferir_extra(p, extra) if conferir_extra else [])
 

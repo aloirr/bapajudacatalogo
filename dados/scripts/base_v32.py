@@ -41,8 +41,9 @@ import openpyxl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from base_comum import (BASE, CAB_VEICULOS, RAIZ, aba, acrescentar_leia_me, acrescentar_log, antes_log,  # noqa: E402
-                        comparar, conferir_cabecalho, contar_duvidoso, gerar_site_copia, gravar, limpo, parar,
-                        refazer, sem_interno, sha, texto_novo_difere, versao)
+                        comparar, conferir_cabecalho, contar_duvidoso, duvidoso_subiu, efeito_site, fmt,
+                        gerar_site_copia, gravar, limpo, parar, refazer, sem_interno, sha, texto_novo_difere, veiculo,
+                        versao)
 
 TAREFA, DATA = "T-0047", "28/11/2026"
 ANTERIOR, NOVA = 31, 32
@@ -182,18 +183,6 @@ PONTOS = [
 ]
 
 
-def fmt(v) -> str:
-    """O valor como a planilha mostra: "(vazio)" e, no lugar da marca da revisão da P12, o antes_log."""
-    return "(vazio)" if v in (None, "") else antes_log(v) if limpo(v).lower() == "duvidoso" else str(v)
-
-
-def veiculo(r) -> str:
-    """FABRICANTE MODELO [VERSAO] ini–fim de uma linha da VEICULOS."""
-    ini, fim = r[CAB_VEICULOS.index("ANO_INICIO")], r[CAB_VEICULOS.index("ANO_FIM")]
-    ano = f"{ini or '?'}–{fim or '?'}" if ini or fim else "sem ano"
-    return " ".join(limpo(x) for x in (r[1], r[2], r[3]) if limpo(x)) + f" {ano}"
-
-
 # ---------------------------------------------------------------- montagem
 def montar(wb, autorizacao: str) -> dict:
     """As CELULAS, o LOG e o LEIA-ME no wb (a v31 carregada), depois de conferir o valor de hoje de cada célula."""
@@ -229,9 +218,6 @@ def montar(wb, autorizacao: str) -> dict:
         partes = [(f"linha {n} ({quem}): " if quem else "") + ", ".join(t) for (n, quem), t in x["txt"].items()]
         log.append([tipo, nome, cod, None, f"{nome}: {'; '.join(partes)}. Fonte: {' | '.join(x['fonte'])}. {fim}"])
     ult = acrescentar_log(wb, log)
-    lg = wb["LOG_CORRECOES"]                 # o filtro do histórico vai até a nova última linha (revisão do 4281efa)
-    if lg.auto_filter.ref:
-        lg.auto_filter.ref = re.sub(r"\d+$", str(lg.max_row), lg.auto_filter.ref)
     leia_n = acrescentar_leia_me(wb, leia_me(autorizacao))
     return {"mud": mud, "celulas": celulas, "ult": ult, "leia_n": leia_n, "log": log}
 
@@ -255,29 +241,18 @@ def leia_me(autorizacao: str) -> list[tuple]:
 
 def conferir(p: Path, wb, r: dict) -> tuple[list[str], dict, dict]:
     """A base nova contra a v31 (só as CELULAS, o LOG e o LEIA-ME); o valor gravado; o 'duvidoso' não sobe."""
-    dif = comparar(p, versao(ANTERIOR), r["celulas"], r["ult"], f"v{ANTERIOR}", leia_n=r["leia_n"],
-                   filtro_log_ate_o_fim=True)
+    dif = comparar(p, versao(ANTERIOR), r["celulas"], r["ult"], f"v{ANTERIOR}", leia_n=r["leia_n"])
     dif += texto_novo_difere(p, wb, r["ult"], r["leia_n"])
     salva = openpyxl.load_workbook(p)
     dif += [f"{nome} {n} {col}: valor gravado diferente" for cod, nome, n, col, antes, depois, *_ in CELULAS
             if salva[nome].cell(n, CAB[nome].index(col) + 1).value != depois]
     d0, d1 = contar_duvidoso(openpyxl.load_workbook(versao(ANTERIOR), read_only=True)), contar_duvidoso(salva)
-    dif += [f"{a}: 'duvidoso' subiu ({d0[a]} -> {d1[a]})" for a in d0 if d1[a] > d0[a]]
+    dif += duvidoso_subiu(d0, d1)
     return dif, d0, d1
 
 
 # ---------------------------------------------------------------- efeito no site
-def efeito_site(antes: dict, depois: dict) -> list[list]:
-    """Por código: os campos do JSON que mudam (a aplicação, as referências, os veículos e a ficha)."""
-    saida = []
-    for c in CODIGOS:
-        a, d = antes["produtos"].get(c, {}), depois["produtos"].get(c, {})
-        for k in ("a", "r", "ve", "vo", "an", "x", "po", "la"):
-            if a.get(k) != d.get(k):
-                saida.append([c, k] + [json.dumps(x[k], ensure_ascii=False) if x.get(k) else "(não tem)" for x in (a, d)])
-        if not any(x[0] == c for x in saida):
-            saida.append([c, "(nada muda no JSON)", "", ""])
-    return saida
+CAMPOS_SITE = ("a", "r", "ve", "vo", "an", "x", "po", "la")  # a aplicação, as referências, os veículos e a ficha
 
 
 def gravar_ad(r: dict, site: list[list], autorizacao: str, aprovado: bool, d0: dict, d1: dict, total: tuple) -> None:
@@ -353,7 +328,7 @@ def main():
             (Path(tmp) / f"gs{ANTERIOR}", Path(tmp) / f"gs{NOVA}")
         g0 = gerar_site_copia(versao(ANTERIOR), pastas[0])
         g1 = gerar_site_copia(p, pastas[1])
-        gravar_ad(r, efeito_site(g0, g1), autorizacao, aprovado, d0, d1, (g0["total"], g1["total"]))
+        gravar_ad(r, efeito_site(g0, g1, CODIGOS, CAMPOS_SITE), autorizacao, aprovado, d0, d1, (g0["total"], g1["total"]))
         if aprovado:
             gravar(p, versao(NOVA))
         else:
