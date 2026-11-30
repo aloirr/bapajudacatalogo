@@ -144,6 +144,7 @@
       const med = medidaDe(p);
       if (med) { MEDIDA.set(p, med); if (med.ah) e.outros += " | " + med.ah + "AH"; }
       e.jun = { desc: juntas(e.desc), apl: juntas(e.apl), outros: juntas(e.outros) }; // T-0043: "C-40" também vale "C40"
+      e.aplJ = e.jun.apl ? e.apl + " | " + e.jun.apl : e.apl; // a aplicação com as formas juntas (busca de texto)
       e.tudo = [e.desc, e.apl, e.marcas, e.outros, e.jun.desc, e.jun.apl, e.jun.outros].join(" | ");
       e.codsTxt = e.cods.concat(e.mcods, e.eans).join(" ");
       INDICE.push(e);
@@ -285,7 +286,9 @@
   //   começo do código BAP 600; pedaço de código, referência ou EAN 400; descrição 50; aplicação e ano 40; marca 30;
   //   categoria, família e os outros campos de texto 20; ano em aplicação que não diz o ano 5 (ver casaPeca).
   // conectivo não precisa casar ("amortecedor para gol" = "amortecedor gol")
-  const CONECTIVOS = new Set(["DE", "DA", "DO", "DAS", "DOS", "E", "A", "O", "AS", "OS", "EM", "NO", "NA", "NOS", "NAS", "PARA", "PRA", "P/"]);
+  // a lista-base dos conectivos: daqui saem os CONECTIVOS da busca e os que não juntam palavras (SEM_JUNTAR, T-0043)
+  const CONECTIVOS_BASE = ["DE", "DA", "DO", "DAS", "DOS", "E", "A", "AS", "OS", "EM", "NO", "NA", "NOS", "NAS", "PARA", "PRA"];
+  const CONECTIVOS = new Set([...CONECTIVOS_BASE, "O", "P/"]);
   const MARCA_PRODUTO = "BAP"; // todo produto do catálogo é BAP
   const APELIDOS = { CHEVROLET: "GM CHEVY", VOLKSWAGEN: "VW VOLKS", "MERCEDES-BENZ": "MB MERCEDES BENZ", "MERCEDES BENZ": "MB MERCEDES" };
   const RX_MONTADORA = Object.fromEntries(Object.keys(APELIDOS).map((m) => [m, new RegExp("(^|[^A-Z])" + m.replace(/[-\s]/g, "[\\s-]?") + "(?![A-Z])")]));
@@ -315,7 +318,7 @@
   // GMC, "K112 CL S" não vira CLS); a letra solta antes de palavra de 3 letras ou mais junta ("T Cross" = TCROSS). Até 3
   // palavras ("XLX 250 R" = XLX250R). As formas juntas ficam à parte (e.jun): só a busca de texto as vê. Os códigos já
   // ignoram espaço e hífen (normCod).
-  const SEM_JUNTAR = new Set(["E", "A", "OU", "DE", "DA", "DO", "DAS", "DOS", "EM", "NO", "NA", "NOS", "NAS", "AS", "OS", "COM", "SEM", "ATE", "PARA", "PRA"]);
+  const SEM_JUNTAR = new Set([...CONECTIVOS_BASE, "OU", "COM", "SEM", "ATE"]); // o "O" junta: "O RING" = ORING
   const juntaCom = (x, y, sep) => {
     if (sep !== "-" && sep !== " ") return false;
     const a = classe(x[x.length - 1]), b = classe(y[0]);
@@ -323,7 +326,7 @@
     if (sep === "-") return true;
     return !SEM_JUNTAR.has(x) && !SEM_JUNTAR.has(y) && (a !== b || (x.length >= 2 && y.length >= 2) || (x.length === 1 && y.length >= 3));
   };
-  const num = (c) => /[0-9]/.test(c || "");
+  const num = (c) => classe(c || "") === "0-9";
   function juntas(s) {
     // pedaço de número: o número colado em ponto, vírgula ou barra com outro número ("1.6", "2,3", "01/1980")
     const ws = [...s.matchAll(/[A-Z0-9]+/g)].map((m) => { const i = m.index, f = i + m[0].length;
@@ -467,9 +470,9 @@
       // j: as formas juntas do campo (T-0043), só pela palavra inteira
       const casa = (s, j) => (s.includes(k.agulha) && (k.rx.test(s) || (k.rxIni && k.rxIni.test(s)))) || (!!j && j.includes(k.agulha) && k.rx.test(j));
       if (casa(e.desc, e.jun.desc)) txt = 50;
-      else if (!k.ano && (e.apl.includes(k.agulha) || e.jun.apl.includes(k.agulha))) {
+      else if (!k.ano && e.aplJ.includes(k.agulha)) {
         if (!k.rxApl) k.rxApl = [k.t].concat(derivados(k.t)).map((x) => palavra(x));
-        if (k.rxApl.some((rx) => rx.test(e.apl) || rx.test(e.jun.apl))) txt = 40;
+        if (k.rxApl.some((rx) => rx.test(e.aplJ))) txt = 40;
       }
       if (!txt && casa(e.marcas)) txt = 30;
       if (!txt && casa(e.outros, e.jun.outros)) txt = 20;
@@ -526,7 +529,7 @@
       for (let x = 0; x < agulhas.length; x++) {
         tem[x] = agulhas[x] && e.tudo.includes(agulhas[x]) ? 1 : 0;
         if (tem[x]) algum = true;
-        if (tem[x] && !anoAg[x] && (e.apl.includes(agulhas[x]) || e.jun.apl.includes(agulhas[x]))) aplOutra = true;
+        if (tem[x] && !anoAg[x] && e.aplJ.includes(agulhas[x])) aplOutra = true;
       }
       for (let i = 0; i < n; i++) for (let x = 0; x < pecas[i].length; x++) {
         const q = pecas[i][x];
