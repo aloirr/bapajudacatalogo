@@ -20,7 +20,7 @@ O deck novo é montado DUPLICANDO os slides do treinamento original de Baterias 
          "altura_linhas": {"3": [0.65]},           # altura de cada linha da tabela (polegadas; null mantém)
          "notas": "MENSAGEM-CHAVE\\n..."}],
      "negrito_uma_coluna": true,                   # corpo da tabela com negrito só na 1.ª coluna que não é só número
-     "laranja_em_tabela": true,                    # texto laranja da tabela sai em #8A3F00 (hoje só Baterias)
+     "laranja_em_tabela": true,                    # texto laranja da tabela sai em #8A3F00 (PADRAO_TREINAMENTO §3)
      "nota_base": false}                           # ver Travas
 
 Texto: "\\n" separa parágrafos e "|" separa trechos (runs); o trecho k herda a formatação do trecho k do modelo
@@ -582,14 +582,12 @@ def cor_fundo(sh):
 
 def corrigir_cores(slide, laranja_em_tabela=False):
     """Texto verde ou laranja sobre fundo claro passa para #2F7D36 e #8A3F00; sobre laranja, número escuro.
-    laranja_em_tabela (chave do JSON): o texto laranja #F28C28 da tabela também vira #8A3F00 (T-0032 onda 2b;
-    por ora só Baterias, a pedido do Alexandre)."""
+    laranja_em_tabela (chave do JSON): o laranja da tabela também vira #8A3F00 (quais decks: PADRAO_TREINAMENTO §3)."""
     na_tabela = ('accent5', 'accent2') if laranja_em_tabela else ('accent5',)
     formas = list(slide.shapes)
     for sh in formas:
         if getattr(sh, 'has_table', False) and sh.has_table:
-            # tabela: fundo claro; texto vermelho vira laranja-escuro (MC-0024) e, com laranja_em_tabela, o laranja
-            # (accent2) também; cabeçalho fica como está
+            # tabela (fundo claro): as cores de na_tabela viram laranja-escuro (MC-0024); o cabeçalho fica
             for clr in sh._element.iter(A + 'schemeClr'):
                 pai = clr.getparent()
                 if clr.get('val') in na_tabela and pai.tag == A + 'solidFill' and pai.getparent().tag == A + 'rPr':
