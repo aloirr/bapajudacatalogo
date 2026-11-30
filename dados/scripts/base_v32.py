@@ -17,6 +17,8 @@ Mudam só células (nenhuma linha entra nem sai; a numeração é a da v31):
 Os itens TER552120 e VEL7520 são do site (gerar_site.py, lista FICHA): a base não muda (DO_SITE).
 Cada mudança leva o ponto da aba PONTOS_ALEXANDRE que a decide; a simulação mostra a opção a) de todos.
 
+O filtro do LOG_CORRECOES passa a ir até a nova última linha (A1:E857 na v31; as linhas novas ficavam fora dele).
+
 A conferência é o base_comum.comparar contra a v31 (só as células da lista, o LOG_CORRECOES e o LEIA-ME mudam), o texto
 das linhas novas e o "duvidoso", que não sobe.
 
@@ -227,6 +229,9 @@ def montar(wb, autorizacao: str) -> dict:
         partes = [(f"linha {n} ({quem}): " if quem else "") + ", ".join(t) for (n, quem), t in x["txt"].items()]
         log.append([tipo, nome, cod, None, f"{nome}: {'; '.join(partes)}. Fonte: {' | '.join(x['fonte'])}. {fim}"])
     ult = acrescentar_log(wb, log)
+    lg = wb["LOG_CORRECOES"]                 # o filtro do histórico vai até a nova última linha (revisão do 4281efa)
+    if lg.auto_filter.ref:
+        lg.auto_filter.ref = re.sub(r"\d+$", str(lg.max_row), lg.auto_filter.ref)
     leia_n = acrescentar_leia_me(wb, leia_me(autorizacao))
     return {"mud": mud, "celulas": celulas, "ult": ult, "leia_n": leia_n, "log": log}
 
@@ -250,7 +255,8 @@ def leia_me(autorizacao: str) -> list[tuple]:
 
 def conferir(p: Path, wb, r: dict) -> tuple[list[str], dict, dict]:
     """A base nova contra a v31 (só as CELULAS, o LOG e o LEIA-ME); o valor gravado; o 'duvidoso' não sobe."""
-    dif = comparar(p, versao(ANTERIOR), r["celulas"], r["ult"], f"v{ANTERIOR}", leia_n=r["leia_n"])
+    dif = comparar(p, versao(ANTERIOR), r["celulas"], r["ult"], f"v{ANTERIOR}", leia_n=r["leia_n"],
+                   filtro_log_ate_o_fim=True)
     dif += texto_novo_difere(p, wb, r["ult"], r["leia_n"])
     salva = openpyxl.load_workbook(p)
     dif += [f"{nome} {n} {col}: valor gravado diferente" for cod, nome, n, col, antes, depois, *_ in CELULAS

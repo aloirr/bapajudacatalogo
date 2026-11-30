@@ -259,7 +259,8 @@ def aba(wb, nome: str, cab: list[str], linhas: list) -> None:
 
 def comparar(novo: Path, velho: Path, celulas: dict[str, set], log_ult: int, rotulo: str,
              colunas_novas: dict[str, list[str]] | None = None, leia_n: int = 0,
-             removidas: dict[str, set[int]] | None = None, novas_no_fim: dict[str, int] | None = None) -> list[str]:
+             removidas: dict[str, set[int]] | None = None, novas_no_fim: dict[str, int] | None = None,
+             filtro_log_ate_o_fim: bool = False) -> list[str]:
     """Diferenças entre a base nova e a versão anterior fora das permitidas. Lista vazia = só o que a tarefa pede.
 
     celulas: {aba: {(linha, coluna), ...}} que TÊM de mudar de valor (a formatação delas não pode mudar).
@@ -271,6 +272,8 @@ def comparar(novo: Path, velho: Path, celulas: dict[str, set], log_ult: int, rot
     última linha. As células de celulas ficam na numeração da versão anterior.
     novas_no_fim: {aba: quantas linhas novas no fim da aba} (da v24). As linhas de cima não mudam de lugar; o filtro
     termina na nova última linha; o valor das linhas novas é conferido à parte (conferir_extra do rodar()).
+    filtro_log_ate_o_fim: o filtro do LOG_CORRECOES tem de terminar na nova última linha (da v32, T-0047: as linhas
+    novas do histórico ficam dentro do filtro); sem ele, o filtro do LOG_CORRECOES não muda.
     """
     colunas_novas = colunas_novas or {}
     removidas = removidas or {}
@@ -312,6 +315,8 @@ def comparar(novo: Path, velho: Path, celulas: dict[str, set], log_ult: int, rot
             filtro = re.sub(r"\d+$", lambda m: str(subir(int(m.group(0)) + 1, fora) - 1), filtro)
         if n_fim and filtro:
             filtro = re.sub(r"\d+$", lambda m: str(int(m.group(0)) + n_fim), filtro)
+        if nome == "LOG_CORRECOES" and filtro_log_ate_o_fim and filtro:
+            filtro = re.sub(r"\d+$", str(wa.max_row), filtro)
         if wa.auto_filter.ref != filtro:
             dif.append(f"{nome}: auto_filter")
         if ({k: d.width for k, d in wa.column_dimensions.items() if k not in letras_novas}
