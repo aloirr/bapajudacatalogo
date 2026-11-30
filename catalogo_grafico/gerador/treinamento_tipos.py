@@ -21,6 +21,12 @@ NAOFECHOU_6 = {
                  for i, k in enumerate((3, 4, 5, 6, 12), 1)}},
     'altura_linhas': {'2': [None, _LINHA], **{str(k): [_LINHA] for k in (3, 4, 5, 6, 12)}},
 }
+# Texto padrão da faixa ATENÇÃO do "Não fechou?" e a nota do slide, que repete a mesma regra (RD-0748).
+ALCADA = 'Desconto só dentro da alçada de 15%; acima disso, o Price aprova.'
+_REGRA = ALCADA.split(';')[0]
+NOTAS_NAOFECHOU = ('MENSAGEM-CHAVE\nCada objeção tem uma resposta com prova e uma frase que volta ao pedido.\n\n'
+                   f'COMO CONDUZIR\nFaça role-play com os {len(MOTIVOS)} motivos.\n\nINSIGHT PARA O CAMPO\n'
+                   f'A faixa ATENÇÃO é regra: {_REGRA[0].lower() + _REGRA[1:]}; acima disso, quem aprova é o Price.')
 NOTAS_FECHAMENTO = ('MENSAGEM-CHAVE\nFechar é uma etapa da venda, não um susto no fim. São três frases que todo vendedor '
                     'deve saber de cor.\n\nCOMO CONDUZIR\nLeia as três frases em voz alta e peça para o time repetir. '
                     'Reforce a faixa escura: sem pedido, o motivo é anotado — é assim que a gestão descobre onde perde venda.'
@@ -184,8 +190,10 @@ def expandir(s):
             nomes = [ln[0] for ln in linhas]
             if nomes != [m[0].upper() + m[1:] for m in MOTIVOS]:
                 raise SystemExit(f'[PARADO] "Não fechou?": as linhas {nomes} fogem da faixa {MOTIVOS}')
+            if 'molde' not in s:   # deck novo; no "editar" da onda 1 ficam as notas do original
+                o.setdefault('notas', NOTAS_NAOFECHOU)
         # Sem repetir o prazo e o limite, que a linha "Prazo ou limite" da tabela já traz (R-20261128-000107-alexandre, item 115).
-        o['t']['10'] = 'ATENÇÃO  |' + s.get('atencao', 'Desconto só dentro da alçada de 15%; acima disso, o Price aprova.')
+        o['t']['10'] = 'ATENÇÃO  |' + s.get('atencao', ALCADA)
     elif tp == 'spin':
         o = _base(s, 37)
         for k, (sub, perg) in enumerate(s['spin']):
