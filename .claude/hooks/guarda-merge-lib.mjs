@@ -1102,6 +1102,8 @@ export function classificarComando(palavras) {
 
 const RE_RECADOS = /recados/i;
 const RE_ALEXANDRE = /alexandre/i;
+/** Código de recado citado como referência (ex.: R-20261128-000107-alexandre). */
+const RE_ID_DE_RECADO = /(?<![\w./\\-])R-\d{8}-\d{6}-[a-z][a-z-]*(?![\w.\/\\-])/gi;
 const RE_PO = /(^|[^a-z0-9_])po([^a-z0-9_@]|$)/i;
 
 /**
@@ -1213,7 +1215,12 @@ export function motivosRecadoFalso({ comando, agente, cwd = '' }) {
     return motivos;
   }
   if (!grava) return motivos; // só leitura: passa (v6)
-  const citaAlexandre = RE_ALEXANDRE.test(t);
+  // T-0047 (G2 a, R-20261130 do Alexandre): o código de um recado (R-AAAAMMDD-HHMMSS-alexandre), citado como
+  // autorização num script de dados, não é recado em nome dele. Fora do código, "alexandre" no comando continua
+  // contando; e gravar em arquivo *alexandre*.md ou na pasta de recados continua bloqueado (abaixo).
+  const tSemIds = RE_RECADOS.test(t) ? t : t.replace(RE_ID_DE_RECADO, ' ');
+  const alvoDoAlexandre = escritas.some(({ alvo }) => /alexandre[^/\\]*\.md$/i.test(barras(alvo.valor).split('/').pop()));
+  const citaAlexandre = RE_ALEXANDRE.test(tSemIds) || alvoDoAlexandre;
   const citaRecados = RE_RECADOS.test(t);
   const pastaSuspeita = (c) => c === null || RE_RECADOS.test(c);
   // Cabeçalho "de: <remetente que autoriza merge>" no comando: só o próprio remetente escreve (RD-0141).
