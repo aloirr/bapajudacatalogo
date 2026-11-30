@@ -2,6 +2,10 @@
 
 Esta simulação substitui a prévia perdida do pacote f887d862, que não foi recuperado. As cores foram refeitas pela regra do `catalogo_grafico/treinamentos/PADRAO_TREINAMENTO.md` (seção 3). As escolhas da p. 23 são as que o Alexandre respondeu em 30/11/2026 ("T32-1 A, pílula continua laranja"; "T32-2 só Baterias agora; outros decks em tarefa nova").
 
+## Origem
+- O pacote original (ZIP SHA-256 `3abda84a…ea44`) e o commit f887d862 continuam inacessíveis: o commit não está no GitHub, e o pacote e a prévia só estavam no canal privado.
+- Base anterior (`4105e7b4`): PDF `5849bdf3…4fb` e PPTX `cd76e416…357`, com 47 páginas.
+
 ## As 8 mudanças
 
 | Página | Texto | Cor antes | Cor depois | Regra |
