@@ -8,6 +8,10 @@
       "dono": "alexandre"
     },
     {
+      "padrao": ".agents/**",
+      "dono": "alexandre"
+    },
+    {
       "padrao": ".coord/donos.json",
       "dono": "alexandre"
     },
@@ -37,6 +41,10 @@
     },
     {
       "padrao": "CLAUDE.md",
+      "dono": "alexandre"
+    },
+    {
+      "padrao": "AGENTS.md",
       "dono": "alexandre"
     },
     {
