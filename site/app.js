@@ -140,9 +140,13 @@
       const apelidos = Object.keys(APELIDOS).filter((m) => norm(p.mo).split(/\s*[\/,]\s*/).includes(m)
         || RX_MONTADORA[m].test(e.apl) || RX_MONTADORA[m].test(e.desc)).map((m) => APELIDOS[m]);
       if (apelidos.length) e.outros += " | " + apelidos.join(" ");
-      // T-0006: medida da bateria (filtros Amperagem e CCA); a amperagem entra no texto da busca como "60AH" (casador)
+      // T-0006: medidas (baterias, pneus/câmaras e rolamentos); Ah e Aro entram no texto da busca (casador)
       const med = medidaDe(p);
-      if (med) { MEDIDA.set(p, med); if (med.ah) e.outros += " | " + med.ah + "AH"; }
+      if (med) {
+        MEDIDA.set(p, med);
+        if (med.ah) e.outros += " | " + med.ah + "AH";
+        if (med.aro) e.outros += " | ARO" + med.aro;
+      }
       e.tudo = [e.desc, e.apl, e.marcas, e.outros].join(" | ");
       e.codsTxt = e.cods.concat(e.mcods, e.eans).join(" ");
       INDICE.push(e);
@@ -198,7 +202,7 @@
   // as faixas do texto já preparado (textoDeAno), cada uma com a posição (.i) da 1ª data no texto
   function faixasNoTexto(s, antiga) {
     const datas = []; // { i, f, de, ate }
-    const re = /(?<!\d|\d[.,])(?:(\d{1,2})\/)?((?:19|20)\d{2})(?!\d|[.,]\d)|(?<!\d|\d[.,\/])(\d{2})\/(\d{2})(?!\d|[.,\/]\d|\s*(?:"|''|POL))|(?<![\d.,\/-])(\d{2})-(\d{2})(?![\d.,\/-])|(?:\.{2,}|…)\s*\/\s*(\d{2})(?!\d)|(?<![\d.,\/-])(\d{2})-(\d{2})\/(\d{2})-(\d{2})(?![\d.,\/-])/g;
+    const re = /(?<!\d|\d[.,])(?:(\d{1,2})\/)?((?:19|20)\d{2})(?!\d|[.,]\d)|(?<!\d|\d[.,\/])(\d{2})\/(\d{2})(?![-\d]|[.,\/]\d|\s*(?:"|''|POL))|(?<![\d.,\/-])(\d{2})-(\d{2})(?![\d.,\/-])|(?:\.{2,}|…)\s*\/\s*(\d{2})(?!\d)|(?<![\d.,\/-])(\d{2})-(\d{2})\/(\d{2})-(\d{2})(?![\d.,\/-])/g;
     let m;
     while ((m = re.exec(s))) {
       const i = m.index, f = m.index + m[0].length;
@@ -451,8 +455,8 @@
   function casador(texto) {
     // hífen entre letras = espaço, como no modelo da T-0008 ("SPACE-FOX" = "SPACE FOX"); com número, fica junto
     // ("33-000" = "33000", "F-1000", "15W-40")
-    // amperagem (T-0006): "60 ah", "60-Ah" e "60ah" viram uma palavra só, "60AH", que casa com a das baterias
-    let ps = norm(texto).replace(/(\d)\s*-?\s*AH\b/g, "$1AH").replace(/([A-Z])-+(?=[A-Z])/g, "$1 ").split(/[\s,;]+/).filter((w) => w.replace(/-/g, ""));
+    // amperagem e aro (T-0006): "60 ah"/"60ah" → "60AH"; "aro 18"/"aro-18" → "ARO18"
+    let ps = norm(texto).replace(/(\d)\s*-?\s*AH\b/g, "$1AH").replace(/\bARO\s*-?\s*(\d+)\b/g, "ARO$1").replace(/([A-Z])-+(?=[A-Z])/g, "$1 ").split(/[\s,;]+/).filter((w) => w.replace(/-/g, ""));
     if (ps.some((w) => !CONECTIVOS.has(w))) ps = ps.filter((w) => !CONECTIVOS.has(w));
     // cada palavra digitada é uma palavra (B1: nada é juntado antes; as peças de palavras vizinhas, abaixo, já
     // cobrem "33 000" e "TRW 16900255S", e a ordem das palavras não muda a lista)
@@ -1177,34 +1181,67 @@
 
   // ---------- filtros e etiquetas (R-20261120-113148 e R-20261120-123800, Alexandre) ----------
   // Um grupo por filtro, aberto, com caixas de marcar (uma ou mais) e a contagem, na ordem fixa Linha, Categoria,
-  // Sistema, Família, Amperagem e Partida a frio (CCA), no computador e no celular (R-20261120-145600-alexandre); o
+  // Sistema, Família e medidas (T-0006: Amperagem, CCA, Aro, Medida do pneu, Série), no computador e no celular; o
   // botão do grupo só recolhe. Ficam na coluna à esquerda dos cartões (no celular, no painel "Filtrar"). A lógica: li=,
-  // ca=, si=, fa=, ah= e cca= no endereço
+  // ca=, si=, fa=, ah=, cca=, aro=, med= e ser= no endereço
   // (repetidos quando há mais de um). As opções de cada grupo e a ordem delas vêm da busca sem nenhum filtro marcado
   // (não somem ao marcar outro); a contagem, da busca com os outros filtros. Com 0, a opção fica cinza e desabilitada
   // (a marcada, nunca). Abaixo, as etiquetas do termo (q) e de cada filtro marcado, com o X; o "Limpar filtros"
   // unificado (carro, placa, termo e filtros) fica no quadro da busca (montarBusca).
-  // T-0006, fase 1: Amperagem e Partida a frio (CCA) só quando a lista tem bateria com a medida, tirada da ficha técnica
-  // (x): "C20(ah)" e "Cca-18°" (docs/DADOS_DO_SITE.md).
+  // T-0006, fases 1 a 3:
+  // - fase 1 (baterias): Amperagem ("C20(ah)") e Partida a frio ("Cca-18°") da ficha (x);
+  // - fase 2 (pneus e câmaras): Aro ("Tamanho aro"/"Aro" da ficha) e Medida do pneu (começo do código do pneu);
+  // - fase 3 (rolamentos): Série extraída do código (sem alterar a base).
   const FAIXAS_CCA = [[400, "ate-400", "até 400"], [500, "401-500", "401 a 500"], [600, "501-600", "501 a 600"],
     [800, "601-800", "601 a 800"], [Infinity, "acima-800", "acima de 800"]];
   const NOME_CCA = new Map(FAIXAS_CCA.map(([, v, nome]) => [v, nome]));
   const ORDEM_CCA = new Map(FAIXAS_CCA.map(([, v], i) => [v, i]));
-  const MEDIDA = new Map(); // produto → { ah: "60", cca: "401-500" } (só os que têm a medida; carregar)
+  const MEDIDA = new Map(); // produto → { ah, cca, aro, med, ser } (só os que têm a medida; carregar)
   function medidaDe(p) {
     const x = new Map((p.x || []).map(([k, v]) => [normCod(k), String(v).trim()]));
     const m = {};
     if (/^\d+$/.test(x.get("C20AH") || "")) m.ah = String(+x.get("C20AH"));
     if (/^\d+$/.test(x.get("CCA18") || "")) { const n = +x.get("CCA18"); m.cca = FAIXAS_CCA.find(([lim]) => n <= lim)[1]; }
-    return m.ah || m.cca ? m : null;
+    if (norm(p.ca) === "PNEUS") {
+      const aro = x.get("TAMANHOARO") || x.get("ARO") || "";
+      if (/^\d+$/.test(aro)) m.aro = String(+aro);
+      if (!/^C[ÂA]MARA\b/i.test(String(p.d || "").trim())) {
+        const mp = /^(\d+(?:\.\d+)?(?:\/\d+)?-\d+)/.exec(String(p.c || "").trim());
+        if (mp) m.med = mp[1];
+      }
+    }
+    if (norm(p.p) === "ROLAMENTOS") {
+      const cod = String(p.c || "").trim().toUpperCase();
+      const ms = /^ROL(608|6[02389]\d{2}|160\d{2}|3[23]\d{2})(?:-|$)/.exec(cod)
+        || /^ROL(3[0123]\d{3}[A-Z]?)(?:-|$)/.exec(cod)
+        || /^ROL(\d{3,6}[A-Z]?\/\d{2,6}[A-Z]?)$/.exec(cod)
+        || /^ROL(GE\d+)$/.exec(cod);
+      if (ms) m.ser = ms[1];
+    }
+    return m.ah || m.cca || m.aro || m.med || m.ser ? m : null;
+  }
+  function ordemPneu(a, b) {
+    const p = (m) => {
+      const [larg] = m.split("-"), [l, pf] = larg.split("/");
+      return [+m.split("-").pop(), +l * (+l < 10 ? 25.4 : 1), +(pf || 0)];
+    };
+    const x = p(a), y = p(b);
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  }
+  function ordemSerie(a, b) {
+    const grp = (s) => (/^\d{3,4}$/.test(s) ? 0 : /^3\d{4}[A-Z]?$/.test(s) ? 1 : /\//.test(s) ? 2 : 3);
+    return grp(a) - grp(b) || a.localeCompare(b, "pt-BR", { numeric: true });
   }
   // Rótulo da ficha igual ao do filtro (T-0030, MC-0016); a chave vem da FICHA do gerar_site.py, que não muda.
   const ROTULO_FICHA = new Map([["C20AH", "Ah"], ["CCA18", "CCA"]]);
-  // rot: nome do grupo; nome: a opção e a etiqueta; ordem: a das opções (sem ela, a de mais produtos primeiro)
+  // rot: nome do grupo; nome: a opção e a etiqueta (etq: texto próprio na etiqueta); ordem: a das opções
   const FILTROS = {
     li: { rot: "Linha" }, ca: { rot: "Categoria" }, si: { rot: "Sistema" }, fa: { rot: "Família" },
     ah: { rot: "Amperagem", medida: true, nome: (v) => v + " Ah", ordem: (a, b) => a - b },
     cca: { rot: "Partida a frio (CCA)", medida: true, nome: (v) => NOME_CCA.get(v) || v, ordem: (a, b) => ORDEM_CCA.get(a) - ORDEM_CCA.get(b) },
+    aro: { rot: "Aro", medida: true, nome: (v) => "Aro " + v, etq: (v) => v, ordem: (a, b) => a - b },
+    med: { rot: "Medida do pneu", medida: true, nome: (v) => v, ordem: ordemPneu },
+    ser: { rot: "Série", medida: true, nome: (v) => v, max: false, ordem: ordemSerie },
   };
   const valorFiltro = (p, k) => (FILTROS[k] && FILTROS[k].medida ? (MEDIDA.get(p) || {})[k] : p[k]);
   const nomeFiltro = (k, v) => (FILTROS[k].nome ? FILTROS[k].nome(v) : titulo(v));
@@ -1220,7 +1257,7 @@
       const qtd = new Map(contar(base, k));
       const vals = contar(universo, k).map(([v]) => v);
       if (FILTROS[k].ordem) vals.sort(FILTROS[k].ordem);
-      const op = vals.slice(0, 40).map((v) => [v, qtd.get(v) || 0]);
+      const op = (FILTROS[k].max === false ? vals : vals.slice(0, FILTROS[k].max || 40)).map((v) => [v, qtd.get(v) || 0]);
       for (const v of marcados) if (!op.some(([x]) => x === v)) op.push([v, qtd.get(v) || 0]);
       if (!op.length) return ""; // a coluna aparece sempre, mesmo com uma opção só (R-20261120-130300)
       return `<div class="filtro" data-k="${k}">
@@ -1258,7 +1295,7 @@
     // a etiqueta da busca mostra só o termo entre aspas (R-20261120-141300); o ✕ continua dizendo "Busca" ao leitor de tela
     if (q) itens.push({ nome: "“" + q + "”", leitor: "Busca: “" + q + "”", tirar: (n) => n.delete("q") });
     for (const k of Object.keys(FILTROS)) for (const v of pr.getAll(k).filter(Boolean))
-      itens.push({ nome: FILTROS[k].rot + ": " + nomeFiltro(k, v), tirar: (n) => { const r = n.getAll(k).filter((x) => x !== v); n.delete(k); r.forEach((x) => n.append(k, x)); } });
+      itens.push({ nome: FILTROS[k].rot + ": " + (FILTROS[k].etq ? FILTROS[k].etq(v) : nomeFiltro(k, v)), tirar: (n) => { const r = n.getAll(k).filter((x) => x !== v); n.delete(k); r.forEach((x) => n.append(k, x)); } });
     if (!itens.length) return;
     etq.hidden = false;
     etq.innerHTML = itens.map((it, i) => `<span class="etq"><span>${esc(it.nome)}</span><button type="button" data-i="${i}" aria-label="${esc("Tirar " + (it.leitor || it.nome))}">✕</button></span>`).join("");
@@ -1888,7 +1925,7 @@
   // Separam veículos, além do RX_SEP_VEICULO: toda vírgula ("106, 206 1.4"), o ":" ("Sandero 07/2011: Logan 06/2011")
   // e o " + " ("I30 07/2012 + Elantra 11/2012"); o pedaço sem modelo volta a se juntar (veiculosDaLinha)
   const RX_SEP_VEICULO_G = new RegExp(RX_SEP_VEICULO.source + String.raw`|\s*,\s*|\s*:\s+|\s+\+\s+`, "gi");
-  const RX_FAIXA_APL = new RegExp(String.raw`\(?\s*(?:[-–]\s*|at[ée]\s+)?${FAIXA_APL}\s*\)?|\b\d{2}\/\d{2}\b|\b\d{2}\s*\/\s*(?:\.{2,}|…)|(?:\.{2,}|…)`, "gi");
+  const RX_FAIXA_APL = new RegExp(String.raw`\(?\s*(?:[-–]\s*|at[ée]\s+)?${FAIXA_APL}\s*\)?|\b\d{2}\/\d{2}(?![-\d])|\b\d{2}\s*\/\s*(?:\.{2,}|…)|(?:\.{2,}|…)`, "gi");
   const fmtFaixas = (fx) => [...new Set(fx.filter(([de, ate], i) => !fx.some(([d2, a2], j) => j !== i && d2 <= de && ate <= a2 && (d2 < de || ate < a2)))
     .sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(fmtFaixa))].join(SEP_FAIXAS);
   // A Marca da tabela só pode ser montadora de algum "ve" do catálogo (indiceVe), pelo nome, pelo MONTADORAS

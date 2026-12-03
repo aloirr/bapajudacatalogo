@@ -155,7 +155,8 @@ main:focus, main:focus-visible { outline: none; }
 /* computador: a coluna à esquerda, compacta */
 .lado-filtros .filtro-bt { height: 30px; padding: 0 6px; font-size: 12px; }
 .lado-filtros .filtro-lista { padding: 0 0 2px; } /* Linha, Categoria e Sistema por inteiro */
-.lado-filtros .filtro[data-k="fa"] .filtro-lista { max-height: 260px; overflow: auto; } /* só a Família rola */
+.lado-filtros .filtro[data-k="fa"] .filtro-lista,
+.lado-filtros .filtro[data-k="ser"] .filtro-lista { max-height: 260px; overflow: auto; } /* Família e Série rolam */
 .lado-filtros .filtro-lista label { min-height: 28px; padding: 3px 4px; gap: 6px; line-height: 1.25; font-size: 12px; }
 .lado-filtros .filtro-lista label em { font-size: 12px; }
 .lado-filtros .filtro-lista input { width: 16px; height: 16px; }
