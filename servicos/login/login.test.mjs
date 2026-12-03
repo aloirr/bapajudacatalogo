@@ -71,6 +71,17 @@ const NOVOS = [
   ['treinamento-linha-moto-pptx', 'Treinamento_Linha_Moto_BAP_Vendedores.pptx', 'PK-pptx-trein-moto-falso', 'pptx', 'treinamentos', 'treinamento-linha-moto', 'Treinamento · Linha Moto'],
   ['treinamento-lubrificantes-pdf', 'Treinamento_Lubrificantes_BAP_Vendedores.pdf', '%PDF-trein-lubri-falso', 'pdf', 'treinamentos', 'treinamento-lubrificantes', 'Treinamento · Lubrificantes'],
   ['treinamento-lubrificantes-pptx', 'Treinamento_Lubrificantes_BAP_Vendedores.pptx', 'PK-pptx-trein-lubri-falso', 'pptx', 'treinamentos', 'treinamento-lubrificantes', 'Treinamento · Lubrificantes'],
+  // T-0032 (onda 2): os 5 primeiros treinamentos de sistema.
+  ['treinamento-arrefecimento-pdf', 'Treinamento_Arrefecimento_BAP_Vendedores.pdf', '%PDF-trein-arr-falso', 'pdf', 'treinamentos', 'treinamento-arrefecimento', 'Treinamento · Arrefecimento'],
+  ['treinamento-arrefecimento-pptx', 'Treinamento_Arrefecimento_BAP_Vendedores.pptx', 'PK-pptx-trein-arr-falso', 'pptx', 'treinamentos', 'treinamento-arrefecimento', 'Treinamento · Arrefecimento'],
+  ['treinamento-direcao-pdf', 'Treinamento_Direcao_BAP_Vendedores.pdf', '%PDF-trein-dir-falso', 'pdf', 'treinamentos', 'treinamento-direcao', 'Treinamento · Direção'],
+  ['treinamento-direcao-pptx', 'Treinamento_Direcao_BAP_Vendedores.pptx', 'PK-pptx-trein-dir-falso', 'pptx', 'treinamentos', 'treinamento-direcao', 'Treinamento · Direção'],
+  ['treinamento-freio-pdf', 'Treinamento_Freio_BAP_Vendedores.pdf', '%PDF-trein-freio-falso', 'pdf', 'treinamentos', 'treinamento-freio', 'Treinamento · Freio'],
+  ['treinamento-freio-pptx', 'Treinamento_Freio_BAP_Vendedores.pptx', 'PK-pptx-trein-freio-falso', 'pptx', 'treinamentos', 'treinamento-freio', 'Treinamento · Freio'],
+  ['treinamento-suspensao-pdf', 'Treinamento_Suspensao_BAP_Vendedores.pdf', '%PDF-trein-susp-falso', 'pdf', 'treinamentos', 'treinamento-suspensao', 'Treinamento · Suspensão'],
+  ['treinamento-suspensao-pptx', 'Treinamento_Suspensao_BAP_Vendedores.pptx', 'PK-pptx-trein-susp-falso', 'pptx', 'treinamentos', 'treinamento-suspensao', 'Treinamento · Suspensão'],
+  ['treinamento-transmissao-pdf', 'Treinamento_Transmissao_BAP_Vendedores.pdf', '%PDF-trein-trans-falso', 'pdf', 'treinamentos', 'treinamento-transmissao', 'Treinamento · Transmissão'],
+  ['treinamento-transmissao-pptx', 'Treinamento_Transmissao_BAP_Vendedores.pptx', 'PK-pptx-trein-trans-falso', 'pptx', 'treinamentos', 'treinamento-transmissao', 'Treinamento · Transmissão'],
 ];
 // A ordem da tela (revisão de UX da T-0032): os 8 portfólios juntos no começo de 'materiais' (o geral e depois os 7 por
 // linha), então os outros materiais e, no fim, os treinamentos.
@@ -455,21 +466,14 @@ test('arquivo em falta continua na lista (null) e dá 404; link e pasta não abr
   assert.deepEqual(l2.json.map((x) => [x.id, x.arquivo]), LISTA.map(([id]) => [id, null]));
 });
 
-test('entregas/ de verdade: os 7 da T-0024 existem; os que existem baixam com o tipo certo (T-0024, T-0032)', async () => {
+test('entregas/ de verdade: todos da lista existem e baixam com o tipo certo (T-0024, T-0032, T-0038)', async () => {
   const pasta = path.join(AQUI, '..', '..', 'catalogo_grafico', 'entregas');
   const s = await subir({ raiz: 'real' });
   const adm = await adminPronto(s);
   const lista = await s.pedir('/api/pdfs', { cookie: adm });
   assert.equal(lista.status, 200);
   assert.deepEqual(lista.json.map((x) => x.id), LISTA.map(([id]) => id));
-  const daT24 = new Set(SETE.map(([id]) => id));
   for (const x of lista.json) {
-    // [SUPOSIÇÃO] os da T-0032 chegam ao main num PR à parte do catalogo-grafico: até lá, em falta (null e 404).
-    if (!daT24.has(x.id) && !x.arquivo) {
-      assert.deepEqual([x.tamanho, x.data], [null, null], x.id);
-      assert.equal((await s.pedir('/admin/pdfs/baixar/' + x.id, { metodo: 'HEAD', cookie: adm })).status, 404, x.id);
-      continue;
-    }
     assert.ok(x.arquivo, 'em falta no main: ' + x.id);
     assert.equal(x.tamanho, fs.statSync(path.join(pasta, x.arquivo)).size, x.id);
     // HEAD: confere o tipo e o nome sem baixar os 44 MB.
