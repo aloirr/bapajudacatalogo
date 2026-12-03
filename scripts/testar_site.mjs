@@ -1056,19 +1056,77 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
           await page.evaluate(() => window.scrollTo(0, 0));
           await print("meu-veiculo");
           MV.push(`${L}: ${m0.nomes.join(" › ")}; todos os produtos ${m0.total} → ${cadeia.join(" › ")} = ${m4.total}`);
-          // "Limpar tudo" (R-20261120-123630): tira o termo e os filtros, não o veículo
           if (cadeia.length && FILTRO_SI_CASO) {
             const h = await page.evaluate(() => location.hash);
             await abrir("meu-veiculo-limpar", h + (h.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(QF) + "&si=" + encodeURIComponent(FILTRO_SI_CASO));
-            const hl = (await page.evaluateHandle(() => [...document.querySelectorAll("#app button")].find((b) => window.__bapT.visivel(b) && /^Limpar tudo$/i.test(b.textContent.trim())) || null)).asElement();
-            if (!hl) falha("meuveiculo", N_MV, "limpar:botao", `${L}: com o termo, um filtro e o veículo, sem o botão "Limpar tudo"`);
-            else {
-              await hl.click();
-              await page.waitForTimeout(500);
-              const ml = await mv(), hz = await page.evaluate(() => decodeURIComponent(location.hash));
-              if (ml.val.join("|") !== m4.val.join("|")) falha("meuveiculo", N_MV, "limpar:veiculo", `${L}: o "Limpar tudo" mexeu no veículo: "${m4.val.join(" › ")}" → "${ml.val.join(" › ")}"`);
-              if (/[?&](q|si)=/.test(hz) || (await etiquetasTela()).length) falha("meuveiculo", N_MV, "limpar:filtros", `${L}: depois do "Limpar tudo" ficaram o termo ou o filtro (endereço "${hz}"; etiquetas: ${(await etiquetasTela()).join(" | ") || "nenhuma"})`);
-              MV.push(`${L}: "Limpar tudo" tirou o termo e o filtro e ficou ${ml.val.filter(Boolean).join(" › ")}`);
+            const estadoLimpar = await page.evaluate(() => {
+              const b = document.querySelector("#limpar-filtros");
+              return { existe: !!b, visivel: !!(b && window.__bapT.visivel(b) && /^Limpar filtros$/i.test(b.textContent.trim())) };
+            });
+            if (estadoLimpar.existe) {
+              // Regra nova (03/12/2026): "#limpar-filtros" ("Limpar filtros") limpa veículo, placa, nome (q) e filtros ao mesmo tempo
+              if (!estadoLimpar.visivel) {
+                falha("meuveiculo", N_MV, "limpar:botao", `${L}: com o termo, um filtro e o veículo, sem o botão #limpar-filtros ("Limpar filtros") visível`);
+              } else {
+                const placaTeste = PLACA_FALSA;
+                await page.fill("#campo-placa", placaTeste);
+                const hl = (await page.evaluateHandle(() => {
+                  const b = document.querySelector("#limpar-filtros");
+                  return b && window.__bapT.visivel(b) && /^Limpar filtros$/i.test(b.textContent.trim()) ? b : null;
+                })).asElement();
+                if (!hl) falha("meuveiculo", N_MV, "limpar:botao", `${L}: após preencher a placa, o botão #limpar-filtros ("Limpar filtros") não está visível`);
+                else {
+                  if (larg === 390) {
+                    const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+                    if (sw > 390) falha("largura", "390 px sem rolar de lado", "meu-veiculo-limpar", `meu-veiculo-limpar: scrollWidth = ${sw}`);
+                  }
+                  await hl.click();
+                  await page.waitForFunction(() => {
+                    const b = document.querySelector("#limpar-filtros");
+                    const { listas } = window.__bapT.veiculo();
+                    return !/[?&](q|si|fa|li|ca|ah|cca|vm|vmo|va|vmt|vv)=/.test(location.hash)
+                      && (!b || (b.hidden && !window.__bapT.visivel(b)))
+                      && listas.every((s) => s && !s.value);
+                  }, null, { timeout: 5000 }).catch(() => {});
+                  await page.waitForTimeout(200);
+                  const ml = await mv(), hz = await page.evaluate(() => decodeURIComponent(location.hash));
+                  const etqs = await etiquetasTela();
+                  const limpou = await page.evaluate((placa) => {
+                    const T = window.__bapT;
+                    const { faixa } = T.veiculo();
+                    const campoQ = document.querySelector("#campo-q");
+                    const campoPlaca = document.querySelector("#campo-placa");
+                    const bLimpar = document.querySelector("#limpar-filtros");
+                    const placaGrande = faixa ? faixa.querySelector(".mv-placa-grande") : null;
+                    const tirarPlaca = faixa ? faixa.querySelector(".mv-tirar") : null;
+                    const stPlaca = document.querySelector("#status-placa");
+                    return {
+                      q: campoQ ? campoQ.value : "",
+                      placaCampo: campoPlaca ? campoPlaca.value : "",
+                      placaFaixaLimpa: !tirarPlaca && (!placaGrande || placaGrande.classList.contains("vazia")) && (!faixa || !new RegExp(placa, "i").test(faixa.innerText)),
+                      statusPlacaOculto: !stPlaca || stPlaca.hidden,
+                      botaoOculto: !bLimpar || (bLimpar.hidden && !T.visivel(bLimpar)),
+                    };
+                  }, placaTeste);
+                  if (ml.val.some(Boolean)) falha("meuveiculo", N_MV, "limpar:veiculo", `${L}: o "Limpar filtros" não zerou o veículo: ficou "${ml.val.filter(Boolean).join(" › ")}"`);
+                  if (limpou.placaCampo || !limpou.placaFaixaLimpa || !limpou.statusPlacaOculto) falha("meuveiculo", N_MV, "limpar:placa", `${L}: depois do "Limpar filtros", a placa não zerou (campo="${limpou.placaCampo}", faixaLimpa=${limpou.placaFaixaLimpa}, statusOculto=${limpou.statusPlacaOculto})`);
+                  if (limpou.q || /[?&](q|si|vm|vmo|va|vmt|vv)=/.test(hz) || etqs.length || !limpou.botaoOculto) falha("meuveiculo", N_MV, "limpar:filtros", `${L}: depois do "Limpar filtros" sobrou estado ativo (q="${limpou.q}", endereço "${hz}", etiquetas: ${etqs.join(" | ") || "nenhuma"}, botaoOculto=${limpou.botaoOculto})`);
+                  MV.push(`${L}: "Limpar filtros" zerou veículo, placa, nome, filtros e ocultou o botão`);
+                }
+              }
+            } else {
+              // Fallback transitório (enquanto o main ainda tiver o antigo "Limpar tudo" antes do merge do #259):
+              // tira o termo e os filtros, não o veículo
+              const hl = (await page.evaluateHandle(() => [...document.querySelectorAll("#app button")].find((b) => window.__bapT.visivel(b) && /^Limpar tudo$/i.test(b.textContent.trim())) || null)).asElement();
+              if (!hl) falha("meuveiculo", N_MV, "limpar:botao", `${L}: com o termo, um filtro e o veículo, sem o botão "Limpar tudo"`);
+              else {
+                await hl.click();
+                await page.waitForTimeout(500);
+                const ml = await mv(), hz = await page.evaluate(() => decodeURIComponent(location.hash));
+                if (ml.val.join("|") !== m4.val.join("|")) falha("meuveiculo", N_MV, "limpar:veiculo", `${L}: o "Limpar tudo" mexeu no veículo: "${m4.val.join(" › ")}" → "${ml.val.join(" › ")}"`);
+                if (/[?&](q|si)=/.test(hz) || (await etiquetasTela()).length) falha("meuveiculo", N_MV, "limpar:filtros", `${L}: depois do "Limpar tudo" ficaram o termo ou o filtro (endereço "${hz}"; etiquetas: ${(await etiquetasTela()).join(" | ") || "nenhuma"})`);
+                MV.push(`${L}: "Limpar tudo" tirou o termo e o filtro e ficou ${ml.val.filter(Boolean).join(" › ")}`);
+              }
             }
           }
         }
