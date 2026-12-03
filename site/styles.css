@@ -824,3 +824,96 @@ table.us td { padding: 12px 14px; border-top: 1px solid var(--linha); vertical-a
   table.us td[data-rot]::before { content: attr(data-rot); flex: 0 0 104px; padding-top: 2px; }
   .us-barra .campo { max-width: none; }
 }
+
+/* ===== Óleo por veículo (T-0055; R-20261201-114000 / R-20261201-114200): MENOS É MAIS + botões embaixo e juntos ===== */
+.oleo-bloco { padding-top: 24px; padding-bottom: 0; }
+.oleo-atalho { background: var(--branco); border: 1px solid var(--linha); border-top: 4px solid var(--verde); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
+.oleo-atalho-corpo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center; padding: 18px 20px; }
+.oleo-atalho-txt h2 { margin: 0 0 4px; font-size: var(--fs-h1); line-height: 1.2; color: var(--escuro); }
+.oleo-atalho-txt p { margin: 0; font-size: var(--fs-txt); color: var(--texto-2); }
+.oleo-atalho-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.oleo-atalho-badges .tag { font-size: 13px; padding: 6px 12px; }
+.bloco-barra { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 20px; background: var(--fundo); border-top: 1px solid var(--linha); }
+.bloco-barra .bt { height: 44px; padding: 0 20px; }
+
+/* selos padronizados (sentence case; Conferir no padrão .tag suave #CFD5D1) */
+.tag-conferir { background: var(--fundo); color: var(--texto); box-shadow: var(--contorno-neutro); }
+.tag-nao { background: var(--erro-claro); color: var(--erro); box-shadow: none; }
+
+/* página Óleo por veículo (#/oleo) */
+.oleo-cab .pg-cab-in { padding: 12px 16px 18px; }
+.pagina-oleo { max-width: var(--largura); margin: 0 auto; padding: 14px 16px 0; }
+.oleo-regra { margin: 0 0 12px; padding: 10px 14px; background: var(--branco); border: 1px solid var(--linha); border-left: 4px solid var(--verde); border-radius: var(--raio); font-size: var(--fs-tab); line-height: 1.45; color: var(--texto); }
+
+.oleo-filtros { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.oleo-filtros-campos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+.oleo-filtros .campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.oleo-filtros .campo label { text-transform: none; letter-spacing: 0; font-size: var(--fs-tab); color: var(--texto-2); }
+.oleo-filtros-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
+.oleo-status-barra { display: flex; flex-wrap: wrap; gap: 8px; }
+.oleo-chip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--borda-campo); background: var(--branco); color: var(--texto); font: inherit; font-size: var(--fs-tab); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.oleo-chip[aria-pressed="true"] { background: var(--escuro); border-color: var(--escuro); color: var(--branco); }
+.oleo-chip-sim[aria-pressed="true"] { background: var(--verde-txt); border-color: var(--verde-txt); color: var(--branco); }
+.oleo-chip-conf[aria-pressed="true"] { background: var(--texto); border-color: var(--texto); color: var(--branco); }
+.oleo-chip-nao[aria-pressed="true"] { background: var(--erro); border-color: var(--erro); color: var(--branco); }
+@media (hover: hover) {
+  .oleo-chip:not([aria-pressed="true"]):hover { background: var(--fundo); border-color: var(--texto-2); }
+}
+.oleo-contagem { font-size: var(--fs-tab); font-weight: 500; color: var(--texto-2); }
+
+/* tabela alinhada ao padrão table.us (var(--fundo-filtros) + var(--texto-2), sentence case) */
+.secao-oleo { margin-bottom: 24px; }
+.secao-caixa table.tab-oleo thead th { background: var(--fundo-filtros); color: var(--texto-2); border-bottom: 1px solid var(--linha); font-size: var(--fs-tab); font-weight: 600; text-transform: none; letter-spacing: 0; padding: 10px 12px; }
+table.tab-oleo th:nth-child(5), table.tab-oleo td:nth-child(5) { width: auto; padding-right: 12px; }
+table.tab-oleo td { padding: 10px 12px; }
+.oleo-anos { white-space: nowrap; }
+.oleo-link { font-weight: 600; color: var(--verde-txt); text-decoration: underline; text-underline-offset: 2px; }
+.oleo-link:hover { color: var(--escuro); }
+.oleo-obs { color: var(--texto-2); }
+.oleo-vazio { text-align: center; padding: 24px 16px !important; color: var(--texto-2); }
+.oleo-cards-cel { display: none; list-style: none; margin: 0; padding: 0; }
+
+/* barra fixa única no rodapé da página Óleo por veículo (idêntica à .pagina-produto > .prod-barra) */
+.pagina-oleo > .oleo-barra { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top-color: transparent; justify-content: flex-start; align-items: center; }
+.pagina-oleo > .oleo-barra::before { content: ""; position: absolute; inset: -1px -100vmax 0; z-index: -1; background: var(--branco); border-top: 1px solid var(--linha); box-shadow: var(--sombra-barra); }
+.pagina-oleo > .oleo-barra [hidden] { display: none !important; }
+@media (hover: none) {
+  .oleo-barra .bt:hover { background: var(--verde); border-color: var(--verde); color: var(--escuro); }
+  .oleo-barra .bt-claro:hover { background: var(--branco); border-color: var(--verde); color: var(--verde-txt); }
+}
+@media screen { #app:has(.pagina-oleo > .oleo-barra) { overflow-x: clip; } }
+html:has(.pagina-oleo > .oleo-barra) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+@media (max-width: 900px) {
+  .oleo-atalho-corpo { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; }
+  .oleo-filtros-campos { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .oleo-tab-pc { display: none !important; }
+  .oleo-cards-cel { display: block; }
+  .oleo-item-cel { padding: 12px 14px; border-bottom: 1px solid var(--linha); }
+  .oleo-item-cel:nth-child(even) { background: var(--fundo); }
+  .oleo-item-cel:last-child { border-bottom: 0; }
+  .oleo-cel-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 14px; color: var(--escuro); line-height: 1.3; }
+  .oleo-cel-dl { margin: 0; display: grid; gap: 5px; }
+  .oleo-cel-dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; font-size: var(--fs-tab); line-height: 1.35; }
+  .oleo-cel-dl dt { font-size: var(--fs-rot); font-weight: 600; color: var(--texto-2); }
+  .oleo-cel-dl dd { margin: 0; color: var(--texto); min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 640px) {
+  .oleo-bloco { padding-top: 16px; }
+  .bloco-barra { padding: 10px 14px; gap: 8px; flex-wrap: nowrap; }
+  .bloco-barra .bt { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 10px; font-size: 13.5px; }
+  .oleo-cab .pg-cab-in { padding: 6px 16px 12px; }
+  .oleo-cab .trilha { margin: -6px 0 -4px; }
+  .oleo-cab h1 { font-size: 20px; }
+  .pagina-oleo { padding-top: 10px; }
+  .oleo-regra { margin-bottom: 10px; padding: 8px 12px; font-size: 12.5px; line-height: 1.35; }
+  .oleo-filtros { padding: 10px 12px; gap: 8px; margin-bottom: 10px; }
+  .oleo-filtros .campo label { font-size: 12px; }
+  .oleo-filtros .campo input, .oleo-filtros .campo select { height: 40px; font-size: 15px; }
+  .oleo-status-barra { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; }
+  .oleo-chip { flex: 1 1 auto; min-height: 36px; padding: 0 8px; font-size: 12px; text-align: center; }
+  .oleo-filtros-rodape { gap: 6px; }
+  .secao-oleo { margin-bottom: 20px; }
+  .pagina-oleo > .oleo-barra .bt { flex: 0 1 auto; padding: 0 16px; font-size: 14px; }
+  .pagina-oleo > .oleo-barra .bt:only-child { flex: 0 0 auto; }
+}
