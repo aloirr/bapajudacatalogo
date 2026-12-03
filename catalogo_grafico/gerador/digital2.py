@@ -1,5 +1,5 @@
 """Catálogo BAP 2026 — versão digital completa (regerada a partir dos dados do PDF digital, com correções)."""
-import json, re, html
+import json, re, html, math
 import pandas as pd
 from PIL import Image
 from reportlab.pdfgen import canvas
@@ -40,11 +40,13 @@ EXTRA_W = 74
 
 def app_w(f):
     return APP_W - (EXTRA_W + GAP if f.get('extra_col') else 0)
+APP_LARGO = CW - CODE_W - GAP - 2 * PAD
 YMAX = H - FOOT - 14
 SITE = 'https://www.bapautoparts.com.br'
+_SITE_DOM = SITE.removeprefix('https://')
 LOGO = 'dimg/capa_0.png'
 LEGAL_B = 'USO INTERNO E CONFIDENCIAL'
-SITE_IG = 'www.bapautoparts.com.br  ·  @bapautoparts'
+SITE_IG = f'{_SITE_DOM}  ·  @bapautoparts'
 OBS_DISP = 'Consulte a disponibilidade na sua região.'   # rodapé das páginas (R-20261120-212000-alexandre, "3) a")
 LEGAL_R = ' — material exclusivo do time BAP. Proibida a distribuição a clientes e terceiros. Imagens ilustrativas.'
 
@@ -145,6 +147,9 @@ datas_re = re.compile(r'(?<![\w/])((?:\d{2}/)?' + datas.Y + r')((?:–(?:\d{2}/)
 _pc = {}
 
 
+_APP_STYLE = ParagraphStyle('m', fontName='PR', fontSize=FS, leading=LEAD, textColor=HexColor(C['ink']))
+
+
 def para_h(mk, size, lead, width, font='PR', ind=0):
     k = (mk, size, lead, width, font, ind)
     if k not in _pc:
@@ -189,6 +194,13 @@ class Doc:
                                          firstLineIndent=ind * S))
         pw, ph = p.wrap(w * S, 1e6); p.drawOn(self.c, self.X(x), self.Y(y) - ph)
         return ph
+
+    def paras(self, x, y, itens):
+        c = self.c; c.saveState(); c.scale(S, S)
+        for p, ph in itens:
+            p.drawOn(c, x, H - y - ph)
+            y += ph
+        c.restoreState()
 
     def ref(self, x, y, w, mk, size, lead, color='sec', font='PR'):
         """referências cruzadas: desenha como o text e guarda a caixa (página, x0, y0, x1, y1 em pontos, com o y de cima
@@ -239,20 +251,13 @@ class Doc:
     def bookmark(self, key, title, level):
         self.c.bookmarkPage(key); self.c.addOutlineEntry(title, key, level=level, closed=True)
 
-    # -------- blocos
-    def back_button(self, y=15):
-        t = 'VOLTAR AO SUMÁRIO'; w = lw(t, 8.5, 'PB', .8) + 26; x = W - MX - w
-        self.rect(x, y, w, 24, fill='green2', r=12)
-        self.label(x + w / 2, y + 7, t, 8.5, 'black', 'PB', .8, 'center')
-        self.link(x - 4, y - 4, w + 8, 32, 'sumario')
-
-    def top(self, right=None, back=True):
+    # -------- blocos (UX-T45-12: botão Voltar ao sumário e site juntos no rodapé, área de toque 9 mm e folga 3,2 mm)
+    def top(self, right=None):
         self.rect(0, 0, W, TOP, fill='black')
         self.image(LOGO, MX, 10, 24.7, 34)
         self.rect(MX + 24.7 + 14, 16, 1, 22, fill='divider')
         self.label(MX + 24.7 + 29, 21, DOC_TITULO, 10, 'green2', 'PB', 1.4)
-        if back: self.back_button()
-        elif right: self.label(W - MX, 21, right.upper(), 10, 'lgrey', 'PM', 1.4, 'right')
+        if right: self.label(W - MX, 21, right.upper(), 10, 'lgrey', 'PM', 1.4, 'right')
 
     def legal(self, cy, size=9, color='fgrey'):
         w = lw(LEGAL_B, size, 'PB') + lw(LEGAL_R, size, 'PR')
@@ -260,14 +265,25 @@ class Doc:
         x += self.label(x, cy, LEGAL_B, size, 'white', 'PB')
         self.label(x, cy, LEGAL_R, size, color, 'PR')
 
-    def footer(self, pg):
+    def footer(self, pg, back=True, abertura=False):
         y0 = H - FOOT
-        self.rect(0, y0, W, FOOT, fill='black'); self.rect(0, y0, W, 3, fill='green')
-        self.label(MX, y0 + 13, SITE_IG, 9.5, 'white', 'PB')
-        self.label(W / 2, y0 + 12, f'{pg:02d}', 13, 'green2', 'PB', 0, 'center')
-        self.label(W - MX, y0 + 13 + .5, OBS_DISP, 9.5, 'white', 'PB', 0, 'right')
-        self.legal(y0 + 33)
-        self.url(MX, y0 + 8, 200, 20, SITE)
+        if abertura:
+            self.rect(0, y0, W, FOOT, fill='green')
+        else:
+            self.rect(0, y0, W, FOOT, fill='black'); self.rect(0, y0, W, 3, fill='green')
+        xs = MX
+        if back:
+            t = 'VOLTAR AO SUMÁRIO'; wb = lw(t, 8.5, 'PB', .8) + 26
+            self.rect(MX, y0 + 7, wb, 22, fill='black' if abertura else 'green2', r=11)
+            self.label(MX + wb / 2, y0 + 13, t, 8.5, 'green2' if abertura else 'black', 'PB', .8, 'center')
+            self.link(MX - 4, y0 + 4, wb + 4, 34, 'sumario')
+            xs = MX + wb + 12
+        self.label(xs, y0 + 13, SITE_IG, 9.5, 'white', 'PB')
+        self.url(xs, y0 + 4, lw(_SITE_DOM, 9.5, 'PB'), 34, SITE)
+        self.label(W - MX - 50, y0 + 13 + .5, OBS_DISP, 9.5, 'white', 'PB', 0, 'right')
+        self.rect(W - MX - 40, y0 + 11, 1, 18, fill='gdark' if abertura else 'divider')
+        self.label(W - MX, y0 + 12, f'{pg:02d}', 13, 'white' if abertura else 'green2', 'PB', 0, 'right')
+        self.legal(y0 + (34 if abertura else 33), color='white' if abertura else 'fgrey')
 
     def end(self): self.c.showPage()
 
@@ -308,6 +324,7 @@ def tags_e_sobra(f, r):
 
 def prep_rows(f, linhas=None):
     out = []
+    aw = app_w(f)
     for r in (f['rows'] if linhas is None else linhas):
         if r['segs']:
             mk = markup(r['segs'])
@@ -319,39 +336,56 @@ def prep_rows(f, linhas=None):
         ch = 12.5 + (para_h(sm, SF, SL, CODE_W, 'PM', r['_ind']) + 1.5 if sm else 0)
         if tl: ch += TG.medir(lw, tl, CODE_W)[1] + 1
         r['_ch'] = ch + RPAD
-        aw = app_w(f)
         ex = html.escape(r.get('extra', '') or '—', quote=False) if f.get('extra_col') else ''
         r['_extra_mk'] = ex
-        h = max(ch, para_h(mk, FS, LEAD, aw), para_h(refs, RF, RL, REF_W), para_h(ex, RF, RL, EXTRA_W, 'PM') if ex else 0) + RPAD
-        out.append((r, mk, refs, sm, h))
+        ah = para_h(mk, FS, LEAD, aw)
+        rh = max(para_h(refs, RF, RL, REF_W), para_h(ex, RF, RL, EXTRA_W, 'PM') if ex else 0)
+        # UX-T45-14: quando a aplicação desce 3 linhas ou mais abaixo da coluna direita, o trecho abaixo se estende em "L"
+        l_app = None
+        if r['segs'] and ah >= rh + 3 * LEAD - .1:
+            topo_alvo = max(2 * LEAD, math.ceil((rh + 2) / LEAD) * LEAD) + .5
+            P = Paragraph(mk, _APP_STYLE)
+            P.wrap(aw, 1e6)
+            partes = P.split(aw, topo_alvo)
+            if len(partes) >= 2:
+                p_topo, p_base = partes[0], partes[1]
+                rest_h = p_base.wrap(aw, 1e6)[1]
+                if rest_h >= 3 * LEAD - .1:
+                    th = p_topo.wrap(aw, 1e6)[1]
+                    bh = p_base.wrap(APP_LARGO, 1e6)[1]
+                    if th >= rh and th + bh < ah - .1:
+                        ah = th + bh
+                        l_app = (p_topo, p_base, th, bh)
+        h = max(ch, ah, rh) + RPAD
+        out.append((r, mk, refs, sm, h, l_app))
     return out
 
 
 def paginate(rows, y0, AW=APP_W, y_first=None):
     """quebra em páginas; linha maior que uma página tem a aplicação dividida entre páginas"""
     pages, cur, y = [], [], (y0 if y_first is None else y_first)
-    for (r, mk, refs, sm, h) in rows:
-        if y + h <= YMAX:
-            cur.append(dict(r=r, mk=mk, para=None, refs=refs, sm=sm, h=h, cont=False)); y += h; continue
-        if h <= YMAX - y0:
-            pages.append(cur); cur, y = [], y0
-            cur.append(dict(r=r, mk=mk, para=None, refs=refs, sm=sm, h=h, cont=False)); y += h; continue
+    for (r, mk, refs, sm, h, l_app) in rows:
+        if y + h <= YMAX or h <= YMAX - y0:
+            if y + h > YMAX:
+                pages.append(cur); cur, y = [], y0
+            cur.append(dict(r=r, mk=mk, para=None, l_app=l_app, refs=refs, sm=sm, h=h, cont=False)); y += h; continue
         # linha muito longa: divide a aplicação
         if YMAX - y < 140:
             pages.append(cur); cur, y = [], y0
-        P = Paragraph(mk, ParagraphStyle('m', fontName='PR', fontSize=FS, leading=LEAD))
+        P = Paragraph(mk, _APP_STYLE)
         first = True
         while P is not None:
             avail = YMAX - y - RPAD - 4
-            P.wrap(AW, 1e6)
-            parts = P.split(AW, avail)
+            w_col = AW if first else APP_LARGO
+            P.wrap(w_col, 1e6)
+            parts = P.split(w_col, avail)
             if len(parts) >= 2:
                 a, P = parts[0], parts[1]
             else:
                 a, P = P, None
-            ah = a.wrap(AW, 1e6)[1]
+            ah = a.wrap(w_col, 1e6)[1]
             hh = max(ah + RPAD, r.get('_ch', 26 + RPAD) if first else 14 + RPAD)
-            cur.append(dict(r=r, mk=None, para=a, refs=refs if first else '', sm=sm if first else '', h=hh, cont=not first))
+            cur.append(dict(r=r, mk=None, para=a, l_app=None, wide_para=not first, refs=refs if first else '', sm=sm if first else '', h=hh, cont=not first))
             y += hh; first = False
             if P is not None:
                 pages.append(cur); cur, y = [], y0
@@ -413,10 +447,12 @@ def table_page(dc, f, rows, pg, cont, primeira=None):
         ind = r.get('_ind', 0) if sm else 0
         if ind: novo_na_descricao(dc, x, ys + .2)
         if sm: dc.text(x, ys, CODE_W, sm, SF, SL, 'gtext', 'PM', ind)
-        if it['para'] is not None:
-            c = dc.c; c.saveState(); c.scale(S, S)
-            ph = it['para'].wrap(aw, 1e6)[1]
-            it['para'].drawOn(c, x + CODE_W + GAP, H - (y + 3.5) - ph); c.restoreState()
+        if it.get('l_app') is not None:
+            p_topo, p_base, th, bh = it['l_app']
+            dc.paras(x + CODE_W + GAP, y + 3.5, [(p_topo, th), (p_base, bh)])
+        elif it['para'] is not None:
+            ph = it['para'].wrap(APP_LARGO if it.get('wide_para') else aw, 1e6)[1]
+            dc.paras(x + CODE_W + GAP, y + 3.5, [(it['para'], ph)])
         else:
             dc.text(x + CODE_W + GAP, y + 3.5, aw, mk, FS, LEAD, 'ink')
         xr = x + CODE_W + aw + 2 * GAP
@@ -444,7 +480,7 @@ def capa(dc):
         dc.rect(x, y, 130, 110, fill='white', r=14)
         dc.image(f'dimg/capa_{i + 1}.png', x + 10, y + 16, 110, 78)
     dc.rect(0, H - 56, W, 56, fill='green')
-    dc.label(MX + 20, H - 56 + 20, 'www.bapautoparts.com.br', 12, 'white', 'PB')
+    dc.label(MX + 20, H - 56 + 20, _SITE_DOM, 12, 'white', 'PB')
     dc.label(W - MX, H - 56 + 20, '@bapautoparts', 12, 'white', 'PM', 0, 'right')
     w = lw(LEGAL_B, 10, 'PB') + lw(' · exclusivo do time BAP', 10, 'PR'); x = W / 2 - w / 2
     x += dc.label(x, H - 56 + 21, LEGAL_B, 10, 'white', 'PB'); dc.label(x, H - 56 + 21, ' · exclusivo do time BAP', 10, 'white', 'PR')
@@ -453,11 +489,11 @@ def capa(dc):
 
 def sumario(dc, entries, pg):
     dc.bookmark('sumario', 'Sumário', 0)
-    dc.top(back=False)                           # o título do catálogo fica só à esquerda da barra (RD-0499)
+    dc.top()                                     # o título do catálogo fica só à esquerda da barra (RD-0499)
     dc.rect(0, TOP, W, HERO, fill='hero'); dc.rect(0, TOP + HERO - 1, W, 1, fill='heroline')
     dc.label(MX, TOP + 26, MARCA, 10, 'gdark', 'PB', 1.6)
     dc.label(MX - 1, TOP + 46, 'Sumário', 40, 'black', 'PB', -.8)
-    dc.text(MX, TOP + 94, 520, f'{SUM_DESC} Toque no nome da linha para ir direto à página.', 11, 16, 'sec')
+    dc.text(MX, TOP + 94, 520, SUM_DESC, 11, 16, 'sec')
     grupos = []
     for e in entries:
         if e['group'] not in grupos: grupos.append(e['group'])
@@ -487,7 +523,7 @@ def sumario(dc, entries, pg):
             dc.link(x, y - 3, colw, RH, e['key'])
             y += RH
         ys[col] = y + 12
-    dc.footer(pg); dc.end()
+    dc.footer(pg, back=False); dc.end()
 
 
 def contracapa(dc):
@@ -496,7 +532,7 @@ def contracapa(dc):
     lh = 220; lwid = lh * 1420 / 1955
     dc.image('dimg/logo_grande.png', W / 2 - lwid / 2, 500 - lh / 2, lwid, lh)
     dc.label(W / 2, 840, 'Onde houver movimento, haverá uma peça BAP garantindo o caminho.', 15, 'white', 'PB', 0, 'center')
-    dc.label(W / 2, 876, 'www.bapautoparts.com.br  ·  @bapautoparts', 13, 'green2', 'PM', 0, 'center')
+    dc.label(W / 2, 876, SITE_IG, 13, 'green2', 'PM', 0, 'center')
     t1 = f'Catálogo BAP {ANO} · '; t3 = ' — exclusivo do time BAP. Proibida a distribuição a clientes e terceiros.'
     w = lw(t1, 10, 'PR') + lw(LEGAL_B, 10, 'PB') + lw(t3, 10, 'PR'); x = W / 2 - w / 2
     x += dc.label(x, H - 70, t1, 10, 'fgrey', 'PR'); x += dc.label(x, H - 70, LEGAL_B, 10, 'white', 'PB'); dc.label(x, H - 70, t3, 10, 'fgrey', 'PR')
@@ -519,7 +555,6 @@ def pagina_sistema(dc, grupo, key, itens, pg):
     dc.circle(W + 40, 470, 360, 'green'); dc.circle(W + 10, 470, 268, 'green2'); dc.circle(W + 10, 470, 190, 'black')
     dc.image(LOGO, MX, 44, 34 * 1420 / 1955, 34)
     dc.label(MX + 40, 56, DOC_TITULO, 10, 'green2', 'PB', 1.4)
-    dc.back_button(48)
     dc.label(MX, 250, 'SISTEMA' if grupo != 'LINHA MOTO' else 'SEÇÃO', 13, 'green2', 'PB', 2)
     size = 64
     while size > 34 and lw(titulo, size, 'PB', -1) > CW - 40: size -= 2
@@ -536,13 +571,7 @@ def pagina_sistema(dc, grupo, key, itens, pg):
         dc.label(MX + 400, y + 9, f'{p:02d}', 15, 'green2', 'PB', 0, 'right')
         dc.link(MX, y - 4, 400, 34, k)
         y += 44
-    dc.rect(0, H - 56, W, 56, fill='green')
-    dc.label(MX, H - 56 + 13, SITE_IG, 10.5, 'white', 'PB')
-    dc.label(W / 2, H - 56 + 12, f'{pg:02d}', 13, 'white', 'PB', 0, 'center')
-    dc.label(W - MX, H - 56 + 13 + .5, OBS_DISP, 10.5, 'white', 'PB', 0, 'right')
-    w = lw(LEGAL_B, 8.5, 'PB') + lw(LEGAL_R, 8.5, 'PR'); x = W / 2 - w / 2
-    x += dc.label(x, H - 56 + 34, LEGAL_B, 8.5, 'white', 'PB'); dc.label(x, H - 56 + 34, LEGAL_R, 8.5, 'white', 'PR')
-    dc.end()
+    dc.footer(pg, abertura=True); dc.end()
 
 
 # Trava dos PDFs (T-0019, T-0017): o fornecedor não sai em nenhum dos 3 PDFs, em nenhum texto: os G.FORNECEDORES do site
