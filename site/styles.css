@@ -257,7 +257,6 @@ main:focus, main:focus-visible { outline: none; }
    rolagem, e o ✕ fica em cima. No celular, os botões lado a lado. No PDF não há botões */
 .prod-barra { display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--linha); }
 .prod-barra .bt { height: 44px; padding: 0 18px; } /* letra de 15 px do .bt (--fs-txt) */
-.prod-barra [hidden] { display: none !important; }
 .bt-neutro { background: var(--branco); border-color: var(--texto-2); color: var(--texto); } /* borda 6,26:1 no branco (MC-0053) */
 .bt-neutro:hover { background: var(--fundo); border-color: var(--texto); color: var(--texto); }
 .janela > .prod-barra { flex: none; position: relative; padding: 10px 20px; background: var(--branco); }
