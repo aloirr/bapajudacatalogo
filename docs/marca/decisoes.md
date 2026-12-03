@@ -54,3 +54,13 @@ Resposta do Alexandre na sessão do PO, passada pelo `po` no R-20261123-122814-p
 
 As outras respostas (1 a e 2 a, a T-0006 fase 1; 3 b, os Rolamentos do Portfólio em Rodagem) são de tela e de
 conteúdo; a simulação aprovada da T-0006 está no parecer `docs/marca/pareceres/T-0006-fase1-simulacao.md`.
+
+## 02/12/2026 20h49 · T-0055 · MC-OLEO-06 · aprovação da simulação "Óleo por veículo"
+
+Resposta do Alexandre em 02/12/2026 20h49 (Manaus) após a simulação revisada de "Óleo por veículo" + botão na página
+inicial (`R-20261201-114000-alexandre` e `R-20261201-114200-alexandre`).
+Texto literal: `"C1 aprovado / C2 publica / C3 pagina propria agora / C4 subir com conferir / C5 autorizo v32"`.
+
+| Nº | Pergunta / Achado | Decisão |
+|---|---|---|
+| C1 (`MC-OLEO-06`) | Ampliar os tokens de estado `--erro` (`#B42318`) e `--erro-claro` (`#FDECEA`), já aprovados na decisão 8 a, para o selo **"Não"** ("Não indicar") na página **Óleo por veículo** e no bloco da página inicial; manter o selo **"Conferir"** no padrão neutro `.tag` (`var(--fundo)`, `var(--texto)`, contorno `#CFD5D1`) | **Aprovado.** Registrado em `docs/marca/manual.md` (seção *Cores de estado*). |
