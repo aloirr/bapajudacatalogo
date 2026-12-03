@@ -801,15 +801,22 @@
         p.get("q")
         || VEI_K.some((k) => p.get(k))
         || Object.keys(FILTROS).some((k) => p.getAll(k).some(Boolean))
-        || ["cod", "mo", "modelo", "ano"].some((k) => p.get(k))
       ));
       return naRota
         || Boolean(campoQ.value.trim())
-        || Boolean(campoPlaca.value.trim())
+        || Boolean(soPlaca(campoPlaca.value))
         || !statusPlaca.hidden
         || Boolean(VEICULO_PLACA);
     };
     const atualizarLimpar = () => { btLimpar.hidden = !temFiltrosAtivos(); };
+
+    // a busca nova de texto fica com o veículo da tela (marca, modelo, ano, motor e versão)
+    const veiAtual = () => { const r = lerRota(); const o = {}; if (r.caminho === "/busca") for (const k of VEI_K) if (r.params.get(k)) o[k] = r.params.get(k); return o; };
+    form.addEventListener("submit", submitPlaca(campoPlaca, statusPlaca, {
+      q: () => campoQ.value.trim(), botoes: [btBuscar], ocupado: cartao,
+      aoStatus: atualizarLimpar,
+      texto: (q) => irPara("/busca", Object.assign(veiAtual(), { q })) }));
+
     atualizarLimpar();
     campoQ.addEventListener("input", atualizarLimpar);
     campoPlaca.addEventListener("input", atualizarLimpar);
@@ -840,13 +847,6 @@
         }
       }
     });
-
-    // a busca nova de texto fica com o veículo da tela (marca, modelo, ano, motor e versão)
-    const veiAtual = () => { const r = lerRota(); const o = {}; if (r.caminho === "/busca") for (const k of VEI_K) if (r.params.get(k)) o[k] = r.params.get(k); return o; };
-    form.addEventListener("submit", submitPlaca(campoPlaca, statusPlaca, {
-      q: () => campoQ.value.trim(), botoes: [btBuscar], ocupado: cartao,
-      aoStatus: atualizarLimpar,
-      texto: (q) => irPara("/busca", Object.assign(veiAtual(), { q })) }));
   }
 
   // ---------- busca por placa (T-0005) ----------
@@ -898,7 +898,7 @@
       if (lerRota().caminho === "/busca" && lerRota().params.toString() === novo.toString()) render();
       else irPara("/busca", novo);
     }).catch((e) => { if (idPedido === PLACA_PEDIDO) aviso(MSG_PLACA[e && e.status] || MSG_PLACA.outro); })
-      .finally(() => { clearTimeout(acordando); travar(false); });
+      .finally(() => { clearTimeout(acordando); if (idPedido === PLACA_PEDIDO) travar(false); });
   }
   // POST ao serviço; erro HTTP vira { status }; rede, timeout ou resposta estranha vira status 503.
   async function consultarPlaca(placa) {
