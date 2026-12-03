@@ -1182,14 +1182,14 @@
   }
 
   // ---------- filtros e etiquetas (R-20261120-113148 e R-20261120-123800, Alexandre) ----------
-  // Um grupo por filtro, aberto, com caixas de marcar (uma ou mais) e a contagem: Aro, Medida do pneu e Série no topo
-  // quando presentes (T-0006 fases 2-3, dobra em 1366×768), depois Linha, Categoria, Sistema, Família, Amperagem e
-  // Partida a frio (CCA), no computador e no celular; o botão do grupo só recolhe. Ficam na coluna à esquerda dos cartões
-  // (no celular, no painel "Filtrar"). A lógica: aro=, med=, ser=, li=, ca=, si=, fa=, ah= e cca= no endereço
-  // (repetidos quando há mais de um). As opções de cada grupo e a ordem delas vêm da busca sem nenhum filtro marcado
-  // (não somem ao marcar outro); a contagem, da busca com os outros filtros. Com 0, a opção fica cinza e desabilitada
-  // (a marcada, nunca). Abaixo, as etiquetas do termo (q) e de cada filtro marcado, com o X; o "Limpar filtros"
-  // unificado (carro, placa, termo e filtros) fica no quadro da busca (montarBusca).
+  // Um grupo por filtro, aberto, com caixas de marcar (uma ou mais) e a contagem, na ordem padrão Linha, Categoria,
+  // Sistema, Família, Amperagem, Partida a frio (CCA), Aro, Medida do pneu e Série; em buscas filtradas com parcela
+  // representativa de pneus/rolamentos (ou medida marcada), Aro, Medida do pneu e Série sobem ao topo (dobra 1366×768).
+  // A lógica: li=, ca=, si=, fa=, ah=, cca=, aro=, med= e ser= no endereço (repetidos quando há mais de um).
+  // As opções de cada grupo e a ordem delas vêm da busca sem nenhum filtro marcado (não somem ao marcar outro); a
+  // contagem, da busca com os outros filtros. Com 0, a opção fica cinza e desabilitada (a marcada, nunca). Abaixo,
+  // as etiquetas do termo (q) e de cada filtro marcado, com o X; o "Limpar filtros" unificado (carro, placa, termo
+  // e filtros) fica no quadro da busca (montarBusca).
   // T-0006, fases 1 a 3:
   // - fase 1 (baterias): Amperagem ("C20(ah)") e Partida a frio ("Cca-18°") da ficha (x);
   // - fase 2 (pneus e câmaras): Aro ("Tamanho aro"/"Aro" da ficha) e Medida do pneu (começo do código do pneu);
@@ -1242,13 +1242,14 @@
   const ROTULO_FICHA = new Map([["C20AH", "Ah"], ["CCA18", "CCA"], ["TAMANHOARO", "Aro"]]);
   // rot: nome do grupo; nome: a opção e a etiqueta; ordem: a das opções
   const FILTROS = {
-    aro: { rot: "Aro", medida: true, nome: (v) => v, ordem: (a, b) => a - b },
-    med: { rot: "Medida do pneu", medida: true, nome: (v) => v, ordem: ordemPneu },
-    ser: { rot: "Série", medida: true, nome: (v) => v, max: false, ordem: ordemSerie },
     li: { rot: "Linha" }, ca: { rot: "Categoria" }, si: { rot: "Sistema" }, fa: { rot: "Família" },
     ah: { rot: "Amperagem", medida: true, nome: (v) => v + " Ah", ordem: (a, b) => a - b },
     cca: { rot: "Partida a frio (CCA)", medida: true, nome: (v) => NOME_CCA.get(v) || v, ordem: (a, b) => ORDEM_CCA.get(a) - ORDEM_CCA.get(b) },
+    aro: { rot: "Aro", medida: true, nome: (v) => v, ordem: (a, b) => a - b },
+    med: { rot: "Medida do pneu", medida: true, nome: (v) => v, ordem: ordemPneu },
+    ser: { rot: "Série", medida: true, nome: (v) => v, max: false, ordem: ordemSerie },
   };
+  const MEDIDAS_TOPO = new Set(["aro", "med", "ser"]);
   const valorFiltro = (p, k) => (FILTROS[k] && FILTROS[k].medida ? (MEDIDA.get(p) || {})[k] : p[k]);
   const nomeFiltro = (k, v) => (FILTROS[k].nome ? FILTROS[k].nome(v) : titulo(v));
   let FILTRO_FOCO = null; // { k, v, y }: o que reabrir e focar depois de refazer a lista
@@ -1265,7 +1266,12 @@
     if (qAtual !== SERIE_Q) { SERIE_Q = qAtual; SERIE_FILTRO = ""; }
     const semFiltros = new URLSearchParams(pr); Object.keys(FILTROS).forEach((k) => semFiltros.delete(k));
     const universo = semFiltros.toString() === pr.toString() ? todos : buscar(semFiltros);
-    barra.innerHTML = Object.keys(FILTROS).map((k) => {
+    const filtrado = todos.length > 0 && todos.length < BASE.produtos.length;
+    const chaves = Object.keys(FILTROS);
+    const promover = (k) => MEDIDAS_TOPO.has(k) && (pr.getAll(k).some(Boolean)
+      || (filtrado && todos.filter((p) => valorFiltro(p, k)).length / todos.length >= 0.25));
+    const ordem = [...chaves.filter(promover), ...chaves.filter((k) => !promover(k))];
+    barra.innerHTML = ordem.map((k) => {
       const marcados = pr.getAll(k).filter(Boolean);
       const semEste = new URLSearchParams(pr); semEste.delete(k);
       const base = marcados.length ? buscar(semEste) : todos;

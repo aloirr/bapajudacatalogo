@@ -101,7 +101,7 @@
 - **Fases 2 e 3 (pneus/câmaras e rolamentos):**
   - Pneus e câmaras (`ca = "PNEUS"`): `Aro` (`aro=18`) lê `"Tamanho aro"` (pneus, exibido na ficha como `"Aro"` por `ROTULO_FICHA`) ou `"Aro"` (câmaras) de `x`, entrando na busca como `"ARO18"` (`"aro 18"` / `"aro18"`); `Medida do pneu` (`med=90/90-18`) lê o prefixo do código do pneu (`c`). `faixasNoTexto()` e `RX_FAIXA_APL` usam lookahead negativo `(?![-\d])` após `\d{2}/\d{2}` para não confundir `90/90-18` / `90/90-19` com o ano 1990.
   - Rolamentos (`p = "Rolamentos"`): `Série` (`ser=6203`) é extraída do código `c` (rígidos ISO `608`/`60xx`/`62xx`/`63xx`/`160xx`, dupla carreira `32xx`/`33xx`, cônicos métricos `30xxx..33xxx`, cônicos em polegada/barra e `GExx`).
-  - Quando presentes, `Aro`, `Medida do pneu` e `Série` vêm no topo da coluna de filtros (acima da dobra em `1366×768`); `Amperagem` e `Partida a frio (CCA)` seguem depois da Família.
+  - Ordem padrão: `Linha`, `Categoria`, `Sistema`, `Família`, `Amperagem`, `CCA`, `Aro`, `Medida do pneu` e `Série`; `Aro`, `Medida do pneu` e `Série` sobem ao topo quando marcados ou quando cobrem 25% ou mais de uma lista filtrada.
 - É só a tela: o JSON não muda.
 
 **Nunca vai para o site:**
