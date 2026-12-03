@@ -85,9 +85,9 @@ def tit(s):
 class P(S):
     def header(self, kicker, title, right=None, ts=30, volta=None):
         self.rect(0, 0, W, 6, fill='green')
-        self.img(A.LOGO, 40, 26, 22, 30)
+        self.img(A.LOGO_ESC, 40, 26, 22, 30)
         self.t(72, 34, NOME, 8.5, 'gdark', 'PB', ls=1.6)
-        wk = self.t(40, 66, kicker.upper(), 10, 'green', 'PB', ls=1.6)
+        wk = self.t(40, 66, kicker.upper(), 10, 'gdark', 'PB', ls=1.6)
         if volta: self.link(40, 62, wk, 18, volta)                 # sobretítulo → divisória da linha (designer-ux, item 2)
         self.t(38, 84 if ts == 30 else 88, title, ts, 'ink', 'PB', ls=-.5)
         if right:
@@ -134,7 +134,7 @@ class P(S):
             self.img(path, x + 8, y + 6, w - 16, h - 12)
         else:
             k = min(w, h)
-            self.img(A.LOGO_G, x + w / 2 - k * .2, y + h / 2 - k * .3, k * .4, k * .6)
+            self.img(A.LOGO_ESC, x + w / 2 - k * .2, y + h / 2 - k * .3, k * .4, k * .6)
 
 
 # ---------------------------------------------------------------- dados: linha → sistema → família → produto
@@ -229,18 +229,23 @@ def aplicacoes(rows, n=12, so_pesado=(), linha=None):
                 else: cur[1] += (' ' if k else '') + ln
         for m, t in tr:
             mod = re.split(r'\s·\s|;\s|\s\(', t.strip(' ·;'))[0].strip(' ,·/')
-            # o ano ("2014–2015") ou o mês/ano da base ("12/97 12/03"), e o " - " antes dele. O mês vai de 01 a 12: o par
-            # de anos curto ("Monza 82/96") e a medida ("60/55W", "90/90-19", '13/16"') não são data
-            ano = re.search(r'(?:\s+[-–])?\s*(?:(?<!\d)(?:\d{2}/)?(?:19|20)\d{2}|(?<![\w/.,])(?:0[1-9]|1[0-2])/\d{2}(?![\d/"\'”%A-Za-z])).*$', mod)
+            mod = _ocr(mod)
+            # o ano ("2014–2015"), prefixo ("Desde 1999", "até 2012") ou o mês/ano da base ("12/97 12/03"), mais "91 / 00"
+            ano = re.search(rf'(?:\s+[-–])?\s*(?:(?:\b{_DATA_PRE}\b\s*)?'
+                            r'(?:(?:(?<![\w/-])(?:19|20)\s+)?(?<!\d)(?:\d{2}/)?(?:19|20)\d{2}|(?<![\w/.,-])(?:0[1-9]|1[0-2])/\d{2}(?![\d/"\'”%A-Za-z-]))'
+                            r'|(?<![\w/.,-])\d{2}\s*/\s*(?:\d{2}(?![\d/"\'”%A-Za-z-])|at[ée]?\b)).*$', mod, re.I)
             if ano and re.search(r'(?:^|\s)(?<!\d\s)[A-Za-z]-?$', mod[:ano.start()]): continue   # "FORD F 2000": não é ano, o corte partiria o modelo
             if ano: mod = mod[:ano.start()].strip(' ,·/')                                       # tira anos
             if not mod and not m: continue
             if pesado and sai_da_pesada(m, mod): continue        # o veículo que a linha mostra, não a linha inteira
             mod = limpa(mod, linha)
             if not da_linha(linha, m, mod): continue                 # só veículo, e só da linha (T-0032, melhorias 2 e 4)
-            if len(mod) > 46:                                                # corta no separador; sem ele, na palavra inteira
-                c = mod[:46] if re.search(r'[/,]', mod[:46]) else mod[:46].rsplit(' ', 1)[0]
-                mod = c.rsplit('/', 1)[0].rsplit(',', 1)[0].strip(' ,/') + '…'
+            if len(mod) > 46:                                                # corta no separador ou espaço inteiro, sem partir número/sigla
+                c = mod[:46]
+                p = max(c.rfind(' / '), c.rfind(', '), c.rfind(' '))
+                if p > 12: c = c[:p]
+                c = re.sub(r'(?i)(?:\s*[-–/]\s*|\s+(?:de|da|do|e|c/|s/|ano:|a))+$', '', c).strip(' ,·/')
+                mod = c + '…' if c else mod[:46].strip()
             mod = re.sub(r'(?i)\s*\b(?:diant|tras|dir|esq|sup|inf)(?:eir[oa]|eit[oa]|uerd[oa]|erior)?\.?(?=\s|$)', '', mod).strip(' ,·/+')
             if not mod: continue
             k = carro(mod, m)                                                # não repetir o mesmo carro
@@ -252,25 +257,50 @@ def aplicacoes(rows, n=12, so_pesado=(), linha=None):
 
 # ---------------------------------------------------------------- aplicações: só veículo da linha, por montadora (T-0032)
 NAO_VEICULO = re.compile(r'(?i)\buniversa(?:l|is)\b|industria|n[áa]utica|ciclomotor|\buso (?:sem|com) c[âa]mara|\blinha (?:leve|pesada)\b'
-                         r'|\b(?:bosch|valeo|delco|eaton)\b|estacion[áa]rio|geradores'
+                         r'|\b(?:bosch|valeo|delco|eaton|delphi)\b|estacion[áa]rio|geradores|\bmultiponto\b|\b\d+\s*(?:l/h|bar)\b|\bmotor\s+cummins\b'
                          r'|^(?:pode ser|em alguns|aplicad[oa]|bloqueio|freio motor|controle de|servo |cilindro |bomba de|l[âa]mpada|lado\b)')
-CODIGO = re.compile(r'(?=[A-Z0-9]{6,}$)[A-Z0-9]*\d[A-Z]+\d[A-Z0-9]*|\d{7,}')                    # código de peça, não modelo ("7S7G8501A2A")
+CODIGO = re.compile(r'(?=[A-Z0-9]{6,}$)[A-Z0-9]*\d[A-Z]+\d[A-Z0-9]*|\d{7,}|\d{4,}-[A-Z0-9-]+')   # código de peça, não modelo ("7S7G8501A2A", "37240-PHM-003")
 MARCAS = '|'.join((BRANDS_RX[1:-1], BR[1:-1],          # montar.BRANDS_RX e pneus_fix.BR, mais as que não estão neles
                    r'VW|MB|SEAT|CHRYSLER|DAEWOO|ASIA(?: MOTORS)?|ALFA ROMEO|PORSCHE|MAZDA|SUBARU|LIFAN|BYD|GWM|VALTRA'
                    r'|MASSEY FERGUSON|NEW HOLLAND|CUMMINS|MWM|PERKINS|RANDON|GUERRA|FACCHINI|DAF|MAN|ZF'))
 GENERICO = re.compile(r'(?i)\b(?:automotivo|automotiva|linha|compressores|agr[íi]cola|motos?|tratores|carretas?|pesad[oa]s|m[ée]dios|caminh[õo]es|truck|benz|mercedes|e)\b')
 CARRO_MOTO = re.compile(r'\b(CIVIC|FIT|CITY|ACCORD|HR-?V|CR-?V|WR-?V|JIMNY|VITARA|SWIFT|SX4|S-CROSS)\b')   # carro de marca de moto
+_DATA_PRE = r'(?:desde|des|sde|at[ée]?|ap[óo]s|a\s+partir(?:\s+de)?|de)'
+_MOTOR = r'((?i:\b(?:\d\.\d|\d+[vVL]|efi|mpfi|mpi|carb\.?|flex\w*|totalflex|flexpower|rocam|fire|dohc|sohc|vht|i\.e\.|inj\.?)|1600|V6))'
+
+
+def _ocr(mod):
+    """corrige espaços partidos e erros de OCR vindos das tabelas antigas"""
+    mod = re.sub(r'^M:\s*', '', mod)
+    mod = re.sub(r'\bL\s*\.(\d)\b', r'1.\1', mod)
+    mod = re.sub(r'(\d)\s+\.(\d)', r'\1.\2', mod)
+    mod = re.sub(r'(\d)\.\s+(\d)', r'\1.\2', mod)
+    mod = re.sub(r'\b(\d+)\s+([vV])\b', r'\1\2', mod)
+    mod = re.sub(r'\b1\s+6v\b', '16v', mod, flags=re.I)
+    mod = re.sub(r'\b1\s+600\b', '1600', mod)
+    mod = re.sub(r'\b2\s+50\b', '250', mod)
+    mod = re.sub(r'\bFl\s+ex\b', 'Flex', mod, flags=re.I)
+    mod = re.sub(r'\bcar\s+b\.?', 'carb.', mod, flags=re.I)
+    mod = re.sub(r'\bPick-u(?:\s+p)?\b', 'Pick-up', mod, flags=re.I)
+    mod = re.sub(r'\bZe\s+tec\b', 'Zetec', mod, flags=re.I)
+    mod = re.sub(r'\bEn\s+dura\b', 'Endura', mod, flags=re.I)
+    mod = re.sub(r'\bEs\s+panhol\b', 'Espanhol', mod, flags=re.I)
+    mod = re.sub(r'\bF\s+ire\b', 'Fire', mod, flags=re.I)
+    return mod
 
 
 def limpa(mod, linha=None):
-    """o que não é modelo no fim da aplicação: o sufixo "- DE", o código de vela de outra marca ("G BP6FS-D") e, na
-    Linha Moto, o motor em litros ("Turuna 125 0.1 L 2V": a cilindrada já está no modelo; marca, item 6)"""
+    """o que não é modelo no fim da aplicação: sufixos de data truncados, códigos de vela e combustível residual"""
     mod = re.sub(r'\s+-\s*DE$', '', mod)
     cab, fim = (re.split(r'\s[-—]\s', mod, maxsplit=1) + [''])[:2]
-    if '/' in cab and not re.search(r'[A-Z0-9]{2}', GENERICO.sub('', re.sub(rf'\b(?:{MARCAS})\b', '', cab.upper()))):
+    if '/' in cab and not re.search(r'\d', cab) and not re.search(r'[A-Z]{2}', GENERICO.sub('', re.sub(rf'\b(?:{MARCAS})\b', '', cab.upper()))):
         mod = fim                                                       # "VOLKSWAGEN / FIAT / AGRÍCOLA - VW Gol, Fusca": o modelo
     if linha == 'MOTO': mod = re.sub(r'\s+\d\.\d\s?L\b(?:\s+\d+V)?', '', mod)
-    mod = re.sub(r'\s+(?:G\s+)?B[PR]{1,2}\d{1,2}[A-Z]{0,4}(?:-[A-Z0-9]{1,3})?\b.*$', '', mod)
+    mod = re.sub(r'\s*/?\bvela\s+com\s+sextavado\b.*$', '', mod, flags=re.I)
+    mod = re.sub(r'\s+(?:[GEB]\s+)?(?:(?:(?:B[PKUR]{1,3}|KR|FR|DCPR)\d+|[LPZ]?TR[5-9])[A-Z0-9-]*|B6S|-\d{2}[A-Z]?)\b.*$', '', mod, flags=re.I)
+    mod = re.sub(rf'(?:\s+[-–/]|\s)\s*\b{_DATA_PRE}\b(?:\s+(?:\d{{1,3}}(?:\s*a(?:\s*\d{{1,4}})?)?|19|20))?$', '', mod, flags=re.I)
+    mod = re.sub(rf'{_MOTOR}\s+(?:[GEB]\s+)?(?:(?:19|20)\d?|\d{{1,3}}\s+a(?:\s+\d{{1,4}})?|a\s+\d{{1,4}})$', r'\1', mod)
+    mod = re.sub(rf'{_MOTOR}\s+[GEB](?:\s+é)?$', r'\1', mod)
     return mod.strip(' ,·/-')
 
 
@@ -334,9 +364,34 @@ def grupos(ap):
     for m, mod in ap:
         b, t = marca_modelo(m, mod)
         if not t or (not b and not re.search(r'[A-Za-zÀ-ý]{2,}', t)): continue   # sem montadora e sem nome ("1.0 8V")
+        if re.match(r'^(?:\d\.\d(?:[iL\s/]|$)|\d+\s*cil\.?\b|(?:efi|mpfi)\b)', t, re.I): continue  # só cilindrada/injeção sem modelo
         ms = g.setdefault(b, [])
         if t.upper() not in {x.upper() for x in ms}: ms.append(t)
     return g
+
+
+def _partir(hs, cols, gap, hmax=None):
+    """reparte alturas em `cols` colunas de cima para baixo (equilibradas em 2 colunas); None se não couber em `hmax`"""
+    if not hs: return [], 0
+    if cols == 1 or len(hs) <= 1:
+        ht = sum(hs) - gap
+        return ([0] * len(hs), ht) if hmax is None or ht <= hmax else None
+    melhor = None
+    for k in range(1, len(hs)):
+        ht = max(sum(hs[:k]), sum(hs[k:])) - gap
+        if hmax is None or ht <= hmax:
+            cand = (ht, abs(sum(hs[:k]) - sum(hs[k:])), k)
+            if melhor is None or cand < melhor: melhor = cand
+    if melhor is None: return None
+    k = melhor[2]
+    return [0 if i < k else 1 for i in range(len(hs))], melhor[0]
+
+
+def _item_lista(s, cx, cy, lns, fs, ld, nome=''):
+    s.circle(cx + 3.2, cy + 5.2, 2.1, 'green')
+    if nome: s.t(cx + 12, cy, nome, fs, 'ink', 'PB')
+    for k, ln in enumerate(lns):
+        s.t(cx + 12 + (pw(nome + ' ', 'PB', fs) if nome and not k else 0), cy + k * ld, ln, fs, 'ink', 'PR')
 
 
 def lista_montadoras(s, x, y, w, hmax, g, cols, FS=10.2):
@@ -360,13 +415,13 @@ def lista_montadoras(s, x, y, w, hmax, g, cols, FS=10.2):
             while pw(u + '…', 'PR', FS) > larg[len(lns) - 1] and ', ' in u: u = u.rsplit(', ', 1)[0]
             lns[-1] = u + '…' if pw(u + '…', 'PR', FS) <= larg[len(lns) - 1] else corta(u + ' x', larg[len(lns) - 1], FS)
         return nome, [re.sub('…+', '…', ln) for ln in lns if ln.strip('… ')]
-    def arruma(sel):                                                    # coluna de cada bloco; None se não couber
-        col, yy, pos = 0, 0, []
-        for nome, lns in sel:
-            h = LD * len(lns) + GAP
-            if yy + h - GAP > hmax: col, yy = col + 1, 0
-            if col >= cols: return None
-            pos.append((col, yy)); yy += h
+    def arruma(sel):
+        hs = [LD * len(lns) + GAP for _, lns in sel]
+        res = _partir(hs, cols, GAP, hmax)
+        if res is None: return None
+        pos, ys = [], [0] * cols
+        for col, h in zip(res[0], hs):
+            pos.append((col, ys[col])); ys[col] += h
         return pos
     chave = lambda bl: (not bl[0], bl[0].upper())                        # sem montadora por último
     sel = []
@@ -377,11 +432,7 @@ def lista_montadoras(s, x, y, w, hmax, g, cols, FS=10.2):
         sel = teste
     pos = arruma(sel) or []
     for (nome, lns), (col, yy) in zip(sel, pos):
-        cx = x + col * (cw + 18); cy = y + yy
-        s.circle(cx + 3.2, cy + 5.2, 2.1, 'green')
-        if nome: s.t(cx + 12, cy, nome, FS, 'ink', 'PB')
-        for k, ln in enumerate(lns):
-            s.t(cx + 12 + (pw(nome + ' ', 'PB', FS) if nome and not k else 0), cy + k * LD, ln, FS, 'ink', 'PR')
+        _item_lista(s, x + col * (cw + 18), y + yy, lns, FS, LD, nome)
     return max([yy + LD * len(lns) for (_, lns), (_, yy) in zip(sel, pos)] or [0])
 
 
@@ -395,12 +446,25 @@ def especificacoes(c, n=12):
     return ap
 
 
-def lista_simples(s, x, y, w, ap, cols, FS=10.2, LD=23):
-    cw = (w - 18 * (cols - 1)) / cols; lin = (len(ap) + cols - 1) // cols
-    for k, t in enumerate(ap):
-        cx = x + (k // lin) * (cw + 18); cy = y + (k % lin) * LD
-        s.circle(cx + 3.2, cy + 5.2, 2.1, 'green')
-        s.t(cx + 12, cy, corta(t, cw - 14, FS), FS, 'ink', 'PR')
+def lista_simples(s, x, y, w, hmax, ap, cols, FS=10.2, gap=8.5):
+    from reportlab.lib.utils import simpleSplit
+    cw = (w - 18 * (cols - 1)) / cols
+    fs, ldin, itens = FS, 14.5, list(ap)
+    while itens:
+        blocos = [simpleSplit(t, 'PR', fs, cw - 14) for t in itens]
+        hs = [ldin * len(ls) + gap for ls in blocos]
+        col_de, ht = _partir(hs, cols, gap)
+        if ht <= hmax: break
+        if fs > 9.2:
+            fs, ldin, gap = max(9.2, fs - .4), max(12.5, ldin - 1), max(6.0, gap - 1)
+        elif len(itens) > 1:
+            itens.pop()
+        else:
+            break
+    ys = [y] * cols
+    for ls, h, col in zip(blocos, hs, col_de):
+        _item_lista(s, x + col * (cw + 18), ys[col], ls, fs, ldin)
+        ys[col] += h
 
 
 def conteudo(c, n=60):
@@ -440,10 +504,10 @@ def produto(s, fam, c, x0, w, top, bot, meia=False):
     s.t(x, y, titulo, 9 if meia else 9.5, 'gdark', 'PB', ls=1.4)
     s.rect(x, y + 16, wr, 1.2, fill='green'); y += 28
     if tipo == 'spec':
-        cols = 1 if (meia or len(cont) <= 6 or any(pw(t, 'PR', 10.2) > (wr - 18) / 2 - 14 for t in cont[:12])) else 2   # sem cortar a diferença
-        lista_simples(s, x, y, wr, cont[:4 if meia else (9 if cols == 1 else 12)], cols, LD=18 if meia else 23)
+        cols = 1 if (meia or len(cont) <= 1) else 2
+        lista_simples(s, x, y, wr, bot - y - 4, cont[:4 if meia else 12], cols, gap=4 if meia else 8.5)
     elif not cont:                                                    # item universal: uma frase (marca, item 5)
-        s.circle(x + 3.2, y + 5.2, 2.1, 'green'); s.t(x + 12, y, UNIVERSAL_TXT, 10.2, 'ink', 'PR')
+        _item_lista(s, x, y, [UNIVERSAL_TXT], 10.2, 14.5)
     else:
         lista_montadoras(s, x, y, wr, bot - y - 4, cont, 1 if (meia or len(cont) <= 4) else 2)
 
