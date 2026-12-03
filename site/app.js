@@ -20,10 +20,10 @@
   const POR_PAGINA = 50; // T-0014: 10 linhas de 5 cartões no computador (25 de 2 no celular)
   // { q, texto, partes, placa } do último veículo achado pela placa. Só em memória: nunca no endereço, no
   // localStorage/sessionStorage, no console ou no título. A placa vive só no fluxo da busca (lista, janela do produto e
-  // volta à lista) e some no X dela (no quadro da busca), numa busca nova de texto, ao ir para qualquer tela fora da
-  // busca (início, sobre, página do produto) e ao recarregar a página. O "Limpar tudo" não mexe nela: tira só o termo
-  // e os filtros, abaixo da barra.
+  // volta à lista) e some no X dela (na faixa do veículo), ao clicar em "Limpar filtros", numa busca nova sem placa,
+  // ao ir para qualquer tela fora da busca (início, sobre, página do produto) e ao recarregar a página.
   let VEICULO_PLACA = null;
+  let PLACA_PEDIDO = 0; // invalida consulta de placa pendente caso o usuário limpe os filtros antes da resposta
   const app = document.getElementById("app");
   const TITULO = document.title; // o do index.html: "Catálogo online BAP · Componentes de qualidade"
   const tituloProduto = (p) => p.c + " · " + anoMaisTxt(p.d) + " · " + TITULO.split(" · ")[0]; // "<código> · <descrição> · Catálogo online BAP"
@@ -777,21 +777,75 @@
           <input id="campo-placa" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" enterkeyhint="search" placeholder="Ex.: ABC1D23" aria-describedby="status-placa">
           <p class="status-placa" id="status-placa" role="status" aria-live="polite" hidden></p>
         </div>
-        <div class="bq-bt"><button type="submit" class="bt">Buscar</button></div>
+        <div class="bq-bt">
+          <button type="submit" class="bt">Buscar</button>
+          <button type="button" class="bt bt-neutro bt-limpar" id="limpar-filtros" hidden>Limpar filtros</button>
+        </div>
       </form>
     </section>`);
     const cartao = container.querySelector(".cartao-busca");
     const form = cartao.querySelector("form");
+    const campoQ = form.elements.q;
     const campoPlaca = cartao.querySelector("#campo-placa");
     const statusPlaca = cartao.querySelector("#status-placa");
     const btBuscar = form.querySelector('button[type="submit"]');
-    if (pr && pr.get("q")) form.elements.q.value = pr.get("q");
+    const btLimpar = form.querySelector("#limpar-filtros");
+    if (pr && pr.get("q")) campoQ.value = pr.get("q");
     // a busca na tela já não tem o veículo da placa (o X dela, outra marca ou modelo): a placa some da memória
     if (VEICULO_PLACA && chaveVeiculo(pr) !== VEICULO_PLACA.chave) VEICULO_PLACA = null;
+
+    const temFiltrosAtivos = () => {
+      const r = lerRota();
+      const p = r.caminho === "/busca" ? r.params : pr;
+      const naRota = Boolean(p && (
+        p.get("q")
+        || VEI_K.some((k) => p.get(k))
+        || Object.keys(FILTROS).some((k) => p.getAll(k).some(Boolean))
+        || ["cod", "mo", "modelo", "ano"].some((k) => p.get(k))
+      ));
+      return naRota
+        || Boolean(campoQ.value.trim())
+        || Boolean(campoPlaca.value.trim())
+        || !statusPlaca.hidden
+        || Boolean(VEICULO_PLACA);
+    };
+    const atualizarLimpar = () => { btLimpar.hidden = !temFiltrosAtivos(); };
+    atualizarLimpar();
+    campoQ.addEventListener("input", atualizarLimpar);
+    campoPlaca.addEventListener("input", atualizarLimpar);
+
+    btLimpar.addEventListener("click", () => {
+      PLACA_PEDIDO++;
+      btBuscar.disabled = false;
+      cartao.removeAttribute("aria-busy");
+      VEICULO_PLACA = null;
+      VEI_LEVE = null;
+      VOLTA_LISTA = null;
+      MV_ABERTO = false;
+      campoQ.value = "";
+      campoPlaca.value = "";
+      statusPlaca.hidden = true;
+      statusPlaca.innerHTML = "";
+      const r = lerRota();
+      if (r.caminho === "/busca" && r.params.toString()) {
+        FILTRO_FOCO = { y: 0, sel: "#campo-q" };
+        irPara("/busca", {});
+      } else {
+        atualizarLimpar();
+        if (app.querySelector(".meu-veiculo.aberto")) {
+          FILTRO_FOCO = { y: 0, sel: "#campo-q" };
+          render();
+        } else {
+          campoQ.focus();
+        }
+      }
+    });
+
     // a busca nova de texto fica com o veículo da tela (marca, modelo, ano, motor e versão)
     const veiAtual = () => { const r = lerRota(); const o = {}; if (r.caminho === "/busca") for (const k of VEI_K) if (r.params.get(k)) o[k] = r.params.get(k); return o; };
     form.addEventListener("submit", submitPlaca(campoPlaca, statusPlaca, {
-      q: () => form.elements.q.value.trim(), botoes: [btBuscar], ocupado: cartao,
+      q: () => campoQ.value.trim(), botoes: [btBuscar], ocupado: cartao,
+      aoStatus: atualizarLimpar,
       texto: (q) => irPara("/busca", Object.assign(veiAtual(), { q })) }));
   }
 
@@ -808,24 +862,33 @@
   // O submit das 2 telas: o campo da placa fica em maiúsculas, só letras e números; com a placa vazia, busca o texto
   // (a placa some da memória e as listas destravam; o veículo continua pela rota); com a placa, buscarPelaPlaca.
   // botoes: os "Buscar" que travam na consulta; ocupado: o elemento que ganha aria-busy.
-  function submitPlaca(campo, status, { q, botoes, ocupado, texto }) {
-    const aviso = (html) => { status.hidden = false; status.innerHTML = html; };
+  function submitPlaca(campo, status, { q, botoes, ocupado, texto, aoStatus }) {
+    const aviso = (html) => { status.hidden = false; status.innerHTML = html; if (aoStatus) aoStatus(); };
     const travar = (sim) => { botoes.forEach((b) => { b.disabled = sim; }); if (sim) ocupado.setAttribute("aria-busy", "true"); else ocupado.removeAttribute("aria-busy"); };
     campo.addEventListener("input", () => { campo.value = soPlaca(campo.value).slice(0, 7); });
     return (ev) => {
       ev.preventDefault();
       if (botoes[0].disabled) return; // consultando
-      if (!campo.value.trim()) { VEICULO_PLACA = null; texto(q()); return; }
+      if (!campo.value.trim()) {
+        VEICULO_PLACA = null;
+        status.hidden = true;
+        status.innerHTML = "";
+        if (aoStatus) aoStatus();
+        texto(q());
+        return;
+      }
       buscarPelaPlaca(campo.value, q(), { aviso, travar, campo });
     };
   }
   function buscarPelaPlaca(placaBruta, q, { aviso, travar, campo }) {
     const placa = soPlaca(placaBruta);
     if (!PLACA_OK.test(placa)) { aviso(MSG_PLACA[400]); if (campo) campo.focus(); return; }
+    const idPedido = ++PLACA_PEDIDO;
     travar(true);
     aviso("Consultando…");
-    const acordando = setTimeout(() => { aviso("Acordando o serviço, aguarde…"); }, PLACAS_ACORDANDO_MS);
+    const acordando = setTimeout(() => { if (idPedido === PLACA_PEDIDO) aviso("Acordando o serviço, aguarde…"); }, PLACAS_ACORDANDO_MS);
     consultarPlaca(placa).then((v) => {
+      if (idPedido !== PLACA_PEDIDO) return;
       const achado = veiculoDaPlaca(v);
       if (!achado.q) throw Object.assign(new Error("vazio"), { status: 404 });
       if (campo) campo.value = "";
@@ -834,7 +897,7 @@
       const novo = new URLSearchParams(Object.entries(Object.assign(daPlaca, { q })).filter(([, x]) => x));
       if (lerRota().caminho === "/busca" && lerRota().params.toString() === novo.toString()) render();
       else irPara("/busca", novo);
-    }).catch((e) => { aviso(MSG_PLACA[e && e.status] || MSG_PLACA.outro); })
+    }).catch((e) => { if (idPedido === PLACA_PEDIDO) aviso(MSG_PLACA[e && e.status] || MSG_PLACA.outro); })
       .finally(() => { clearTimeout(acordando); travar(false); });
   }
   // POST ao serviço; erro HTTP vira { status }; rede, timeout ou resposta estranha vira status 503.
@@ -1119,8 +1182,8 @@
   // ca=, si=, fa=, ah= e cca= no endereço
   // (repetidos quando há mais de um). As opções de cada grupo e a ordem delas vêm da busca sem nenhum filtro marcado
   // (não somem ao marcar outro); a contagem, da busca com os outros filtros. Com 0, a opção fica cinza e desabilitada
-  // (a marcada, nunca). Abaixo, as etiquetas do termo (q) e de cada filtro marcado, com o X, e o "Limpar tudo". A
-  // placa e o veículo ficam no quadro da busca (montarBusca).
+  // (a marcada, nunca). Abaixo, as etiquetas do termo (q) e de cada filtro marcado, com o X; o "Limpar filtros"
+  // unificado (carro, placa, termo e filtros) fica no quadro da busca (montarBusca).
   // T-0006, fase 1: Amperagem e Partida a frio (CCA) só quando a lista tem bateria com a medida, tirada da ficha técnica
   // (x): "C20(ah)" e "Cca-18°" (docs/DADOS_DO_SITE.md).
   const FAIXAS_CCA = [[400, "ate-400", "até 400"], [500, "401-500", "401 a 500"], [600, "501-600", "501 a 600"],
@@ -1188,7 +1251,7 @@
         irPara("/busca", n);
       });
     }
-    // etiquetas abaixo da barra: só o termo e os filtros marcados (a placa e o veículo ficam no quadro da busca)
+    // etiquetas abaixo da barra: só o termo e os filtros marcados (o limpar unificado fica no quadro da busca)
     const etq = app.querySelector(".etiquetas");
     const itens = [];
     const q = pr.get("q");
@@ -1198,14 +1261,12 @@
       itens.push({ nome: FILTROS[k].rot + ": " + nomeFiltro(k, v), tirar: (n) => { const r = n.getAll(k).filter((x) => x !== v); n.delete(k); r.forEach((x) => n.append(k, x)); } });
     if (!itens.length) return;
     etq.hidden = false;
-    etq.innerHTML = itens.map((it, i) => `<span class="etq"><span>${esc(it.nome)}</span><button type="button" data-i="${i}" aria-label="${esc("Tirar " + (it.leitor || it.nome))}">✕</button></span>`).join("")
-      + (itens.length >= 2 ? `<button class="limpar-tudo" type="button">Limpar tudo</button>` : "");
+    etq.innerHTML = itens.map((it, i) => `<span class="etq"><span>${esc(it.nome)}</span><button type="button" data-i="${i}" aria-label="${esc("Tirar " + (it.leitor || it.nome))}">✕</button></span>`).join("");
     etq.addEventListener("click", (ev) => {
       const b = ev.target.closest("button");
       if (!b) return;
       const n = new URLSearchParams(pr);
-      if (b.classList.contains("limpar-tudo")) { n.delete("q"); Object.keys(FILTROS).forEach((k) => n.delete(k)); } // o veículo sai pelo X dele, no quadro
-      else itens[+b.dataset.i].tirar(n);
+      itens[+b.dataset.i].tirar(n);
       FILTRO_FOCO = { y: window.scrollY };
       irPara("/busca", n);
     });
@@ -2669,7 +2730,12 @@
       inQ.addEventListener("input", filtrar);
       selM.addEventListener("change", filtrar);
       chips.forEach((b) => b.addEventListener("click", () => { sAtual = b.dataset.status; filtrar(); }));
-      btLimpar.addEventListener("click", () => { inQ.value = ""; selM.value = ""; sAtual = ""; filtrar(); inQ.focus(); });
+      btLimpar.addEventListener("click", () => {
+        inQ.value = ""; selM.value = ""; sAtual = "";
+        if (location.hash.includes("?")) history.replaceState(null, "", "#/oleo");
+        filtrar();
+        inQ.focus();
+      });
       filtrar();
     }).catch((e) => {
       app.innerHTML = `<div class="carregando">Não foi possível carregar o comparativo de óleos (${esc(e.message)}).</div>`;
