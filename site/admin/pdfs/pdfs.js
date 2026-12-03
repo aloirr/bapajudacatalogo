@@ -27,7 +27,7 @@
     "treinamento-lubrificantes": "Óleos ProActive, Shiftease e Effitech e os químicos.",
     "treinamento-onboarding-vendedor": "Os 10 passos da visita, o fechamento e a rotina do time.",
     "treinamento-arrefecimento": "Bomba d'água, eletroventilador, fluido e superaquecimento.",
-    "treinamento-direcao": "Caixa de direção, terminal axial, terminal e alinhamento.",
+    "treinamento-direcao": "Caixa de direção, axial, terminal e alinhamento.",
     "treinamento-freio": "Pastilha, disco, sapata, cilindro, ABS e freio a ar.",
     "treinamento-suspensao": "Amortecedor, kit, bandeja, pivô, bieleta e bucha.",
     "treinamento-transmissao": "Homocinética, kit reparo, trizeta, embreagem e rolamentos.",
