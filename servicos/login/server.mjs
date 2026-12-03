@@ -119,6 +119,17 @@ const PDFS = [
   { id: 'treinamento-linha-moto-pptx', titulo: 'Treinamento · Linha Moto', grupo: 'treinamentos', tipo: 'pptx', par: 'treinamento-linha-moto', re: /^Treinamento_Linha_Moto_BAP_Vendedores\.pptx$/ },
   { id: 'treinamento-lubrificantes-pdf', titulo: 'Treinamento · Lubrificantes', grupo: 'treinamentos', tipo: 'pdf', par: 'treinamento-lubrificantes', re: /^Treinamento_Lubrificantes_BAP_Vendedores\.pdf$/ },
   { id: 'treinamento-lubrificantes-pptx', titulo: 'Treinamento · Lubrificantes', grupo: 'treinamentos', tipo: 'pptx', par: 'treinamento-lubrificantes', re: /^Treinamento_Lubrificantes_BAP_Vendedores\.pptx$/ },
+  // T-0032 (onda 2): os 5 primeiros treinamentos de sistema.
+  { id: 'treinamento-arrefecimento-pdf', titulo: 'Treinamento · Arrefecimento', grupo: 'treinamentos', tipo: 'pdf', par: 'treinamento-arrefecimento', re: /^Treinamento_Arrefecimento_BAP_Vendedores\.pdf$/ },
+  { id: 'treinamento-arrefecimento-pptx', titulo: 'Treinamento · Arrefecimento', grupo: 'treinamentos', tipo: 'pptx', par: 'treinamento-arrefecimento', re: /^Treinamento_Arrefecimento_BAP_Vendedores\.pptx$/ },
+  { id: 'treinamento-direcao-pdf', titulo: 'Treinamento · Direção', grupo: 'treinamentos', tipo: 'pdf', par: 'treinamento-direcao', re: /^Treinamento_Direcao_BAP_Vendedores\.pdf$/ },
+  { id: 'treinamento-direcao-pptx', titulo: 'Treinamento · Direção', grupo: 'treinamentos', tipo: 'pptx', par: 'treinamento-direcao', re: /^Treinamento_Direcao_BAP_Vendedores\.pptx$/ },
+  { id: 'treinamento-freio-pdf', titulo: 'Treinamento · Freio', grupo: 'treinamentos', tipo: 'pdf', par: 'treinamento-freio', re: /^Treinamento_Freio_BAP_Vendedores\.pdf$/ },
+  { id: 'treinamento-freio-pptx', titulo: 'Treinamento · Freio', grupo: 'treinamentos', tipo: 'pptx', par: 'treinamento-freio', re: /^Treinamento_Freio_BAP_Vendedores\.pptx$/ },
+  { id: 'treinamento-suspensao-pdf', titulo: 'Treinamento · Suspensão', grupo: 'treinamentos', tipo: 'pdf', par: 'treinamento-suspensao', re: /^Treinamento_Suspensao_BAP_Vendedores\.pdf$/ },
+  { id: 'treinamento-suspensao-pptx', titulo: 'Treinamento · Suspensão', grupo: 'treinamentos', tipo: 'pptx', par: 'treinamento-suspensao', re: /^Treinamento_Suspensao_BAP_Vendedores\.pptx$/ },
+  { id: 'treinamento-transmissao-pdf', titulo: 'Treinamento · Transmissão', grupo: 'treinamentos', tipo: 'pdf', par: 'treinamento-transmissao', re: /^Treinamento_Transmissao_BAP_Vendedores\.pdf$/ },
+  { id: 'treinamento-transmissao-pptx', titulo: 'Treinamento · Transmissão', grupo: 'treinamentos', tipo: 'pptx', par: 'treinamento-transmissao', re: /^Treinamento_Transmissao_BAP_Vendedores\.pptx$/ },
 ];
 // Content-Type do download: pelo tipo da lista, nunca pela extensão do pedido.
 const TIPO_MIME = {
