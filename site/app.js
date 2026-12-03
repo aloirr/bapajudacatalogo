@@ -1029,6 +1029,17 @@
           </div>
         </div>
       </section>
+      <section class="bloco oleo-bloco" aria-labelledby="tit-oleo-inicio">
+        <div class="oleo-atalho">
+          <div class="oleo-atalho-corpo">
+            <h2 id="tit-oleo-inicio">Óleo por veículo</h2>
+            <p>Lubrificantes ProActive por montadora, motor e ano — confira a indicação antes de ofertar.</p>
+          </div>
+          <div class="prod-barra oleo-atalho-barra">
+            <a class="bt" href="#/oleo">Ver comparativo <span aria-hidden="true">›</span></a>
+          </div>
+        </div>
+      </section>
       <section class="bloco recentes-bloco" aria-busy="true"><ul class="rec-lista espera" aria-hidden="true">${"<li><span class=\"rec-item\"><span class=\"rec-foto\"></span></span></li>".repeat(N_LISTA)}</ul></section>
       <section class="bloco sistemas-bloco" aria-labelledby="tit-sistemas">
         <h2 id="tit-sistemas">Navegue por sistema</h2>
@@ -2456,6 +2467,215 @@
     </div>`;
   }
 
+  // ---------- Óleo por veículo (T-0055; R-20261201-114000 / R-20261201-114200) ----------
+  let OLEOS_VEICULOS = null;
+  function fichaMapa(p) {
+    return new Map((p && p.x ? p.x : []).map(([k, v]) => [normCod(k), String(v).trim()]));
+  }
+  function infoOleo(cod) {
+    const p = POR_COD.get(normCod(cod));
+    if (!p) return null;
+    const fx = fichaMapa(p);
+    const linha = bonito((p.d.split(" - ")[1] || p.c).trim()).replace(/proactive/i, "ProActive");
+    const visc = fx.get("VISCOSIDADE") || "";
+    const nat = (fx.get("NATUREZA") || "").toLowerCase();
+    const esp = fx.get("ESPECIFICACAO") || "";
+    const api = esp ? (/^API\b/i.test(esp) ? esp : "API " + esp) : "";
+    return {
+      p,
+      nome: [linha, visc].filter(Boolean).join(" "),
+      detalhe: [nat, api].filter(Boolean).join(", "),
+    };
+  }
+  function oleoLinkHtml(info) {
+    return `<a class="oleo-link" href="#/produto/${encodeURIComponent(info.p.c)}">${esc(info.nome)}</a>`;
+  }
+  function oleosHtml(cods) {
+    if (!Array.isArray(cods) || !cods.length) return "—";
+    return cods.map((cod) => {
+      const info = infoOleo(cod);
+      if (!info) return esc(cod);
+      return oleoLinkHtml(info) + (info.detalhe ? ` (${esc(info.detalhe)})` : "");
+    }).join(" ou ");
+  }
+  function oleosTexto(cods) {
+    if (!Array.isArray(cods) || !cods.length) return "";
+    return cods.map((cod) => {
+      const info = infoOleo(cod);
+      return info ? [info.p.c, info.nome, info.detalhe, info.p.d].join(" ") : cod;
+    }).join(" ");
+  }
+  function codigosLubrificantes() {
+    return [...POR_COD.values()].filter((p) => norm(p.si) === "LUBRIFICANTES" && p.c)
+      .map((p) => p.c).sort((a, b) => b.length - a.length);
+  }
+  function mapearObsOleos(txt, fnTxt, fnCod) {
+    const achados = codigosLubrificantes().filter((c) => txt.includes(c));
+    if (!achados.length) return fnTxt(txt);
+    const rx = new RegExp(`(?<![A-Z0-9])(?:${achados.map(reEsc).join("|")})(?![A-Z0-9])`, "g");
+    let out = "", k = 0;
+    for (const m of txt.matchAll(rx)) {
+      out += fnTxt(txt.slice(k, m.index)) + fnCod(m[0], infoOleo(m[0]));
+      k = m.index + m[0].length;
+    }
+    return out + fnTxt(txt.slice(k));
+  }
+  function oleoComLinksHtml(txt) {
+    if (!txt) return "—";
+    return mapearObsOleos(txt, esc, (m, info) => (info ? oleoLinkHtml(info) : esc(m)));
+  }
+  function oleoObsTexto(txt) {
+    if (!txt) return "";
+    return mapearObsOleos(txt, (s) => s, (m, info) => (info ? `${info.p.c} ${info.nome}` : m));
+  }
+  function classeIndicar(v) {
+    const k = norm(v);
+    if (k === "SIM") return "tag tag-verde";
+    if (k === "CONFERIR") return "tag tag-conferir";
+    return "tag tag-nao";
+  }
+  async function carregarOleos() {
+    if (OLEOS_VEICULOS) return OLEOS_VEICULOS;
+    const r = await fetch("data/oleos_veiculos.json", { cache: "no-cache" });
+    if (r.status === 401) { window.BAP.expirou(); throw new Error("a sessão terminou"); }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    OLEOS_VEICULOS = await r.json();
+    return OLEOS_VEICULOS;
+  }
+  function telaOleo(pr) {
+    document.title = "Óleo por veículo · " + TITULO;
+    app.innerHTML = `<div class="carregando">Carregando comparativo de óleos…</div>`;
+    carregarOleos().then((dados) => {
+      if (lerRota().caminho !== "/oleo") return;
+      const itens = dados.itens || [];
+      const nSim = itens.filter((x) => norm(x.indicar) === "SIM").length;
+      const nConf = itens.filter((x) => norm(x.indicar) === "CONFERIR").length;
+      const nNao = itens.filter((x) => norm(x.indicar) === "NAO").length;
+      const montadoras = [...new Set(itens.map((x) => x.montadora))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const qIni = (pr && pr.get("q")) || "";
+      const mRaw = (pr && pr.get("m")) || "";
+      const mNorm = norm(mRaw);
+      const mIni = mNorm ? (montadoras.find((m) => norm(m) === mNorm) || mRaw) : "";
+      const sIni = (pr && pr.get("s")) || "";
+      const sNorm = norm(sIni);
+
+      const statusOpcoes = [
+        ["", "Todos", ""],
+        ["Sim", `Sim (${nSim})`, "sim"],
+        ["Conferir", `Conferir (${nConf})`, "conf"],
+        ["Não", `Não (${nNao})`, "nao"],
+      ];
+      let sAtual = sNorm ? ((statusOpcoes.find(([val]) => norm(val) === sNorm) || [sIni])[0]) : "";
+
+      app.innerHTML = `
+        <section class="pg-cab">
+          <div class="pg-cab-in">
+            <nav class="trilha" aria-label="Caminho">
+              <a href="#/">Início</a><span aria-hidden="true">›</span>
+              <span aria-current="page">Óleo por veículo</span>
+            </nav>
+            <h1>Óleo por veículo</h1>
+          </div>
+        </section>
+        <div class="pagina-produto pagina-oleo">
+          <p class="oleo-regra">ProActive atende até API SN e não possui aprovação de montadora. Nunca indique quando o manual exigir API SP/SQ, dexos, VW 502/508, Ford WSS, Renault RN0700 ou ACEA.</p>
+
+          <section class="oleo-filtros" aria-label="Filtrar comparativo">
+            <div class="oleo-filtros-campos">
+              <div class="campo">
+                <label class="v-rot" for="oleo-q">Buscar modelo, motor ou óleo</label>
+                <input id="oleo-q" type="search" value="${esc(qIni)}" placeholder="Ex.: Onix, HB20, Etios, Firefly, 5W30">
+              </div>
+              <div class="campo">
+                <label class="v-rot" for="oleo-m">Montadora</label>
+                <select id="oleo-m">
+                  <option value="">Todas as montadoras</option>
+                  ${montadoras.map((m) => `<option value="${esc(m)}"${m === mIni ? " selected" : ""}>${esc(m)}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="oleo-filtros-rodape">
+              <div class="oleo-status-barra" role="group" aria-label="Filtrar por indicação">
+                ${statusOpcoes.map(([val, rot, cls]) => `<button type="button" class="oleo-chip${cls ? " oleo-chip-" + cls : ""}" data-status="${esc(val)}" aria-pressed="${norm(val) === norm(sAtual) ? "true" : "false"}">${esc(rot)}</button>`).join("")}
+              </div>
+              <div class="oleo-filtros-meta">
+                <span class="oleo-contagem" id="oleo-contagem" aria-live="polite"></span>
+                <button type="button" class="limpar-tudo" id="oleo-limpar" hidden>Limpar filtros</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="secao-oleo" aria-label="Tabela de indicação de óleo por veículo">
+            <table class="us tab-oleo">
+              <thead>
+                <tr>
+                  <th>Montadora</th>
+                  <th>Modelo e motor</th>
+                  <th>Anos</th>
+                  <th>Indicar?</th>
+                  <th>Óleo BAP</th>
+                  <th>O que o manual pede</th>
+                  <th>Observação</th>
+                </tr>
+              </thead>
+              <tbody id="oleo-tbody"></tbody>
+            </table>
+          </section>
+
+          <div class="prod-barra nao-imprime" role="region" aria-label="Ações da página">
+            <a class="bt" href="#/busca?si=LUBRIFICANTES">Óleos ProActive</a>
+          </div>
+        </div>`;
+
+      const inQ = app.querySelector("#oleo-q");
+      const selM = app.querySelector("#oleo-m");
+      const chips = [...app.querySelectorAll(".oleo-chip")];
+      const tbody = app.querySelector("#oleo-tbody");
+      const contagem = app.querySelector("#oleo-contagem");
+      const btLimpar = app.querySelector("#oleo-limpar");
+
+      function filtrar() {
+        const q = norm(inQ.value);
+        const m = selM.value;
+        const s = sAtual;
+        const filtrados = itens.filter((it) => {
+          if (m && norm(it.montadora) !== norm(m)) return false;
+          if (s && norm(it.indicar) !== norm(s)) return false;
+          if (q) {
+            const alvo = norm([it.montadora, it.modelo, it.anos, oleosTexto(it.oleos), it.manual, oleoObsTexto(it.obs)].join(" "));
+            if (!q.split(" ").every((w) => alvo.includes(w))) return false;
+          }
+          return true;
+        });
+        const filtrado = Boolean(q || m || s);
+        contagem.textContent = filtrado ? `${filtrados.length} de ${itens.length} grupos` : `${itens.length} grupos`;
+        btLimpar.hidden = !filtrado;
+        chips.forEach((b) => b.setAttribute("aria-pressed", norm(b.dataset.status) === norm(s) ? "true" : "false"));
+        if (!filtrados.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="oleo-vazio">Nenhum veículo encontrado para os filtros escolhidos.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = filtrados.map((it) => `<tr>
+          <td data-rot="Montadora"><b>${esc(it.montadora)}</b></td>
+          <td data-rot="Modelo"><span>${esc(it.modelo)}</span></td>
+          <td class="oleo-anos" data-rot="Anos"><span>${esc(it.anos)}</span></td>
+          <td data-rot="Indicar?"><span class="${classeIndicar(it.indicar)}">${esc(it.indicar)}</span></td>
+          <td class="oleo-col-bap" data-rot="Óleo BAP"><span>${oleosHtml(it.oleos)}</span></td>
+          <td data-rot="Manual pede"><span>${esc(it.manual)}</span></td>
+          <td class="oleo-obs" data-rot="Observação"><span>${oleoComLinksHtml(it.obs)}</span></td>
+        </tr>`).join("");
+      }
+
+      inQ.addEventListener("input", filtrar);
+      selM.addEventListener("change", filtrar);
+      chips.forEach((b) => b.addEventListener("click", () => { sAtual = b.dataset.status; filtrar(); }));
+      btLimpar.addEventListener("click", () => { inQ.value = ""; selM.value = ""; sAtual = ""; filtrar(); inQ.focus(); });
+      filtrar();
+    }).catch((e) => {
+      app.innerHTML = `<div class="carregando">Não foi possível carregar o comparativo de óleos (${esc(e.message)}).</div>`;
+    });
+  }
+
   let ROTA_ATUAL = null, ROTA_ANTERIOR = null; // hash da tela na frente e da anterior (para o Voltar)
   let ESTADO_LISTA = null; // a lista na tela: { hash, n() }
   let VOLTA_LISTA = null;  // a lista que ficou para trás: { hash, n, y, cod }
@@ -2492,6 +2712,7 @@
       if (nova) { const qs = new URLSearchParams(nova).toString(); location.replace("#/busca?" + qs); return; } // hashchange chama de novo
       volta = telaBusca(params);
     }
+    else if (caminho === "/oleo") telaOleo(params);
     else if (caminho === "/sobre") telaSobre();
     else telaInicio();
     if (volta) {

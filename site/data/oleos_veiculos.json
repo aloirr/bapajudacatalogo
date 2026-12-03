@@ -1,0 +1,139 @@
+{
+  "itens": [
+    {
+      "montadora": "Chevrolet",
+      "modelo": "Onix e Prisma · 1.0 e 1.4 SPE/4",
+      "indicar": "Sim",
+      "oleos": ["5W30 PROACTIVE300"],
+      "manual": "5W30, dexos1 ou equivalente API SN / ILSAC GF-5",
+      "anos": "Até 2019 (1ª ger.)",
+      "obs": "Motor com correia comum."
+    },
+    {
+      "montadora": "Chevrolet",
+      "modelo": "Onix e Onix Plus · 1.0 e 1.0 turbo CSS Prime",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "0W20 ou 5W30 dexos1 Gen2/Gen3 (API SP); linha 2026: 0W20 dexos1",
+      "anos": "2020 em diante",
+      "obs": "Correia banhada a óleo: óleo fora da norma estraga a correia."
+    },
+    {
+      "montadora": "Chevrolet",
+      "modelo": "Celta, Classic e Prisma · VHC 1.0 e 1.4",
+      "indicar": "Conferir",
+      "oleos": ["15W40 PROACTIVE100", "5W30 PROACTIVE300"],
+      "manual": "Varia por ano: 15W40 semissintético API SL nos mais antigos; 5W30 nos VHC-E",
+      "anos": "Até ~2016 (1ª ger.)",
+      "obs": ""
+    },
+    {
+      "montadora": "Hyundai",
+      "modelo": "HB20 e HB20S · 1.0 Kappa, 1.0 TGDI e 1.6 Gamma",
+      "indicar": "Conferir",
+      "oleos": ["5W30 PROACTIVE300"],
+      "manual": "5W30 API SL ou superior; também cita ACEA A5",
+      "anos": "2012 em diante",
+      "obs": "Só indique se o manual aceitar sem ACEA A5."
+    },
+    {
+      "montadora": "Toyota",
+      "modelo": "Etios · 1.3 e 1.5",
+      "indicar": "Sim",
+      "oleos": ["5W30 PROACTIVE300", "10W40 PROACTIVE 200"],
+      "manual": "10W30, 10W40 ou 5W30; API SL, SM ou SN",
+      "anos": "2012 a 2021",
+      "obs": "Use a viscosidade que o cliente já usa entre as três do manual."
+    },
+    {
+      "montadora": "Honda",
+      "modelo": "Fit, City, Civic e HR-V flex",
+      "indicar": "Conferir",
+      "oleos": ["0W20 PROACTIVE300"],
+      "manual": "0W20",
+      "anos": "Até ~2021",
+      "obs": "A API exigida varia com o ano."
+    },
+    {
+      "montadora": "Fiat",
+      "modelo": "Uno, Palio, Siena, Strada, Fiorino e Mobi · Fire / Fire Evo 1.0, 1.3 e 1.4",
+      "indicar": "Conferir",
+      "oleos": ["15W40 PROACTIVE100", "5W30 PROACTIVE300"],
+      "manual": "Varia por ano: 15W40 semissintético nos mais antigos; 5W30 sintético nos Evo (2010+)",
+      "anos": "2000 a 2021",
+      "obs": "Norma Fiat varia por ano."
+    },
+    {
+      "montadora": "Fiat",
+      "modelo": "Argo, Cronos, Mobi Drive, Uno e Strada · Firefly 1.0 e 1.3",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "0W20 sintético API SP / ILSAC GF-6A",
+      "anos": "2017 em diante",
+      "obs": "Se o manual do carro pedir API SN, serve 0W20 PROACTIVE300."
+    },
+    {
+      "montadora": "Fiat",
+      "modelo": "Argo 1.8 · E.torQ",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "5W30 sintético API SP",
+      "anos": "2017 em diante",
+      "obs": "Toro, Renegade e Compass 1.8 usam o mesmo motor: confira o manual."
+    },
+    {
+      "montadora": "Volkswagen",
+      "modelo": "Gol, Voyage, Fox, Saveiro, Up!, Polo e Virtus · 1.0 MPI, 1.6 MSI e 1.6 8V",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "5W40 sintético com norma VW 502 00",
+      "anos": "~2008 a 2022",
+      "obs": ""
+    },
+    {
+      "montadora": "Volkswagen",
+      "modelo": "Polo, Virtus, Nivus e T-Cross · 1.0 TSI",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "5W40 VW 508 88 / 509 99",
+      "anos": "2017 em diante",
+      "obs": ""
+    },
+    {
+      "montadora": "Ford",
+      "modelo": "Ka e Ka Sedan · 1.0 e 1.5 Ti-VCT (3 cil.)",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "5W20 Ford WSS-M2C948-B (alternativa do manual: 5W30 WSS-M2C913-C/D)",
+      "anos": "2015 a 2021",
+      "obs": "Correia banhada a óleo."
+    },
+    {
+      "montadora": "Renault",
+      "modelo": "Kwid, Sandero, Logan, Duster e Stepway",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "10W40 (ou 5W30/5W40) com norma Renault RN0700 ou ACEA A3",
+      "anos": "—",
+      "obs": ""
+    },
+    {
+      "montadora": "Várias",
+      "modelo": "Picapes e utilitários diesel (Hilux, S10, Ranger, Toro diesel…)",
+      "indicar": "Não",
+      "oleos": [],
+      "manual": "Óleo diesel (API C / CK-4, ACEA C ou E)",
+      "anos": "—",
+      "obs": "Fora do portfólio BAP."
+    },
+    {
+      "montadora": "Várias",
+      "modelo": "Carros antigos",
+      "indicar": "Sim",
+      "oleos": ["20W50 PROACTIVE100", "15W40 PROACTIVE100"],
+      "manual": "20W50 ou 15W40, API SL ou anterior",
+      "anos": "—",
+      "obs": "Mesma viscosidade do manual. Nunca troque o óleo fino do manual por esses."
+    }
+  ]
+}

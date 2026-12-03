@@ -266,9 +266,14 @@ main:focus, main:focus-visible { outline: none; }
 /* na página, presa no fim da tela em todas as larguras; no fim do bloco, encosta nele. O foco e as âncoras param
    acima dela (scroll-padding-bottom) e a faixa (::before) vai de ponta a ponta
    da tela, com os botões alinhados ao conteúdo; o #app corta o que passa (overflow-x: clip, que não quebra o sticky) */
-.pagina-produto > .prod-barra { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top-color: transparent; }
+.pagina-produto > .prod-barra { position: sticky; bottom: 0; z-index: 5; margin: auto -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top-color: transparent; }
 .pagina-produto > .prod-barra::before { content: ""; position: absolute; inset: -1px -100vmax 0; z-index: -1; background: var(--branco); border-top: 1px solid var(--linha); box-shadow: var(--sombra-barra); }
-@media screen { #app:has(.pagina-produto > .prod-barra) { overflow-x: clip; } } /* só na tela: o A4 fica como antes */
+@media screen {
+  body:has(.pagina-produto > .prod-barra) { min-height: 100vh; display: flex; flex-direction: column; }
+  body:has(.pagina-produto > .prod-barra) #app { flex: 1; display: flex; flex-direction: column; overflow-x: clip; }
+  body:has(.pagina-produto > .prod-barra) #app > .pagina-produto { flex: 1; width: 100%; display: flex; flex-direction: column; }
+  body:has(.pagina-produto > .prod-barra) .rodape { margin-top: 0; }
+} /* só na tela: o A4 fica como antes */
 html:has(.pagina-produto > .prod-barra) { scroll-padding-bottom: calc(65px + env(safe-area-inset-bottom)); }
 /* Aplicação na largura toda e, embaixo, Referências cruzadas e Ficha técnica lado a lado (T-0045, UX-T45-04); com uma
    só das duas, ela fica na largura toda; abaixo de 652 px de conteúdo (2 × 320 + 12 do gap), uma embaixo da outra */
@@ -581,7 +586,7 @@ dialog.painel-c::backdrop { background: var(--veu); }
 .mf-foto img { position: relative; max-height: 230px; width: auto; height: auto; filter: drop-shadow(0 16px 22px var(--veu)); }
 .mf-busca { grid-area: busca; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 14px; align-items: stretch; }
 .mf-bloco { background: var(--branco); border-radius: var(--raio); padding: 14px 16px 16px; box-shadow: var(--sombra-janela); color: var(--texto); min-width: 0; }
-.v-rot { display: block; margin: 0 0 6px; text-transform: none; letter-spacing: 0; } /* o resto vem do .campo-rot; letra normal (designer-ux) */
+.v-rot, .campo .v-rot { display: block; margin: 0 0 6px; text-transform: none; letter-spacing: 0; } /* o resto vem do .campo-rot; letra normal (designer-ux) */
 .mf-linha { display: flex; gap: 10px; }
 .mf-geral input { flex: 1; min-width: 0; height: 64px; border-radius: 10px; padding: 0 16px; font-size: 16px; } /* a regra comum é a do .bq-campo input */
 .mf-geral input:focus { border-color: var(--verde-esc); }
@@ -638,7 +643,7 @@ dialog.painel-c::backdrop { background: var(--veu); }
   .mf-bloco { padding: 12px 12px 14px; }
   /* campos de digitação com 16 px no celular: o Safari do iPhone amplia a página ao focar um campo com fonte menor
      (R-20261120-153600); o .mf-geral input já tem 16 px na regra base. Sem maximum-scale nem user-scalable no viewport */
-  .bq-campo input, .mv-campo select { font-size: 16px; }
+  .bq-campo input, .mv-campo select, .campo input[type], .campo select { font-size: 16px; }
   .mf-geral input { height: 52px; padding: 0 12px; }
   .mf-bloco .bt { height: 52px; padding: 0 16px; }
   .v-placa-campo { height: 52px; }
@@ -823,4 +828,62 @@ table.us td { padding: 12px 14px; border-top: 1px solid var(--linha); vertical-a
   table.us td { border: 0; padding: 4px 0; display: flex; gap: 10px; min-width: 0; }
   table.us td[data-rot]::before { content: attr(data-rot); flex: 0 0 104px; padding-top: 2px; }
   .us-barra .campo { max-width: none; }
+}
+
+/* ===== Óleo por veículo (T-0055; R-20261201-114000 / R-20261201-114200): MENOS É MAIS + botões embaixo e juntos ===== */
+.oleo-bloco { padding-top: 24px; padding-bottom: 0; }
+.oleo-atalho { background: var(--branco); border: 1px solid var(--linha); border-top: 4px solid var(--verde); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
+.oleo-atalho-corpo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; padding: 16px 20px; }
+.oleo-atalho-corpo h2 { margin: 0; font-size: var(--fs-h1); line-height: 1.2; color: var(--escuro); }
+.oleo-atalho-corpo p { margin: 0; font-size: var(--fs-txt); line-height: 1.4; color: var(--texto-2); }
+.oleo-atalho-barra { padding: 12px 20px; background: var(--fundo); }
+
+/* selos padronizados (MC-OLEO-06; Conferir herda fundo e contorno de .tag) */
+.tag-conferir { color: var(--texto); }
+.tag-nao { background: var(--erro-claro); color: var(--erro); box-shadow: none; }
+
+/* página Óleo por veículo (#/oleo): reutiliza .pg-cab, .pagina-produto, .prod-barra, .campo/.v-rot e table.us */
+.oleo-regra { margin: 0 0 12px; padding: 10px 14px; background: var(--branco); border: 1px solid var(--linha); border-left: 4px solid var(--verde); border-radius: var(--raio); font-size: var(--fs-tab); line-height: 1.45; color: var(--texto); }
+.oleo-filtros { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.oleo-filtros-campos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+.oleo-filtros .campo { min-width: 0; }
+.oleo-filtros-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
+.oleo-status-barra { display: flex; flex-wrap: wrap; gap: 8px; }
+.oleo-chip { position: relative; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--borda-campo); background: var(--branco); color: var(--texto); font: inherit; font-size: var(--fs-tab); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.oleo-chip::before { content: ""; position: absolute; inset: -5px 0; } /* toque com ≥ 44 px sem aumentar a altura visual */
+.oleo-chip[aria-pressed="true"] { background: var(--escuro); border-color: var(--escuro); color: var(--branco); }
+.oleo-chip-sim[aria-pressed="true"] { background: var(--verde-txt); border-color: var(--verde-txt); color: var(--branco); }
+.oleo-chip-conf[aria-pressed="true"] { background: var(--texto); border-color: var(--texto); color: var(--branco); }
+.oleo-chip-nao[aria-pressed="true"] { background: var(--erro); border-color: var(--erro); color: var(--branco); }
+@media (hover: hover) {
+  .oleo-chip:not([aria-pressed="true"]):hover { background: var(--fundo); border-color: var(--texto-2); }
+}
+.oleo-filtros-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+.oleo-filtros-meta .limpar-tudo { margin: -4px 0; padding: 0 4px; }
+.oleo-contagem { font-size: var(--fs-tab); font-weight: 500; color: var(--texto-2); }
+.secao-oleo { margin-bottom: 12px; }
+.oleo-link { font-weight: 600; color: var(--verde-txt); text-decoration: underline; text-underline-offset: 2px; }
+.oleo-link:hover { color: var(--escuro); }
+.oleo-obs { color: var(--texto-2); }
+.oleo-vazio { text-align: center; justify-content: center; padding: 24px 16px !important; color: var(--texto-2); }
+@media (min-width: 901px) {
+  .oleo-anos { white-space: nowrap; }
+}
+@media (max-width: 900px) {
+  .oleo-filtros-campos { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  table.tab-oleo tr:last-child { margin-bottom: 0; }
+  table.tab-oleo td[data-rot] > :not(.tag) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 640px) {
+  .oleo-bloco { padding-top: 16px; }
+  .oleo-atalho-corpo { padding: 12px 16px; gap: 4px 12px; }
+  .oleo-atalho-corpo p { font-size: var(--fs-tab); line-height: 1.35; }
+  .oleo-atalho-barra { padding: 10px 14px; }
+  .oleo-regra { margin-bottom: 10px; padding: 8px 12px; font-size: 12.5px; line-height: 1.35; }
+  .oleo-filtros { padding: 10px 12px; gap: 8px; margin-bottom: 10px; }
+  .oleo-status-barra { flex-wrap: nowrap; gap: 6px; width: 100%; }
+  .oleo-chip { flex: 1 1 auto; padding: 0 8px; font-size: 12px; text-align: center; }
+  .oleo-filtros-rodape { gap: 10px; }
+  .oleo-filtros-meta { width: 100%; justify-content: space-between; margin-left: 0; }
+  .secao-oleo { margin-bottom: 10px; }
 }
