@@ -45,12 +45,12 @@ Alexandre como manual "a aprovar", com a simulação do verde decidido em R-2026
 
 ## Cores de estado (só no site)
 
-Só para erro e para o botão de desativar (decisão 8 a, R-20261122-032433-alexandre).
+Para erro, botão de desativar (decisão 8 a, R-20261122-032433-alexandre) e selo **"Não"** ("Não indicar") na página **Óleo por veículo** e no bloco da página inicial (`MC-OLEO-06`, decisão `C1 aprovado`, 02/12/2026 20h49 Manaus).
 
 | Nome | Hex | Token | Papel |
 |---|---|---|---|
-| Erro | `#B42318` | `--erro` | Mensagem de erro, campo com erro e botão de desativar |
-| Erro claro | `#FDECEA` | `--erro-claro` | Fundo da caixa de erro |
+| Erro | `#B42318` | `--erro` | Mensagem de erro, campo com erro, botão de desativar e texto do selo "Não" em Óleo por veículo |
+| Erro claro | `#FDECEA` | `--erro-claro` | Fundo da caixa de erro e fundo do selo "Não" em Óleo por veículo |
 
 - Não entram nos PDFs, na Linha Moto, no portfólio, no Kit Filtros nem nas apresentações.
 - Contraste medido: `--erro` no branco, 6,57:1; `--erro` no `--erro-claro`, 5,75:1; texto branco no botão vermelho,
