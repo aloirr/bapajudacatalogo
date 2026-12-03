@@ -833,6 +833,8 @@
       VEI_LEVE = null;
       VOLTA_LISTA = null;
       MV_ABERTO = false;
+      SERIE_FILTRO = "";
+      SERIE_Q = "";
       campoQ.value = "";
       campoPlaca.value = "";
       statusPlaca.hidden = true;
@@ -1180,10 +1182,10 @@
   }
 
   // ---------- filtros e etiquetas (R-20261120-113148 e R-20261120-123800, Alexandre) ----------
-  // Um grupo por filtro, aberto, com caixas de marcar (uma ou mais) e a contagem, na ordem fixa Linha, Categoria,
-  // Sistema, Família e medidas (T-0006: Amperagem, CCA, Aro, Medida do pneu, Série), no computador e no celular; o
-  // botão do grupo só recolhe. Ficam na coluna à esquerda dos cartões (no celular, no painel "Filtrar"). A lógica: li=,
-  // ca=, si=, fa=, ah=, cca=, aro=, med= e ser= no endereço
+  // Um grupo por filtro, aberto, com caixas de marcar (uma ou mais) e a contagem: Aro, Medida do pneu e Série no topo
+  // quando presentes (T-0006 fases 2-3, dobra em 1366×768), depois Linha, Categoria, Sistema, Família, Amperagem e
+  // Partida a frio (CCA), no computador e no celular; o botão do grupo só recolhe. Ficam na coluna à esquerda dos cartões
+  // (no celular, no painel "Filtrar"). A lógica: aro=, med=, ser=, li=, ca=, si=, fa=, ah= e cca= no endereço
   // (repetidos quando há mais de um). As opções de cada grupo e a ordem delas vêm da busca sem nenhum filtro marcado
   // (não somem ao marcar outro); a contagem, da busca com os outros filtros. Com 0, a opção fica cinza e desabilitada
   // (a marcada, nunca). Abaixo, as etiquetas do termo (q) e de cada filtro marcado, com o X; o "Limpar filtros"
@@ -1228,26 +1230,39 @@
     const x = p(a), y = p(b);
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
   }
+  // Rígidos (608, 6xxx, 16xxx) → dupla carreira (32xx/33xx) → cônicos métricos (30xxx..33xxx) → polegada/barra → agrícolas (GE)
   function ordemSerie(a, b) {
-    const grp = (s) => (/^\d{3,4}$/.test(s) ? 0 : /^3\d{4}[A-Z]?$/.test(s) ? 1 : /\//.test(s) ? 2 : 3);
+    const grp = (s) => (/^(?:608|6[02389]\d{2}|160\d{2})$/.test(s) ? 0
+      : /^3[23]\d{2}$/.test(s) ? 1
+      : /^3[0123]\d{3}[A-Z]?$/.test(s) ? 2
+      : /\//.test(s) ? 3 : 4);
     return grp(a) - grp(b) || a.localeCompare(b, "pt-BR", { numeric: true });
   }
   // Rótulo da ficha igual ao do filtro (T-0030, MC-0016); a chave vem da FICHA do gerar_site.py, que não muda.
-  const ROTULO_FICHA = new Map([["C20AH", "Ah"], ["CCA18", "CCA"]]);
-  // rot: nome do grupo; nome: a opção e a etiqueta (etq: texto próprio na etiqueta); ordem: a das opções
+  const ROTULO_FICHA = new Map([["C20AH", "Ah"], ["CCA18", "CCA"], ["TAMANHOARO", "Aro"]]);
+  // rot: nome do grupo; nome: a opção e a etiqueta; ordem: a das opções
   const FILTROS = {
+    aro: { rot: "Aro", medida: true, nome: (v) => v, ordem: (a, b) => a - b },
+    med: { rot: "Medida do pneu", medida: true, nome: (v) => v, ordem: ordemPneu },
+    ser: { rot: "Série", medida: true, nome: (v) => v, max: false, ordem: ordemSerie },
     li: { rot: "Linha" }, ca: { rot: "Categoria" }, si: { rot: "Sistema" }, fa: { rot: "Família" },
     ah: { rot: "Amperagem", medida: true, nome: (v) => v + " Ah", ordem: (a, b) => a - b },
     cca: { rot: "Partida a frio (CCA)", medida: true, nome: (v) => NOME_CCA.get(v) || v, ordem: (a, b) => ORDEM_CCA.get(a) - ORDEM_CCA.get(b) },
-    aro: { rot: "Aro", medida: true, nome: (v) => "Aro " + v, etq: (v) => v, ordem: (a, b) => a - b },
-    med: { rot: "Medida do pneu", medida: true, nome: (v) => v, ordem: ordemPneu },
-    ser: { rot: "Série", medida: true, nome: (v) => v, max: false, ordem: ordemSerie },
   };
   const valorFiltro = (p, k) => (FILTROS[k] && FILTROS[k].medida ? (MEDIDA.get(p) || {})[k] : p[k]);
   const nomeFiltro = (k, v) => (FILTROS[k].nome ? FILTROS[k].nome(v) : titulo(v));
   let FILTRO_FOCO = null; // { k, v, y }: o que reabrir e focar depois de refazer a lista
+  let SERIE_FILTRO = "", SERIE_Q = ""; // filtro rápido do grupo Série (mantém na mesma busca)
+  const atualizarPista = (wrap) => {
+    const el = wrap && wrap.querySelector(".filtro-opcoes");
+    if (!el) return;
+    wrap.classList.toggle("tem-mais", el.scrollHeight > el.clientHeight + 2 && el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  };
+  const atualizarPistas = (raiz = app) => raiz.querySelectorAll(".filtro-opcoes-wrap").forEach(atualizarPista);
   function montarFiltros(pr, todos) {
     const barra = app.querySelector(".barra-filtros");
+    const qAtual = pr.get("q") || "";
+    if (qAtual !== SERIE_Q) { SERIE_Q = qAtual; SERIE_FILTRO = ""; }
     const semFiltros = new URLSearchParams(pr); Object.keys(FILTROS).forEach((k) => semFiltros.delete(k));
     const universo = semFiltros.toString() === pr.toString() ? todos : buscar(semFiltros);
     barra.innerHTML = Object.keys(FILTROS).map((k) => {
@@ -1260,23 +1275,52 @@
       const op = (FILTROS[k].max === false ? vals : vals.slice(0, FILTROS[k].max || 40)).map((v) => [v, qtd.get(v) || 0]);
       for (const v of marcados) if (!op.some(([x]) => x === v)) op.push([v, qtd.get(v) || 0]);
       if (!op.length) return ""; // a coluna aparece sempre, mesmo com uma opção só (R-20261120-130300)
+      const rapido = k === "ser" && op.length > 15
+        ? `<div class="filtro-rapido"><input type="search" class="filtro-busca-rapida" placeholder="Filtrar série (ex.: 6203)" aria-label="Filtrar série" value="${esc(SERIE_FILTRO)}"></div>`
+        : "";
+      const vazio = rapido ? '<p class="filtro-vazio" hidden>Nenhuma série encontrada.</p>' : "";
+      const opsHtml = op.map(([v, n]) => {
+        const marc = marcados.includes(v), off = !n && !marc;
+        return `<label${off ? ' class="off"' : ""}><input type="checkbox" value="${esc(v)}"${marc ? " checked" : ""}${off ? ' disabled aria-disabled="true"' : ""}><span>${esc(nomeFiltro(k, v))}</span><em>${fmt(n)}</em></label>`;
+      }).join("");
       return `<div class="filtro" data-k="${k}">
         <button class="filtro-bt" type="button" aria-expanded="true" aria-controls="filtro-${k}"><span>${FILTROS[k].rot}${marcados.length ? ` <b>(${marcados.length})</b>` : ""}</span><span class="seta" aria-hidden="true">▾</span></button>
-        <div class="filtro-lista" id="filtro-${k}" role="group" aria-label="${FILTROS[k].rot}">${op.map(([v, n]) => {
-          const marc = marcados.includes(v), off = !n && !marc;
-          return `<label${off ? ' class="off"' : ""}><input type="checkbox" value="${esc(v)}"${marc ? " checked" : ""}${off ? ' disabled aria-disabled="true"' : ""}><span>${esc(nomeFiltro(k, v))}</span><em>${fmt(n)}</em></label>`;
-        }).join("")}</div></div>`;
+        <div class="filtro-lista" id="filtro-${k}" role="group" aria-label="${FILTROS[k].rot}">${rapido}<div class="filtro-opcoes-wrap"><div class="filtro-opcoes">${opsHtml}</div>${vazio}</div></div></div>`;
     }).join("");
     for (const box of barra.querySelectorAll(".filtro")) {
       const k = box.dataset.k, bt = box.querySelector(".filtro-bt");
+      const wrap = box.querySelector(".filtro-opcoes-wrap"), opBox = box.querySelector(".filtro-opcoes");
+      if (opBox) opBox.addEventListener("scroll", () => atualizarPista(wrap), { passive: true });
+      const buscaRap = box.querySelector(".filtro-busca-rapida");
+      if (buscaRap) {
+        const msgVazio = box.querySelector(".filtro-vazio");
+        const aplicarRapido = () => {
+          SERIE_FILTRO = buscaRap.value;
+          const termo = norm(SERIE_FILTRO);
+          let vis = 0;
+          for (const lbl of opBox.querySelectorAll("label")) {
+            const cb = lbl.querySelector("input");
+            const txt = norm(lbl.querySelector("span")?.textContent || "");
+            const mostrar = !termo || (cb && cb.checked) || txt.includes(termo);
+            lbl.hidden = !mostrar;
+            if (mostrar) vis++;
+          }
+          if (msgVazio) msgVazio.hidden = vis > 0;
+          atualizarPista(wrap);
+        };
+        if (SERIE_FILTRO) aplicarRapido();
+        buscaRap.addEventListener("input", aplicarRapido);
+      }
       bt.addEventListener("click", () => { // recolhe ou abre só este grupo
         const aberto = bt.getAttribute("aria-expanded") === "true";
         box.querySelector(".filtro-lista").hidden = aberto;
         bt.setAttribute("aria-expanded", String(!aberto));
+        if (!aberto) atualizarPista(wrap);
       });
       box.addEventListener("change", (ev) => {
+        if (!ev.target.matches('input[type="checkbox"]')) return;
         const n = new URLSearchParams(pr);
-        const vals = [...box.querySelectorAll("input:checked")].map((x) => x.value);
+        const vals = [...box.querySelectorAll('input[type="checkbox"]:checked')].map((x) => x.value);
         n.delete(k); vals.forEach((v) => n.append(k, v));
         if (k === "si" && n.getAll("fa").length) { // a família que não existe nos sistemas marcados sai (como antes, ao trocar o sistema)
           const semFa = new URLSearchParams(n); semFa.delete("fa");
@@ -1295,7 +1339,7 @@
     // a etiqueta da busca mostra só o termo entre aspas (R-20261120-141300); o ✕ continua dizendo "Busca" ao leitor de tela
     if (q) itens.push({ nome: "“" + q + "”", leitor: "Busca: “" + q + "”", tirar: (n) => n.delete("q") });
     for (const k of Object.keys(FILTROS)) for (const v of pr.getAll(k).filter(Boolean))
-      itens.push({ nome: FILTROS[k].rot + ": " + (FILTROS[k].etq ? FILTROS[k].etq(v) : nomeFiltro(k, v)), tirar: (n) => { const r = n.getAll(k).filter((x) => x !== v); n.delete(k); r.forEach((x) => n.append(k, x)); } });
+      itens.push({ nome: FILTROS[k].rot + ": " + nomeFiltro(k, v), tirar: (n) => { const r = n.getAll(k).filter((x) => x !== v); n.delete(k); r.forEach((x) => n.append(k, x)); } });
     if (!itens.length) return;
     etq.hidden = false;
     etq.innerHTML = itens.map((it, i) => `<span class="etq"><span>${esc(it.nome)}</span><button type="button" data-i="${i}" aria-label="${esc("Tirar " + (it.leitor || it.nome))}">✕</button></span>`).join("");
@@ -1316,7 +1360,7 @@
   const painelAberto = () => !!app.querySelector("dialog.painel-c[open]");
   function abrirPainel() {
     const dlg = app.querySelector("dialog.painel-c");
-    if (dlg && !dlg.open) dlg.showModal(); // fundo escurecido e foco preso
+    if (dlg && !dlg.open) { dlg.showModal(); atualizarPistas(dlg); } // fundo escurecido e foco preso
   }
   function fecharPainel() {
     const dlg = app.querySelector("dialog.painel-c");
@@ -1609,6 +1653,7 @@
     grade.appendChild(lado);
     grade.appendChild(conteudo);
     depois.forEach((el) => conteudo.appendChild(el));
+    atualizarPistas(lado);
   }
 
   // códigos de "Leve também" (campo oj): os do catálogo e os que têm cara de código (letra e número),

@@ -142,11 +142,18 @@ main:focus, main:focus-visible { outline: none; }
 .filtro-bt[aria-expanded="true"] .seta { transform: rotate(180deg); }
 .filtro-lista { padding: 0; }
 .filtro-lista[hidden] { display: none; }
+.filtro-rapido { padding: 4px 4px 6px; }
+.filtro-busca-rapida { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--borda-campo); border-radius: 6px; background: var(--branco); color: var(--texto); font: inherit; font-size: 12px; }
+.filtro-busca-rapida:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 1px; border-color: var(--verde-esc); }
+.filtro-vazio { margin: 6px 4px 2px; font-size: 12px; color: var(--texto-2); }
+.filtro-opcoes-wrap { position: relative; }
+.filtro-opcoes-wrap.tem-mais::after { content: ""; position: absolute; left: 0; right: 8px; bottom: 0; height: 22px; background: linear-gradient(to bottom, transparent, var(--fundo-filtros) 92%); pointer-events: none; }
 .filtro-lista label { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 4px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.filtro-lista label[hidden] { display: none; }
 .filtro-lista label span { flex: 1; }
 .filtro-lista label:has(input:checked) span { font-weight: 600; color: var(--escuro); } /* marcada: negrito, além da caixa */
 .filtro-lista label em { min-width: 3ch; text-align: right; font-style: normal; font-variant-numeric: tabular-nums; color: var(--texto-2); font-size: 13px; }
-.filtro-lista input, .opcao input { accent-color: var(--verde-esc); width: 18px; height: 18px; flex: none; }
+.filtro-lista input[type="checkbox"], .opcao input { accent-color: var(--verde-esc); width: 18px; height: 18px; flex: none; }
 @media (hover: hover) { .filtro-lista label:hover { background: var(--branco); } }
 /* opção com 0 produtos: fica na lista, na mesma ordem, em --texto-2 (5,36:1 no --fundo-filtros) e desabilitada */
 .filtro-lista label.off, .filtro-lista label.off input { cursor: not-allowed; }
@@ -155,11 +162,17 @@ main:focus, main:focus-visible { outline: none; }
 /* computador: a coluna à esquerda, compacta */
 .lado-filtros .filtro-bt { height: 30px; padding: 0 6px; font-size: 12px; }
 .lado-filtros .filtro-lista { padding: 0 0 2px; } /* Linha, Categoria e Sistema por inteiro */
-.lado-filtros .filtro[data-k="fa"] .filtro-lista,
-.lado-filtros .filtro[data-k="ser"] .filtro-lista { max-height: 260px; overflow: auto; } /* Família e Série rolam */
+.lado-filtros .filtro[data-k="aro"] .filtro-opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; }
+.lado-filtros .filtro[data-k="med"] .filtro-opcoes { max-height: 168px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--borda-campo) transparent; } /* 6 × 28 px exatos */
+.lado-filtros .filtro[data-k="fa"] .filtro-opcoes,
+.lado-filtros .filtro[data-k="ser"] .filtro-opcoes { max-height: 224px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--borda-campo) transparent; } /* 8 × 28 px exatos */
+.lado-filtros .filtro-opcoes::-webkit-scrollbar,
+dialog.painel-c .filtro-opcoes::-webkit-scrollbar { width: 6px; }
+.lado-filtros .filtro-opcoes::-webkit-scrollbar-thumb,
+dialog.painel-c .filtro-opcoes::-webkit-scrollbar-thumb { background: var(--borda-campo); border-radius: 3px; }
 .lado-filtros .filtro-lista label { min-height: 28px; padding: 3px 4px; gap: 6px; line-height: 1.25; font-size: 12px; }
 .lado-filtros .filtro-lista label em { font-size: 12px; }
-.lado-filtros .filtro-lista input { width: 16px; height: 16px; }
+.lado-filtros .filtro-lista input[type="checkbox"] { width: 16px; height: 16px; }
 /* etiquetas abaixo da busca: o termo e os filtros marcados, cada um com o X (a placa fica na faixa do veículo) */
 .etiquetas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; }
 .etiquetas[hidden] { display: none; }
@@ -475,7 +488,12 @@ dialog.painel-c::backdrop { background: var(--veu); }
 .painel-cab b { font-size: 15px; font-weight: 600; }
 .painel-x { width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; font-size: 20px; cursor: pointer; color: var(--texto); }
 .painel-c .painel-corpo { flex: 1; overflow: auto; padding: 4px 12px 12px; background: var(--fundo-filtros); color: var(--texto); }
-.painel-pe { padding: 12px; background: var(--branco); border-top: 1px solid var(--linha); }
+dialog.painel-c .filtro-busca-rapida { height: 40px; font-size: 14px; }
+dialog.painel-c .filtro-vazio { font-size: 13px; }
+dialog.painel-c .filtro[data-k="fa"] .filtro-opcoes,
+dialog.painel-c .filtro[data-k="med"] .filtro-opcoes,
+dialog.painel-c .filtro[data-k="ser"] .filtro-opcoes { max-height: 220px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--borda-campo) transparent; } /* 5 × 44 px exatos */
+.painel-pe { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--branco); border-top: 1px solid var(--linha); }
 .painel-pe .bt { width: 100%; justify-content: center; }
 @media (max-width: 900px) {
   .res-grade { grid-template-columns: minmax(0, 1fr); }
