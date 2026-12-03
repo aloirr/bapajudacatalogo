@@ -1033,6 +1033,7 @@
         <div class="oleo-atalho">
           <div class="oleo-atalho-corpo">
             <h2 id="tit-oleo-inicio">Óleo por veículo</h2>
+            <p>Lubrificantes ProActive por montadora, motor e ano — confira a indicação antes de ofertar.</p>
           </div>
           <div class="prod-barra oleo-atalho-barra">
             <a class="bt" href="#/oleo">Ver comparativo <span aria-hidden="true">›</span></a>
@@ -2486,12 +2487,15 @@
       detalhe: [nat, api].filter(Boolean).join(", "),
     };
   }
+  function oleoLinkHtml(info) {
+    return `<a class="oleo-link" href="#/produto/${encodeURIComponent(info.p.c)}">${esc(info.nome)}</a>`;
+  }
   function oleosHtml(cods) {
     if (!Array.isArray(cods) || !cods.length) return "—";
     return cods.map((cod) => {
       const info = infoOleo(cod);
       if (!info) return esc(cod);
-      return `<a class="oleo-link" href="#/produto/${encodeURIComponent(info.p.c)}">${esc(info.nome)}</a>${info.detalhe ? ` (${esc(info.detalhe)})` : ""}`;
+      return oleoLinkHtml(info) + (info.detalhe ? ` (${esc(info.detalhe)})` : "");
     }).join(" ou ");
   }
   function oleosTexto(cods) {
@@ -2505,30 +2509,24 @@
     return [...POR_COD.values()].filter((p) => norm(p.si) === "LUBRIFICANTES" && p.c)
       .map((p) => p.c).sort((a, b) => b.length - a.length);
   }
-  function oleoComLinksHtml(txt) {
-    if (!txt) return "—";
+  function mapearObsOleos(txt, fnTxt, fnCod) {
     const achados = codigosLubrificantes().filter((c) => txt.includes(c));
-    if (!achados.length) return esc(txt);
+    if (!achados.length) return fnTxt(txt);
     const rx = new RegExp(`(?<![A-Z0-9])(?:${achados.map(reEsc).join("|")})(?![A-Z0-9])`, "g");
-    let h = "", k = 0;
+    let out = "", k = 0;
     for (const m of txt.matchAll(rx)) {
-      const info = infoOleo(m[0]);
-      h += esc(txt.slice(k, m.index)) + (info
-        ? `<a class="oleo-link" href="#/produto/${encodeURIComponent(info.p.c)}">${esc(info.nome)}</a>`
-        : esc(m[0]));
+      out += fnTxt(txt.slice(k, m.index)) + fnCod(m[0], infoOleo(m[0]));
       k = m.index + m[0].length;
     }
-    return h + esc(txt.slice(k));
+    return out + fnTxt(txt.slice(k));
+  }
+  function oleoComLinksHtml(txt) {
+    if (!txt) return "—";
+    return mapearObsOleos(txt, esc, (m, info) => (info ? oleoLinkHtml(info) : esc(m)));
   }
   function oleoObsTexto(txt) {
     if (!txt) return "";
-    const achados = codigosLubrificantes().filter((c) => txt.includes(c));
-    if (!achados.length) return txt;
-    const rx = new RegExp(`(?<![A-Z0-9])(?:${achados.map(reEsc).join("|")})(?![A-Z0-9])`, "g");
-    return txt.replace(rx, (m) => {
-      const info = infoOleo(m);
-      return info ? `${info.p.c} ${info.nome}` : m;
-    });
+    return mapearObsOleos(txt, (s) => s, (m, info) => (info ? `${info.p.c} ${info.nome}` : m));
   }
   function classeIndicar(v) {
     const k = norm(v);
@@ -2600,7 +2598,10 @@
               <div class="oleo-status-barra" role="group" aria-label="Filtrar por indicação">
                 ${statusOpcoes.map(([val, rot, cls]) => `<button type="button" class="oleo-chip${cls ? " oleo-chip-" + cls : ""}" data-status="${esc(val)}" aria-pressed="${norm(val) === norm(sAtual) ? "true" : "false"}">${esc(rot)}</button>`).join("")}
               </div>
-              <span class="oleo-contagem" id="oleo-contagem" aria-live="polite"></span>
+              <div class="oleo-filtros-meta">
+                <span class="oleo-contagem" id="oleo-contagem" aria-live="polite"></span>
+                <button type="button" class="limpar-tudo" id="oleo-limpar" hidden>Limpar filtros</button>
+              </div>
             </div>
           </section>
 
@@ -2623,14 +2624,12 @@
 
           <div class="prod-barra nao-imprime" role="region" aria-label="Ações da página">
             <a class="bt" href="#/busca?si=LUBRIFICANTES">Óleos ProActive</a>
-            <button type="button" class="bt bt-claro" id="oleo-limpar" hidden>Limpar filtros</button>
           </div>
         </div>`;
 
       const inQ = app.querySelector("#oleo-q");
       const selM = app.querySelector("#oleo-m");
       const chips = [...app.querySelectorAll(".oleo-chip")];
-      const chipTodos = chips[0];
       const tbody = app.querySelector("#oleo-tbody");
       const contagem = app.querySelector("#oleo-contagem");
       const btLimpar = app.querySelector("#oleo-limpar");
@@ -2650,7 +2649,6 @@
         });
         const filtrado = Boolean(q || m || s);
         contagem.textContent = filtrado ? `${filtrados.length} de ${itens.length} grupos` : `${itens.length} grupos`;
-        chipTodos.textContent = filtrado ? `Todos (${itens.length})` : "Todos";
         btLimpar.hidden = !filtrado;
         chips.forEach((b) => b.setAttribute("aria-pressed", norm(b.dataset.status) === norm(s) ? "true" : "false"));
         if (!filtrados.length) {
