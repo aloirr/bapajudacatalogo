@@ -26,6 +26,11 @@
     "treinamento-linha-moto": "Pneus, câmaras, óleo, velas e rolamentos.",
     "treinamento-lubrificantes": "Óleos ProActive, Shiftease e Effitech e os químicos.",
     "treinamento-onboarding-vendedor": "Os 10 passos da visita, o fechamento e a rotina do time.",
+    "treinamento-arrefecimento": "Bomba d'água, eletroventilador, fluido e superaquecimento.",
+    "treinamento-direcao": "Caixa de direção, axial, terminal e alinhamento.",
+    "treinamento-freio": "Pastilha, disco, sapata, cilindro, ABS e freio a ar.",
+    "treinamento-suspensao": "Amortecedor, kit, bandeja, pivô, bieleta e bucha.",
+    "treinamento-transmissao": "Homocinética, kit reparo, trizeta, embreagem e rolamentos.",
   };
   const NOME_TIPO = { pdf: "PDF", pptx: "PowerPoint" }; // o tipo vem da lista do serviço; sem ele, é PDF
   const IC_BAIXAR = window.BAPConta.IC.pdf;
