@@ -46,27 +46,24 @@
   const normCod = (s) => semAcento(String(s || "")).toUpperCase().replace(/[^A-Z0-9]/g, "");
   const esc = window.BAP.esc; // /entrar/comum.js (T-0022), que vem antes no index.html
   const bonito = window.BAP.bonito; // a exibição sem caixa alta: fica no /entrar/comum.js, que o Estoque também usa (T-0035)
-  // Ano sem fim na tela, na aplicação e na descrição (T-0018, R-20261120-195900 e R-20261120-201100-alexandre):
-  // "2015>", "2015 →", "2015->", "2015 em Diante" e "2015–" sem o ano final aparecem como "2015+"; o leitor de tela
-  // ouve "2015 em diante" (o "+" fica escondido dele e o EM_DIANTE vai na .vh). A faixa com fim não muda. Só o
-  // desenho: o JSON, a busca e a leitura dos anos continuam com o texto da base.
-  // O ano da aplicação ("2011", "01/1979", "01/01/2012"); a leitura dos pedaços só de ano (FAIXA_APL) também usa.
+  // Ano sem fim na tela, na aplicação e na descrição (R-20261204-125149-alexandre):
+  // qualquer marcador de ano aberto ("2019+", "2019>", "2019 →", "2019->", "2019 em diante", "2019/..." ou "2019–")
+  // é fechado em "AAAA–2026" (final 2026), garantindo exibição padronizada e busca por qualquer ano até 2026.
+  const ANO_FIM_ATUAL = 2026;
   const ANO_APL = String.raw`(?:\d{2}\/){0,2}(?:19|20)\d{2}`;
-  // Os marcadores são os do "em diante" do FAIXA_APL, mais o ">>", o "->" e o "–" sem o ano final; sem o "até" (o
-  // "2014 até" sem fim não é ano aberto, PR #54). Depois do marcador, só o ano que fecha a faixa (4 dígitos, com o
-  // mês ou não, ou 2 dígitos) ou o número colado no marcador fazem dele uma faixa com fim: "2012>20", "1998>2009",
-  // "2012 > 2016", "2007–06/2009", "2012–2016", "2012–16", "1999->2008" e os colados "2015–20162017", "2008–20202024"
-  // e "09/1993>1201". Com espaço e outro número ("2015> 3CIL", "2001> 206 1.4"), é ano aberto.
-  const RX_ANO_ABERTO = new RegExp(String.raw`(?<![\d\/])(${ANO_APL})(?:\s*-?>+(?!>)|\s*→|\s+em\s+diante\b|–)(?!\d|\s*(?:${ANO_APL}|\d{2}(?!\d)))`, "gi");
-  const EM_DIANTE = " em diante";
-  const ANO_MAIS = `<span aria-hidden="true">+</span><span class="vh">${EM_DIANTE}</span>`;
-  // o ano colado ao nome seguinte ("2001>GM: Equipa", "2014>Seat") ganha um espaço depois do "+": "2001+ GM: Equipa"
+  const RX_ANO_ABERTO = new RegExp(
+    String.raw`(?<![\d\/])(${ANO_APL})(?:\s*-?>+(?!>)|\s*→|\s+em\s+diante\b|\s*\/\s*(?:\.\.+|…|\.(?!\d))|\s*\+(?=\s*(?:$|[;,.)\/·\]]))|–)(?!\d|\s*(?:${ANO_APL}|\d{2}(?!\d)))`,
+    "gi",
+  );
+  const EM_DIANTE = "–" + ANO_FIM_ATUAL;
+  const fecharAnoTexto = (ano) => (+String(ano).slice(-4) >= ANO_FIM_ATUAL ? String(ano) : String(ano) + "–" + ANO_FIM_ATUAL);
+  // o ano colado ao nome seguinte ("2001>GM: Equipa", "2014>Seat") ganha um espaço depois de "–2026": "2001–2026 GM: Equipa"
   const espacoDepois = (t, i) => (/[\p{L}(]/u.test(t.charAt(i)) ? " " : "");
   const anoMaisHtml = (s) => { const t = String(s == null ? "" : s); let h = "", k = 0;
-    for (const m of t.matchAll(RX_ANO_ABERTO)) { h += esc(t.slice(k, m.index)) + esc(m[1]) + ANO_MAIS; k = m.index + m[0].length; h += espacoDepois(t, k); }
+    for (const m of t.matchAll(RX_ANO_ABERTO)) { h += esc(t.slice(k, m.index)) + esc(fecharAnoTexto(m[1])); k = m.index + m[0].length; h += espacoDepois(t, k); }
     return h + esc(t.slice(k)); };
-  const anoMaisTxt = (s, fim = "+") => String(s == null ? "" : s) // o title e o título da aba ("+"); o alt (EM_DIANTE)
-    .replace(RX_ANO_ABERTO, (x, ano, i, t) => ano + fim + espacoDepois(t, i + x.length));
+  const anoMaisTxt = (s) => String(s == null ? "" : s)
+    .replace(RX_ANO_ABERTO, (x, ano, i, t) => fecharAnoTexto(ano) + espacoDepois(t, i + x.length));
   const MINUSC = new Set(["e", "de", "da", "do", "das", "dos", "com", "sem", "para", "p/", "c/", "s/"]);
   const titulo = (s) => bonito(s);
   const fmt = (n) => Number(n).toLocaleString("pt-BR");
@@ -238,7 +235,7 @@
           poe(d.de, prox.ate); k++; continue;
         }
       }
-      if (!d.faixa && ABERTO.test(s.slice(d.f))) poe(d.de, SEM_FIM);
+      if (!d.faixa && ABERTO.test(s.slice(d.f))) poe(d.de, Math.max(d.de, ANO_FIM_ATUAL));
       else if (!antiga && !d.faixa && /\bATE\s*$/.test(s.slice(Math.max(0, d.i - 8), d.i))) poe(SEM_INICIO, d.ate); // "até 2008", "(até 1989)"
       else if (!d.faixa && SEM_COMECO.test(s.slice(Math.max(0, d.i - 5), d.i))) poe(SEM_INICIO, d.ate);
       else poe(d.dupla || d.de, d.ate);
@@ -1437,7 +1434,7 @@
     const b = app.querySelector(".bt-filtrar");
     if (b) b.focus();
   }
-  const ANO_HOJE = ANO_ATUAL;
+  const ANO_HOJE = Math.max(ANO_ATUAL, ANO_FIM_ATUAL);
   const PARA_FORA = new Set(["EXC", "FURGAO", "PICK", "UP", "SEDAN", "HATCH", "CHASSI", "MOD", "NOVO", "NOVA", "CABINE", "TODOS",
     "TODAS", "DIANT", "TRAS", "LINHA", "MOTOR", "GERACAO", "FASE", "SERIE", "VERSAO", "COM", "SEM", "ATE", 
     "TURBO", "AUT", "MEC", "WAGON", "VAN", "CARGO", "DUPLA", "SIMPLES", "CAB", "ESQ", "DIR", "SPORT", "CLASSIC",
@@ -1483,11 +1480,11 @@
   // ano escolhido, o produto com "ve" só entra se uma linha da tabela da aplicação (tabelaDe) da marca e do modelo
   // escolhidos tiver o ano na coluna Ano ("1996–2005" contém o ano; "1996+" vale de 1996 em diante). A linha sem ano
   // não entra. Sem "ve" (JSON antigo e o item do "Leve também" comparado pela aplicação), como antes (anoServe).
-  const faixaDaCelula = (f) => { const m = /^(?:até (\d{4})|(\d{4})(–?)(\d{4})?)$/.exec(f); return !m ? null : m[1] ? [SEM_INICIO, +m[1]] : [+m[2], m[4] ? +m[4] : m[3] ? SEM_FIM : +m[2]]; };
-  // o ano da base (ANO_INICIO e ANO_FIM, campo "an") vale primeiro: "2006–", "até 2010", "1996–2003" ou ""
-  const anoDaBase = (p) => (p.an && (p.an[0] || p.an[1]) ? fmtFaixa([p.an[0] || SEM_INICIO, p.an[1] || SEM_FIM]) : "");
+  const faixaDaCelula = (f) => { const m = /^(?:até (\d{4})|(\d{4})(–?)(\d{4})?)$/.exec(f); return !m ? null : m[1] ? [SEM_INICIO, +m[1]] : [+m[2], m[4] ? +m[4] : m[3] ? Math.max(+m[2], ANO_FIM_ATUAL) : +m[2]]; };
+  // o ano da base (ANO_INICIO e ANO_FIM, campo "an") vale primeiro: "2006–2026", "até 2010", "1996–2003" ou ""
+  const anoDaBase = (p) => (p.an && (p.an[0] || p.an[1]) ? fmtFaixa([p.an[0] || SEM_INICIO, p.an[1] || Math.max(p.an[0] || 0, ANO_FIM_ATUAL)]) : "");
   // T-0040: a faixa de um veículo do "ve" (ANO_INICIO e ANO_FIM da VEICULOS; 0 = sem o ano), ou null; e a célula Ano dele
-  const faixaVe = (x) => (+x[3] || +x[4] ? [+x[3] || SEM_INICIO, +x[4] || SEM_FIM] : null);
+  const faixaVe = (x) => (+x[3] || +x[4] ? [+x[3] || SEM_INICIO, +x[4] || Math.max(+x[3] || 0, ANO_FIM_ATUAL)] : null);
   const anoDoVe = (x) => { const f = faixaVe(x); return f ? fmtFaixa(f) : ""; };
   // as faixas do "ve" com ano, que somam às do texto na busca com ano e sem modelo ("bce3001 2001"; casaAno)
   function faixasDoVe(p) { return (p.ve || []).map(faixaVe).filter(Boolean); }
@@ -1801,7 +1798,7 @@
   // Tabela da aplicação: uma linha por veículo do "ve" (Marca, Modelo, Cilindrada, Versão, Ano). Marca, Modelo e
   // Versão são do "ve"; a Cilindrada é a da VERSAO (cilDaVersao) ou a do trecho da aplicação; o Ano é o do "ve", depois
   // o an, depois o trecho (ver linhasVeiculos). Sem achar: "—".
-  const fmtFaixa = ([de, ate]) => de <= SEM_INICIO ? "até " + ate : ate >= SEM_FIM ? de + "–" : de === ate ? String(de) : de + "–" + ate;
+  const fmtFaixa = ([de, ate]) => de <= SEM_INICIO ? "até " + ate : ate >= SEM_FIM ? (de >= ANO_FIM_ATUAL ? String(de) : de + "–" + ANO_FIM_ATUAL) : de === ate ? String(de) : de + "–" + ate;
   // o ano sem fim fica "2006–" por dentro (as comparações da célula) e aparece "2006+" (anoMaisHtml, T-0018): o leitor
   // de tela ouve "2006 em diante". Com várias faixas na célula (R-20261120-165900-alexandre), cada uma num .faixa, com
   // a vírgula no fim ("2011–2019,")
