@@ -98,6 +98,10 @@
 - Na ficha técnica da tela (página, janela e ficha impressa), esses dois aparecem como "Ah" e "CCA", o mesmo texto do filtro (T-0030, MC-0016), pelo mapa `ROTULO_FICHA` do `site/app.js`.
 - Filtros "Amperagem" (opções em Ah, do menor ao maior; `ah=60` no endereço) e "Partida a frio (CCA)" (5 faixas, de "até 400" a "acima de 800", na constante `FAIXAS_CCA` do `site/app.js`; `cca=401-500` no endereço), depois da Família, só quando a lista tem bateria com a medida.
 - Busca do campo q: a amperagem entra no texto da bateria como "60AH", e "60ah", "60 ah", "60Ah" e "60-Ah" viram essa palavra.
+- **Fases 2 e 3 (pneus/câmaras e rolamentos):**
+  - Pneus e câmaras (`ca = "PNEUS"`): `Aro` (`aro=18`) lê `"Tamanho aro"` (pneus, exibido na ficha como `"Aro"` por `ROTULO_FICHA`) ou `"Aro"` (câmaras) de `x`, entrando na busca como `"ARO18"` (`"aro 18"` / `"aro18"`); `Medida do pneu` (`med=90/90-18`) lê o prefixo do código do pneu (`c`). `faixasNoTexto()` e `RX_FAIXA_APL` usam lookahead negativo `(?![-\d])` após `\d{2}/\d{2}` para não confundir `90/90-18` / `90/90-19` com o ano 1990.
+  - Rolamentos (`p = "Rolamentos"`): `Série` (`ser=6203`) é extraída do código `c` (rígidos ISO `608`/`60xx`/`62xx`/`63xx`/`160xx`, dupla carreira `32xx`/`33xx`, cônicos métricos `30xxx..33xxx`, cônicos em polegada/barra e `GExx`).
+  - Ordem padrão: `Linha`, `Categoria`, `Sistema`, `Família`, `Amperagem`, `CCA`, `Aro`, `Medida do pneu` e `Série`; `Aro`, `Medida do pneu` e `Série` sobem ao topo quando marcados ou quando cobrem 25% ou mais de uma lista filtrada.
 - É só a tela: o JSON não muda.
 
 **Nunca vai para o site:**
