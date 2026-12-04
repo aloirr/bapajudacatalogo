@@ -119,15 +119,13 @@
       if (m && (!NOME_MARCA.has(norm(m)) || /[À-ÿ]/.test(m))) NOME_MARCA.set(norm(m), String(m).toUpperCase());
     BASE.produtos.forEach((p, ix) => {
       POR_COD.set(normCod(p.c), p);
+      const marcas = norm((p.r || []).map((x) => x.m + " " + x.c).join(" | "));
+      let outros = norm([p.ca, p.fa, p.si, p.li, p.de, p.mo, p.po, p.la].join(" | ")); // categoria ca, família fa e os outros
       const e = {
         p,
         // campos da busca (T-0011), com a chave do produtos.json de cada um:
         desc: textos[ix].desc,                                               // descrição: d (DESCRICAO) e p (PRODUTO)
         apl: textos[ix].apl,                                                 // aplicação (veículo, motor e ano): a
-        // marca concorrente: r[].m, e o texto da referência r[].c, onde às vezes vem a marca ("Cofap GP33190");
-        // a marca do produto é BAP
-        marcas: norm((p.r || []).map((x) => x.m + " " + x.c).join(" | ")),
-        outros: norm([p.ca, p.fa, p.si, p.li, p.de, p.mo, p.po, p.la].join(" | ")), // categoria ca, família fa e os outros
         // código BAP c (o 1º) e referências cruzadas r[].c, sem espaço, ponto e hífen
         cods: [...new Set([normCod(p.c)].concat((p.r || []).flatMap(partes).filter((c) => c.length >= 3)))],
         // referência com a marca na frente ("TRW 16900255S" → "TRW16900255S")
@@ -140,15 +138,19 @@
       // do campo mo e também a escrita como palavra na aplicação ou na descrição ("VOLKSWAGEN GOL 1.6")
       const apelidos = Object.keys(APELIDOS).filter((m) => norm(p.mo).split(/\s*[\/,]\s*/).includes(m)
         || RX_MONTADORA[m].test(e.apl) || RX_MONTADORA[m].test(e.desc)).map((m) => APELIDOS[m]);
-      if (apelidos.length) e.outros += " | " + apelidos.join(" ");
+      if (apelidos.length) outros += " | " + apelidos.join(" ");
       // T-0006: medidas (baterias, pneus/câmaras e rolamentos); Ah e Aro entram no texto da busca (casador)
       const med = medidaDe(p);
       if (med) {
         MEDIDA.set(p, med);
-        if (med.ah) e.outros += " | " + med.ah + "AH";
-        if (med.aro) e.outros += " | ARO" + med.aro;
+        if (med.ah) outros += " | " + med.ah + "AH";
+        if (med.aro) outros += " | ARO" + med.aro;
       }
-      e.tudo = [e.desc, e.apl, e.marcas, e.outros].join(" | ");
+      e.bDesc = comJuntos(e.desc);
+      e.bApl = comJuntos(e.apl);
+      e.bMarcas = comJuntos(marcas);
+      e.bOutros = comJuntos(outros);
+      e.tudo = [e.bDesc, e.bApl, e.bMarcas, e.bOutros].join(" | ");
       e.codsTxt = e.cods.concat(e.mcods, e.eans).join(" ");
       INDICE.push(e);
     });
@@ -162,11 +164,12 @@
   // 1. O termo vira palavras (espaço, vírgula e ponto e vírgula; hífen entre letras também, como no modelo da T-0008).
   // 2. Cada palavra casa com pelo menos um campo do produto (OU entre campos); o produto entra se todas casarem
   //    (E entre palavras). A ordem não importa; caixa e acento não importam (norm).
-  // 3. Palavras vizinhas também valem juntas: "SPACE FOX" casa com SPACEFOX, "CXD 13062" com CXD13062,
-  //    "33 000" com 33000, "TRW 16900255S" com TRW + 16900255S. Juntas, só valem como código inteiro ou texto,
-  //    nunca como pedaço de código: assim a ordem das palavras não muda a lista ("gol 1.0" = "1.0 gol").
-  // 4. Se nenhum produto casa com todas as palavras, a lista mostra os mais próximos (os que casam com mais
-  //    palavras), em vez de lista vazia. Ver buscar().
+  // 3. Palavras vizinhas também valem juntas nos dois sentidos (Decisão 118, T-0043): na busca ("SPACE FOX" casa com
+  //    SPACEFOX, "CXD 13062" com CXD13062, "33 000" com 33000, "TRW 16900255S" com TRW + 16900255S) e no texto do
+  //    produto ("C-40" e "C 40" = C40, "Pick-Up" e "Pick Up" = PICKUP, via comJuntos). Juntas na busca, só valem como
+  //    código inteiro ou texto, nunca como pedaço de código: assim a ordem das palavras não muda a lista ("gol 1.0" = "1.0 gol").
+  // 4. Com várias palavras, a lista mostra só os produtos que têm todas elas; o código exato (BAP, EAN ou referência)
+  //    continua entrando sempre (Decisão 119, T-0043). Ver buscar().
 
   // Ano da aplicação: cada data vira uma faixa [de, até]. Formas lidas (norm, maiúsculo e sem acento):
   //   "2014 ATE 2017", "1989–1996", "2004 A 2011", "2015/2021", "1991 / 1996", "1998>2009", "2018 2021"  → faixa
@@ -290,6 +293,34 @@
   //   categoria, família e os outros campos de texto 20; ano em aplicação que não diz o ano 5 (ver casaPeca).
   // conectivo não precisa casar ("amortecedor para gol" = "amortecedor gol")
   const CONECTIVOS = new Set(["DE", "DA", "DO", "DAS", "DOS", "E", "A", "O", "AS", "OS", "EM", "NO", "NA", "NOS", "NAS", "PARA", "PRA", "P/"]);
+  // Decisão 118 (T-0043): duas palavras vizinhas que o texto do produto escreve com um hífen ou um espaço também valem
+  // juntas na busca ("C-40" e "C 40" = C40, "Pick-Up" e "Pick Up" = PICKUP, "S-10" = S10, "T Cross" = TCROSS), menos:
+  // número com número ("2018 2021"), pedaço de número com ponto, vírgula ou barra ("1.6" != "16", "01/1980") e, só com
+  // espaço, conectivo ("4 E 6", "96 A 05") e letra solta depois de palavra ("GM C-10" != GMC, "K112 CL S" != CLS, "HR V" != HRV).
+  function comJuntos(s) {
+    if (!s) return "";
+    const ts = [];
+    for (const m of s.matchAll(/[A-Z0-9]+/g)) ts.push({ w: m[0], i: m.index, f: m.index + m[0].length });
+    const out = new Set();
+    for (let k = 0; k + 1 < ts.length; k++) {
+      const a = ts[k], b = ts[k + 1], sep = s.slice(a.f, b.i);
+      if (sep !== "-" && sep !== " ") continue;
+      const na = /^\d+$/.test(a.w), nb = /^\d+$/.test(b.w);
+      if (na && nb) continue;
+      if ((na && a.i > 1 && /\d[.,/]/.test(s.slice(a.i - 2, a.i))) || (nb && b.f + 1 < s.length && /[.,/]\d/.test(s.slice(b.f, b.f + 2)))) continue;
+      if (sep === " ") {
+        if (a.w.length === 1 && !na && nb) {
+          if (CONECTIVOS.has(a.w) && k > 0 && s.slice(ts[k - 1].f, a.i) === " " && /^\d+$/.test(ts[k - 1].w)) continue;
+        } else if (b.w.length === 1 && !nb) {
+          if (CONECTIVOS.has(b.w) || !na) continue;
+        } else if (a.w.length === 1 && !na) {
+          if (CONECTIVOS.has(a.w) || CONECTIVOS.has(b.w) || b.w.length < 3) continue;
+        } else if (CONECTIVOS.has(a.w) || CONECTIVOS.has(b.w)) continue;
+      }
+      out.add(a.w + b.w);
+    }
+    return out.size ? s + " | " + [...out].join(" ") : s;
+  }
   const MARCA_PRODUTO = "BAP"; // todo produto do catálogo é BAP
   const APELIDOS = { CHEVROLET: "GM CHEVY", VOLKSWAGEN: "VW VOLKS", "MERCEDES-BENZ": "MB MERCEDES BENZ", "MERCEDES BENZ": "MB MERCEDES" };
   const RX_MONTADORA = Object.fromEntries(Object.keys(APELIDOS).map((m) => [m, new RegExp("(^|[^A-Z])" + m.replace(/[-\s]/g, "[\\s-]?") + "(?![A-Z])")]));
@@ -440,13 +471,13 @@
     }
     if (!txt && k.agulha && e.tudo.includes(k.agulha)) { // tudo: teste rápido (todos os campos de texto juntos)
       const casa = (s) => s.includes(k.agulha) && (k.rx.test(s) || (k.rxIni && k.rxIni.test(s)));
-      if (casa(e.desc)) txt = 50;
-      else if (!k.ano && e.apl.includes(k.agulha)) {
+      if (casa(e.bDesc)) txt = 50;
+      else if (!k.ano && e.bApl.includes(k.agulha)) {
         if (!k.rxApl) k.rxApl = [k.t].concat(derivados(k.t)).map((x) => palavra(x));
-        if (k.rxApl.some((rx) => rx.test(e.apl))) txt = 40;
+        if (k.rxApl.some((rx) => rx.test(e.bApl))) txt = 40;
       }
-      if (!txt && casa(e.marcas)) txt = 30;
-      if (!txt && casa(e.outros)) txt = 20;
+      if (!txt && casa(e.bMarcas)) txt = 30;
+      if (!txt && casa(e.bOutros)) txt = 20;
     }
     if (txt) parcial = false;
     return nota || txt ? { nota: Math.max(nota, txt), parcial } : null;
@@ -500,7 +531,7 @@
       for (let x = 0; x < agulhas.length; x++) {
         tem[x] = agulhas[x] && e.tudo.includes(agulhas[x]) ? 1 : 0;
         if (tem[x]) algum = true;
-        if (tem[x] && !anoAg[x] && e.apl.includes(agulhas[x])) aplOutra = true;
+        if (tem[x] && !anoAg[x] && e.bApl.includes(agulhas[x])) aplOutra = true;
       }
       for (let i = 0; i < n; i++) for (let x = 0; x < pecas[i].length; x++) {
         const q = pecas[i][x];
@@ -542,8 +573,8 @@
   }
 
   // A busca da tela: as palavras (casador) e os filtros (linha, categoria, sistema, família e as medidas, que tiram da lista).
-  // Se algum produto casa com todas as palavras, só eles; se nenhum, os que casam com mais palavras (os mais
-  // próximos). O produto com o código exato (BAP, EAN ou referência) entra sempre e vem em 1º.
+  // Com várias palavras, mostra só os produtos que casam com todas (Decisão 119, T-0043). O produto com o código exato
+  // (BAP, EAN ou referência) entra sempre e vem em 1º.
   function buscar(pr) {
     const cs = pr.get("q") ? casador(pr.get("q")) : null;
     const total = cs ? cs.total : 0;
@@ -551,27 +582,25 @@
     const filtros = Object.keys(FILTROS).map((k) => [k, sel(k)]).filter(([, s]) => s);
     // veículo (faixa abaixo da busca): só o que serve na marca, modelo, ano, motor e versão escolhidos
     const vei = pr.get("vm") ? veiculoDaRota(pr) : null;
-    let out = [], maxN = 0;
+    const out = [];
     for (const e of INDICE) {
       const p = e.p;
       if (filtros.some(([k, s]) => !s.has(valorFiltro(p, k)))) continue;
       if (vei && !casaVeiculo(e, vei)) continue;
       const r = cs ? cs.testar(e) : { n: 0, nota: 0, bits: 0, exato: false };
-      if (total && !r.n) continue;
-      if (r.n > maxN) maxN = r.n;
+      // Decisão 119: só os produtos que têm todas as palavras; o código exato entra sempre
+      if (total && r.n < total && !r.exato) continue;
       out.push([r.n, r.nota, p, r.bits, r.exato ? 1 : 0, p.i ? 1 : 0, cs && cs.moto && ehMoto(p) ? 1 : 0]);
     }
-    // o código exato entra sempre, mesmo casando com menos palavras
-    if (total) out = out.filter((x) => x[0] === maxN || x[4]);
     // ordem: código exato, palavras que casaram, LINHA MOTO quando a busca tem um modelo de moto (T-0039 2a: os
     // outros, como o caminhão VW Titan, logo abaixo), nota (o campo em que casou), com foto, código
     out.sort((a, b) => b[4] - a[4] || b[0] - a[0] || b[6] - a[6] || b[1] - a[1] || b[5] - a[5] || a[2].c.localeCompare(b[2].c));
     const lista = out.map((x) => x[2]);
     lista.palavras = total;
-    lista.casaram = total ? maxN : 0; // menor que palavras: são os mais próximos
+    lista.casaram = total && out.length ? out.reduce((m, x) => Math.max(m, x[0]), 0) : 0;
     lista.faltam = [];
     lista.vei = vei; // o veículo da lista: a tag "Compatível" dos cartões (itemHtml)
-    if (total && maxN < total && out.length) {
+    if (total && lista.casaram < total) {
       // palavras que nenhum produto da lista casou (para o aviso na tela)
       let alguma = 0;
       for (const r of out) alguma |= r[3];
@@ -591,6 +620,7 @@
     if (!faltam.length) return null;
     const { marcas } = indiceVe(), doVeiculo = new Set([String(vd.ano), ...Object.entries(APELIDOS).flatMap(([k, v]) => [k, ...v.split(" ")]), ...vd.mods.flatMap(([vm, mo]) => [vm, compacto(mo), ...norm(mo).split(/[^A-Z0-9]+/)])]);
     const tipo = palavras.filter((w) => !doVeiculo.has(w.replace(/-/g, "")) && !marcas.has(w));
+    if (!tipo.length) return null;
     const nomes = new Map(), doTipo = (x) => x && tipo.every((w) => temPalavra(norm(x), w));
     for (const e of INDICE) {
       const nome = doTipo(e.p.p) ? e.p.p : doTipo(e.p.fa) ? e.p.fa : "";
@@ -1142,8 +1172,7 @@
       <div class="etiquetas" role="group" aria-label="Filtros da pesquisa" hidden></div>
       <div class="res-topo"><h1>${pr.get("q") ? "Resultados" : "Todos os produtos"}</h1>
         <span class="total" aria-live="polite">${todos.length ? nProd(todos.length) : ""}</span></div>
-      ${todos.semTipo ? `<p class="aviso proximos" role="status"><b>${esc(nenhum(todos.semTipo.tipo))} para ${esc(todos.semTipo.modelo)} ${todos.semTipo.ano}.</b> Veja outras peças do ${esc(todos.semTipo.modelo)}.</p>`
-        : todos.length && todos.casaram < todos.palavras ? `<p class="aviso proximos" role="status"><b>Nenhum produto tem todas as palavras.</b> Estes são os mais próximos: casam com ${fmt(todos.casaram)} de ${fmt(todos.palavras)} palavras${todos.faltam.length ? `. Não casou: ${todos.faltam.map((t) => `“${esc(t.toLowerCase())}”`).join(", ")}` : ""}.</p>` : ""}
+      ${todos.length && todos.casaram < todos.palavras ? `<p class="aviso proximos" role="status"><b>Nenhum produto tem todas as palavras.</b> Estes são os mais próximos: casam com ${fmt(todos.casaram)} de ${fmt(todos.palavras)} palavras${todos.faltam.length ? `. Não casou: ${todos.faltam.map((t) => `“${esc(t.toLowerCase())}”`).join(", ")}` : ""}.</p>` : ""}
       <div class="lista"></div><div class="mais"></div></div>`;
     montarBusca(document.getElementById("busca-topo"), pr);
     montarFiltros(pr, todos);
@@ -1177,8 +1206,12 @@
       if (pr.get("vm")) {
         lista.outerHTML = `<div class="vazio"><b>Nada para ${esc(nomeVeiculo(pr))} com essa busca.</b>Tente outra busca ou veja tudo sem o veículo.<p><button type="button" class="bt bt-claro vazio-tirar">Tirar o veículo</button></p></div>`;
         app.querySelector(".vazio-tirar").addEventListener("click", () => tirarVeiculo(pr));
-      } else
-      lista.outerHTML = `<div class="vazio"><b>Nenhum produto encontrado</b>Confira o código ou tente menos palavras (sem o ano, por exemplo).</div>`;
+      } else {
+        const titVazio = todos.semTipo
+          ? `${esc(nenhum(todos.semTipo.tipo))} para ${esc(todos.semTipo.modelo)} ${todos.semTipo.ano}.`
+          : "Nenhum produto encontrado";
+        lista.outerHTML = `<div class="vazio"><b>${titVazio}</b>Confira o código ou tente menos palavras (sem o ano, por exemplo).</div>`;
+      }
     } else pagina();
     // volta do produto (T-0014): reabre a mesma lista com os mesmos cartões carregados e a mesma rolagem
     const volta = VOLTA_LISTA && VOLTA_LISTA.hash === location.hash ? VOLTA_LISTA : null;
