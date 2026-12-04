@@ -14,6 +14,8 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { criarEstoque, FONTE_ESTOQUE, LIMITE_PADRAO, LIMITE_MAX } from './estoque.mjs';
 import { agendarRecarga } from './recarga.mjs';
+import { criarLojaHistorico, HISTORICO_MAX_BYTES, normCnpj, validarPayloadHistorico } from './historico.mjs';
+import { criarLojaOrcamentos, gerarPdfOrcamento, ORCAMENTO_MAX_BYTES, validarNovoOrcamento } from './orcamentos.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..');
@@ -189,6 +191,7 @@ const normUsuario = (v) => (typeof v === 'string' ? v.trim().toLowerCase() : '')
 const VENDEDOR_INICIAL = 'bap.vendedor';
 export const podeVerEstoque = (nome, u) => Boolean(u) && (u.admin === true
   || (typeof u.estoque === 'boolean' ? u.estoque : nome === VENDEDOR_INICIAL));
+export const podeBuscarQualquerCnpj = (nome, u) => podeVerEstoque(nome, u);
 const senhaValida = (s) => typeof s === 'string' && [...s].length >= SENHA_MIN && s.length <= SENHA_MAX;
 const MSG_SENHA = `A senha precisa ter pelo menos ${SENHA_MIN} caracteres (e no máximo ${SENHA_MAX}).`;
 
@@ -411,8 +414,8 @@ export async function criarServico(opcoes = {}) {
   const semente = crypto.randomBytes(32);
   const chaveIp = (req) => crypto.createHmac('sha256', semente).update(ipDoPedido(req)).digest('hex');
   const limite = criarLimite(agora);
-  const novoUsuario = ({ nome, empresa, admin, hash, estoque = false }) => ({
-    nome, empresa, admin, estoque, ativo: true, hash, trocarSenha: true, geracao: 1, logo: null,
+  const novoUsuario = ({ nome, empresa, admin, hash, estoque = false, cnpj = '' }) => ({
+    nome, empresa, admin, estoque, cnpj, ativo: true, hash, trocarSenha: true, geracao: 1, logo: null,
     criadoEm: new Date(agora()).toISOString(), ultimoAcesso: null,
   });
   const hashFalso = await gerarHash(crypto.randomBytes(18).toString('base64url'));
@@ -421,10 +424,21 @@ export async function criarServico(opcoes = {}) {
   let fechado = null;
   const fechar = (motivo) => { if (!fechado) { fechado = motivo; log(`fechado: ${motivo}`); } };
   let loja = null;
+  let lojaHistorico = null;
+  let lojaOrcamentos = null;
   if (!env.PASTA_DADOS) fechar('sem PASTA_DADOS');
   else {
     loja = criarLoja(env.PASTA_DADOS);
-    try { loja.abrir(); log(`usuarios ok ${loja.tamanho()}`); } catch { fechar('usuarios.json ou pasta de dados com erro'); }
+    lojaHistorico = criarLojaHistorico(env.PASTA_DADOS);
+    lojaOrcamentos = criarLojaOrcamentos(env.PASTA_DADOS);
+    try {
+      loja.abrir();
+      log(`usuarios ok ${loja.tamanho()}`);
+    } catch { fechar('usuarios.json ou pasta de dados com erro'); }
+    if (!fechado) {
+      try { lojaHistorico.abrir(); } catch { log('historico-clientes.json ignorado: erro na leitura'); }
+      try { lojaOrcamentos.abrir(); } catch { log('orcamentos.json ignorado: erro na leitura'); }
+    }
   }
   if (segredo.length < 16) fechar('sem SESSAO_SEGREDO');
   if (!fechado && loja.tamanho() === 0) {
@@ -485,8 +499,9 @@ export async function criarServico(opcoes = {}) {
   }
 
   const publico = (nome, u) => ({
-    usuario: nome, nome: u.nome, empresa: u.empresa, admin: u.admin === true, estoque: podeVerEstoque(nome, u), ativo: u.ativo === true,
-    temLogo: Boolean(u.logo), trocarSenha: u.trocarSenha === true, ultimoAcesso: u.ultimoAcesso || null,
+    usuario: nome, nome: u.nome, empresa: u.empresa, cnpj: normCnpj(u.cnpj || ''),
+    admin: u.admin === true, estoque: podeVerEstoque(nome, u), podeBuscarQualquerCnpj: podeBuscarQualquerCnpj(nome, u),
+    ativo: u.ativo === true, temLogo: Boolean(u.logo), trocarSenha: u.trocarSenha === true, ultimoAcesso: u.ultimoAcesso || null,
   });
 
   // ---------- arquivos de site/ ----------
@@ -651,13 +666,18 @@ export async function criarServico(opcoes = {}) {
       if (empresa === null) return json(res, 400, { erro: MSG.empresaLonga });
       if (!senhaValida(c.senha)) return json(res, 400, { erro: MSG_SENHA });
       if ('estoque' in c && typeof c.estoque !== 'boolean') return json(res, 400, { erro: MSG.pedido });
+      let cnpj = '';
+      if ('cnpj' in c && c.cnpj !== null && c.cnpj !== '') {
+        cnpj = normCnpj(c.cnpj);
+        if (!cnpj) return json(res, 400, { erro: 'CNPJ inválido: informe 14 dígitos.' });
+      }
       if (loja.get(usuario)) return json(res, 409, { erro: MSG.usuarioExiste });
       const hash = await gerarHash(c.senha);
       let r;
       try {
         r = await loja.alterar((m) => {
           if (m.has(usuario)) return NADA;
-          const novo = novoUsuario({ nome, empresa, admin: false, hash, estoque: c.estoque === true });
+          const novo = novoUsuario({ nome, empresa, admin: false, hash, estoque: c.estoque === true, cnpj });
           m.set(usuario, novo);
           return publico(usuario, novo);
         });
@@ -684,6 +704,14 @@ export async function criarServico(opcoes = {}) {
         if (typeof c.estoque !== 'boolean') return json(res, 400, { erro: MSG.pedido });
         mud.estoque = c.estoque;
       }
+      if ('cnpj' in c) {
+        if (c.cnpj === null || c.cnpj === '') mud.cnpj = '';
+        else {
+          const cnpjLimpo = normCnpj(c.cnpj);
+          if (!cnpjLimpo) return json(res, 400, { erro: 'CNPJ inválido: informe 14 dígitos.' });
+          mud.cnpj = cnpjLimpo;
+        }
+      }
       if (!Object.keys(mud).length) return json(res, 400, { erro: 'Nada para alterar.' });
       let r;
       try {
@@ -694,6 +722,7 @@ export async function criarServico(opcoes = {}) {
           if ('empresa' in mud) x.empresa = mud.empresa;
           // A permissão vale no pedido seguinte (é lida a cada pedido): não precisa derrubar a sessão.
           if ('estoque' in mud) x.estoque = mud.estoque;
+          if ('cnpj' in mud) x.cnpj = mud.cnpj;
           // Desativar (ou reativar) derruba as sessões abertas: geração nova.
           if ('ativo' in mud && mud.ativo !== x.ativo) { x.ativo = mud.ativo; x.geracao += 1; }
           return publico(alvo, x);
@@ -802,6 +831,91 @@ export async function criarServico(opcoes = {}) {
     return json(res, 200, r);
   }
 
+  async function apiInternoHistorico(req, res) {
+    if (req.method !== 'POST') return metodoErrado(res, 'POST');
+    const dada = req.headers['x-chave-interna'];
+    if (!chaveInterna || typeof dada !== 'string' || !igualSeguro(dada, chaveInterna)) {
+      req.resume();
+      return json(res, 401, { erro: MSG.chave });
+    }
+    if (fechado || !lojaHistorico) { req.resume(); return json(res, 503, { erro: MSG.indisponivel }); }
+    const r = await lerCorpo(req, HISTORICO_MAX_BYTES);
+    if (r.grande) return json(res, 413, { erro: 'Payload do histórico acima do limite.' }, { Connection: 'close' });
+    if (!r.buf) return json(res, 400, { erro: MSG.pedido });
+    let bruto;
+    try { bruto = JSON.parse(r.buf.toString('utf8')); } catch { return json(res, 400, { erro: MSG.pedido }); }
+    const val = validarPayloadHistorico(bruto);
+    if (!val.ok) return json(res, 400, { erro: val.erro });
+    try {
+      const salvo = await lojaHistorico.substituir(val.dados);
+      return json(res, 200, { ok: true, ...salvo, itens: val.resumo.itens });
+    } catch { return json(res, 503, { erro: MSG.gravar }); }
+  }
+
+  function apiClienteHistorico(req, res, s, url) {
+    if (req.method !== 'GET') return metodoErrado(res, 'GET');
+    const q = new URL(url, 'http://local').searchParams;
+    const brutoCnpj = (q.get('cnpj') || '').trim();
+    const pedidoCnpj = normCnpj(brutoCnpj);
+    if (brutoCnpj && !pedidoCnpj) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
+    const podeQualquer = podeBuscarQualquerCnpj(s.nome, s.u);
+    const proprio = normCnpj(s.u.cnpj || '');
+    let alvo = '';
+    if (podeQualquer) {
+      alvo = pedidoCnpj || proprio;
+      if (!alvo) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
+    } else {
+      if (!proprio) return json(res, 400, { erro: 'Seu usuário não possui CNPJ vinculado.' });
+      if (pedidoCnpj && pedidoCnpj !== proprio) {
+        return json(res, 403, { erro: 'Você só pode consultar o histórico do seu próprio CNPJ.' });
+      }
+      alvo = proprio;
+    }
+    const resp = lojaHistorico.consultar(alvo);
+    return json(res, 200, resp);
+  }
+
+  async function apiOrcamentos(req, res, s, numero, sub) {
+    const podeQualquer = podeBuscarQualquerCnpj(s.nome, s.u);
+    const proprioCnpj = normCnpj(s.u.cnpj || '');
+    if (numero === null) {
+      if (req.method === 'GET') {
+        const itens = lojaOrcamentos.listar({ usuario: s.nome, cnpj: proprioCnpj, todos: s.u.admin === true });
+        return json(res, 200, { orcamentos: itens });
+      }
+      if (req.method !== 'POST') return metodoErrado(res, 'GET, POST');
+      const r = await lerCorpo(req, ORCAMENTO_MAX_BYTES);
+      if (r.grande) return json(res, 413, { erro: 'Orçamento acima do tamanho permitido.' }, { Connection: 'close' });
+      if (!r.buf) return json(res, 400, { erro: MSG.pedido });
+      let c;
+      try { c = JSON.parse(r.buf.toString('utf8')); } catch { return json(res, 400, { erro: MSG.pedido }); }
+      const val = validarNovoOrcamento(c, {
+        usuario: s.nome,
+        nomeUsuario: s.u.nome,
+        proprioCnpj,
+        podeQualquerCnpj: podeQualquer,
+      });
+      if (!val.ok) return json(res, val.status || 400, { erro: val.erro });
+      try {
+        const criado = await lojaOrcamentos.criar(val.dados);
+        return json(res, 201, { ...criado, pdf_url: `/api/orcamentos/${encodeURIComponent(criado.numero)}/pdf` });
+      } catch { return json(res, 503, { erro: MSG.gravar }); }
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return metodoErrado(res, 'GET, HEAD');
+    const orc = lojaOrcamentos.buscar(numero);
+    if (!orc) return json(res, 404, { erro: MSG.naoEncontrado });
+    const dono = s.u.admin === true || orc.usuario === s.nome || (proprioCnpj && orc.cliente?.cnpj === proprioCnpj);
+    if (!dono) return json(res, 403, { erro: 'Sem permissão para acessar este orçamento.' });
+    if (sub === 'pdf') {
+      const pdf = gerarPdfOrcamento(orc);
+      return enviar(res, 200, pdf, 'application/pdf', {
+        'Content-Disposition': `inline; filename="${orc.numero}.pdf"`,
+      }, req.method === 'HEAD');
+    }
+    if (sub !== null) return json(res, 404, { erro: MSG.naoEncontrado });
+    return json(res, 200, { ...orc, pdf_url: `/api/orcamentos/${encodeURIComponent(orc.numero)}/pdf` });
+  }
+
   // ---------- roteador ----------
   const MUDA = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
   async function tratar(req, res, p) {
@@ -813,6 +927,10 @@ export async function criarServico(opcoes = {}) {
       p.nome = 'saude';
       if (req.method !== 'GET' && req.method !== 'HEAD') return metodoErrado(res, 'GET');
       return enviar(res, 200, 'ok', 'text/plain; charset=utf-8', {}, req.method === 'HEAD');
+    }
+    if (rota === '/interno/historico-clientes') {
+      p.nome = 'interno-historico';
+      return apiInternoHistorico(req, res);
     }
     if (rota === '/interno/codigos') {
       p.nome = 'interno';
@@ -878,6 +996,16 @@ export async function criarServico(opcoes = {}) {
         p.nome = 'pdfs';
         if (!s.u.admin) return json(res, 404, { erro: MSG.naoEncontrado });
         return apiPdfs(req, res);
+      }
+      if (rota === '/api/cliente/historico') {
+        p.nome = 'cliente-historico';
+        req.resume();
+        return apiClienteHistorico(req, res, s, url);
+      }
+      const mo = /^\/api\/orcamentos(?:\/(ORC-\d{4}-\d{4,6})(?:\/(pdf))?)?$/.exec(rota);
+      if (mo) {
+        p.nome = 'orcamentos';
+        return apiOrcamentos(req, res, s, mo[1] ?? null, mo[2] ?? null);
       }
       req.resume();
       return json(res, 404, { erro: MSG.naoEncontrado });

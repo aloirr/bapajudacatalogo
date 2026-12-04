@@ -110,3 +110,11 @@ Fonte: o `ESTOQUE_BAP.xlsx` da BAP Central (`https://raw.githubusercontent.com/a
 - `volta` do redirecionamento ao login: vira `/` se o caminho (cru ou decodificado) tiver caractere de controle (o navegador apaga tab, LF e CR: `/%09/x` vira `//x`) ou começar com `//` ou `/\` (não leva para outro site). O `entrar.js` também confere.
 - `usuarios.json`: gravação segura (`.tmp`, `fsync`, `rename`), arquivo 0600. Arquivo ilegível: o serviço fecha (503) e não sobrescreve.
 - Log: só o tipo da rota, o status e o tempo (`entrar 401 52ms`), mais as linhas de partida (`login ouvindo`, `usuarios ok N`, `fechado: <motivo>`) e as do estoque (ver **Aba Estoque**). Nunca senha, hash, cookie, segredo, chave, usuário, caminho ou IP.
+
+
+## Histórico por CNPJ e Orçamentos (CAT-SIM)
+
+- **Usuários:** campo opcional `cnpj` (14 dígitos) em `usuarios.json`, `POST /api/usuarios`, `PATCH /api/usuarios/:usuario` e `GET /api/eu`. `/api/eu` expõe também `podeBuscarQualquerCnpj` (verdadeiro para admin e vendedor com acesso ao estoque).
+- **`POST /interno/historico-clientes`:** autenticado por `X-Chave-Interna` (`CHAVE_INTERNA`). Recebe o JSON sem preço e sem estoque enviado pela BAP Central (`base_cliente.py`), rejeita qualquer campo interno proibido e grava atomicamente em `PASTA_DADOS/historico-clientes.json`.
+- **`GET /api/cliente/historico`:** isolamento `CAT2 A` — cliente comum consulta apenas o próprio `cnpj` cadastrado (outro CNPJ retorna 403); vendedor/admin consulta qualquer `?cnpj=...`.
+- **`/api/orcamentos`:** `GET` (lista), `POST` (gera `ORC-AAAA-NNNN` com trava dura contra preço/valor/estoque, gravado em `PASTA_DADOS/orcamentos.json`), `GET /api/orcamentos/:numero` e `GET /api/orcamentos/:numero/pdf` (PDF A4 puro gerado em `orcamentos.mjs`, sem dependências externas, sem preço e sem estoque).
