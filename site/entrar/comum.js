@@ -47,9 +47,22 @@
   // styles.css gira 180° com o aria-expanded="true"
   const seta = (classe) => `<svg class="seta${classe ? " " + classe : ""}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
 
-  // helpers de CNPJ compartilhados entre orcamento.js e admin/usuarios/usuarios.js (CAT-SIM)
+  // helpers de CNPJ compartilhados entre orcamento.js e admin/usuarios/usuarios.js (CAT-COMPROU)
   const soDigitos = (s) => String(s || "").replace(/\D/g, "");
   const normCnpj = (s) => { const d = soDigitos(s); return d.length === 14 ? d : ""; };
+  const cnpjValido = (s) => {
+    const d = normCnpj(s);
+    if (!d || /^(\d)\1{13}$/.test(d)) return false;
+    const calc = (pesos) => {
+      let soma = 0;
+      for (let i = 0; i < pesos.length; i++) soma += Number(d[i]) * pesos[i];
+      const resto = soma % 11;
+      return resto < 2 ? 0 : 11 - resto;
+    };
+    const dv1 = calc([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+    const dv2 = calc([6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+    return dv1 === Number(d[12]) && dv2 === Number(d[13]);
+  };
   const formatarCnpj = (s) => {
     const d = soDigitos(s).slice(0, 14);
     if (d.length <= 2) return d;
@@ -59,5 +72,5 @@
     return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) + "/" + d.slice(8, 12) + "-" + d.slice(12);
   };
 
-  window.BAP = { esc, expirou, api, LOGO_BAP, bonito, seta, soDigitos, normCnpj, formatarCnpj };
+  window.BAP = { esc, expirou, api, LOGO_BAP, bonito, seta, soDigitos, normCnpj, cnpjValido, formatarCnpj };
 })();
