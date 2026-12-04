@@ -1150,7 +1150,15 @@
     montarLayout(pr, todos);
     if (window.BAPOrcamento) {
       window.BAPOrcamento.montarFaixaCnpj(app.querySelector(".faixa-cnpj-wrap"), () => {
-        if (lerRota().caminho === "/busca" && !JANELA && !ZOOM) render();
+        const rota = lerRota();
+        if (rota.caminho !== "/busca" || JANELA || ZOOM) return;
+        if (!window.BAPOrcamento.temHistorico() && rota.params.has("hi")) {
+          const semHi = new URLSearchParams(rota.params);
+          semHi.delete("hi");
+          irPara("/busca", semHi);
+          return;
+        }
+        render();
       });
     }
     const lista = app.querySelector(".lista");

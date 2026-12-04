@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   const F = window.BAPForm;
-  const { esc, api, LOGO_BAP } = window.BAP; // o api leva o 401 ao login
+  const { esc, api, LOGO_BAP, soDigitos, formatarCnpj } = window.BAP; // o api leva o 401 ao login
   const $ = (s, r) => (r || document).querySelector(s);
   const LOGO_MAX = 1024 * 1024; // até 1 MB (contrato); o servidor confere de novo
   const LOGO_TIPOS = ["image/png", "image/jpeg", "image/webp"];
@@ -21,16 +21,6 @@
   const versaoLogo = {}; // muda depois de enviar ou remover a logo, para o navegador não mostrar a antiga
 
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const soDigitos = (s) => String(s || "").replace(/\D/g, "");
-  const normCnpj = (s) => { const d = soDigitos(s); return d.length === 14 ? d : ""; };
-  const formatarCnpj = (s) => {
-    const d = soDigitos(s).slice(0, 14);
-    if (d.length <= 2) return d;
-    if (d.length <= 5) return d.slice(0, 2) + "." + d.slice(2);
-    if (d.length <= 8) return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5);
-    if (d.length <= 12) return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) + "/" + d.slice(8);
-    return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) + "/" + d.slice(8, 12) + "-" + d.slice(12);
-  };
   const urlLogo = (u) => `/api/usuarios/${encodeURIComponent(u.usuario)}/logo` + (versaoLogo[u.usuario] ? "?v=" + versaoLogo[u.usuario] : "");
   // sem logo: a da BAP (para o admin, ela é a logo da empresa dele)
   const semLogo = (u) => (u.admin ? "Logo da BAP" : "Sem logo: logo da BAP");

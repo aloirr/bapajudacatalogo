@@ -6,21 +6,11 @@
    - Botões sempre embaixo e juntos (ação principal à esquerda, destrutivo à direita). */
 (function () {
   "use strict";
-  const { esc, api } = window.BAP;
+  const { esc, api, normCnpj, formatarCnpj } = window.BAP;
   const CHAVE_ORC = "bap-orcamento-v1";
   const CHAVE_CNPJ = "bap-cnpj-ativo";
 
   const normCod = (s) => String(s || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const soDigitos = (s) => String(s || "").replace(/\D/g, "");
-  const normCnpj = (s) => { const d = soDigitos(s); return d.length === 14 ? d : ""; };
-  const formatarCnpj = (s) => {
-    const d = soDigitos(s).slice(0, 14);
-    if (d.length <= 2) return d;
-    if (d.length <= 5) return d.slice(0, 2) + "." + d.slice(2);
-    if (d.length <= 8) return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5);
-    if (d.length <= 12) return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) + "/" + d.slice(8);
-    return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) + "/" + d.slice(8, 12) + "-" + d.slice(12);
-  };
   const fmtDataCurta = (iso) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
     return m ? `${m[3]}/${m[2]}` : "";
@@ -156,7 +146,7 @@
   // ---------- histórico por CNPJ ----------
   async function consultarCnpj(cnpjRaw, silencioso) {
     const cnpj = normCnpj(cnpjRaw);
-    if (cnpjRaw && !cnpj) {
+    if ((cnpjRaw || (!silencioso && EU && EU.podeBuscarQualquerCnpj)) && !cnpj) {
       ERRO_CNPJ = "Digite um CNPJ válido com 14 números.";
       redesenharFaixa();
       return;
@@ -219,7 +209,7 @@
         <label class="vh" for="campo-cnpj">CNPJ do cliente</label>
         <input id="campo-cnpj" type="text" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="${esc(cnpjAtual)}">
         <button type="submit" class="bt bt-claro bt-cnpj" ${CARREGANDO_CNPJ ? "disabled" : ""}>${CARREGANDO_CNPJ ? "Buscando…" : "Buscar CNPJ"}</button>
-        ${HISTORICO ? '<button type="button" class="bt-texto bt-cnpj-limpar">Limpar</button>' : ""}
+        ${HISTORICO ? '<button type="button" class="bt-cnpj-limpar">Limpar</button>' : ""}
       </div>
       ${resumo}
     </form>`;
@@ -280,7 +270,7 @@
       if (ev.target === DLG) DLG.close();
       // fecha menus Ações abertos fora do clique
       if (!ev.target.closest(".orc-menu-wrap")) {
-        DLG.querySelectorAll(".orc-menu[open], .orc-menu:not([hidden])").forEach((m) => { m.hidden = true; });
+        DLG.querySelectorAll(".orc-menu:not([hidden])").forEach((m) => { m.hidden = true; });
         DLG.querySelectorAll(".orc-acoes-bt[aria-expanded='true']").forEach((b) => b.setAttribute("aria-expanded", "false"));
       }
     });
@@ -338,7 +328,7 @@
     if (cli.nome) linhas.push(`Cliente: ${cli.nome}`);
     if (cli.cnpj_formatado) linhas.push(`CNPJ: ${cli.cnpj_formatado}`);
     if (EU && EU.nome) linhas.push(`Solicitante: ${EU.nome}`);
-    linhas.push("", "Itens solicitados (sem preço/estoque):");
+    linhas.push("", "Itens solicitados:");
     for (const it of ORC.itens) {
       linhas.push(`• ${it.codigo} — ${it.descricao} (Qtd: ${it.quantidade})`);
     }
@@ -348,7 +338,7 @@
     return linhas.join("\n");
   }
 
-  function desenharModal() {
+  function desenharModal(focoSeletor) {
     const d = garantirModal();
     const cli = dadosClienteAtual();
     const linhasTabela = ORC.itens.map((it) => {
@@ -396,7 +386,7 @@
         </table>
         <div class="campo orc-obs-campo">
           <label for="orc-obs">Observação para o vendedor</label>
-          <textarea id="orc-obs" rows="2" maxlength="500" placeholder="Ex.: prazo, endereço de entrega ou observação do pedido (sem preço).">${esc(ORC.observacao)}</textarea>
+          <textarea id="orc-obs" rows="2" maxlength="500" placeholder="Ex.: prazo, endereço de entrega ou observação do pedido.">${esc(ORC.observacao)}</textarea>
         </div>` : `<div class="vazio"><b>Nenhum item no orçamento.</b>Adicione peças no catálogo pelo botão “+ Orçamento”.</div>`}
         <p id="orc-status" class="orc-status" role="status" aria-live="polite"></p>
       </div>
@@ -418,9 +408,20 @@
         salvarOrc();
       });
     }
-    d.querySelectorAll("[data-m-menos]").forEach((b) => b.addEventListener("click", () => { alterarQtd(b.dataset.mMenos, -1); desenharModal(); }));
-    d.querySelectorAll("[data-m-mais]").forEach((b) => b.addEventListener("click", () => { alterarQtd(b.dataset.mMais, +1); desenharModal(); }));
-    d.querySelectorAll("[data-m-rem]").forEach((b) => b.addEventListener("click", () => { removerItem(b.dataset.mRem); desenharModal(); }));
+    d.querySelectorAll("[data-m-menos]").forEach((b) => b.addEventListener("click", () => {
+      const cod = b.dataset.mMenos;
+      alterarQtd(cod, -1);
+      desenharModal(`[data-m-menos="${CSS.escape(cod)}"]`);
+    }));
+    d.querySelectorAll("[data-m-mais]").forEach((b) => b.addEventListener("click", () => {
+      const cod = b.dataset.mMais;
+      alterarQtd(cod, +1);
+      desenharModal(`[data-m-mais="${CSS.escape(cod)}"]`);
+    }));
+    d.querySelectorAll("[data-m-rem]").forEach((b) => b.addEventListener("click", () => {
+      removerItem(b.dataset.mRem);
+      desenharModal("#orc-fechar");
+    }));
     d.querySelectorAll(".orc-acoes-bt").forEach((b) => b.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const menu = b.nextElementSibling;
@@ -451,8 +452,13 @@
       a.click();
       a.remove();
       status.className = "orc-status ok";
-      status.textContent = `Orçamento ${reg.numero} gerado em PDF (sem preço e sem estoque).`;
+      status.textContent = `Orçamento ${reg.numero} gerado em PDF.`;
     });
+
+    if (focoSeletor) {
+      const alvo = d.querySelector(focoSeletor) || d.querySelector("#orc-fechar");
+      if (alvo) alvo.focus();
+    }
 
     d.querySelector("#orc-whats").addEventListener("click", async (ev) => {
       const bt = ev.currentTarget;
