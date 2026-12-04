@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { criarEstoque, FONTE_ESTOQUE, LIMITE_PADRAO, LIMITE_MAX } from './estoque.mjs';
 import { agendarRecarga } from './recarga.mjs';
 import { criarLojaHistorico, HISTORICO_MAX_BYTES, normCnpj, validarPayloadHistorico } from './historico.mjs';
-import { criarLojaOrcamentos, gerarPdfOrcamento, validarNovoOrcamento } from './orcamentos.mjs';
+import { criarLojaOrcamentos, gerarPdfOrcamento, ORCAMENTO_MAX_BYTES, validarNovoOrcamento } from './orcamentos.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..');
@@ -433,10 +433,12 @@ export async function criarServico(opcoes = {}) {
     lojaOrcamentos = criarLojaOrcamentos(env.PASTA_DADOS);
     try {
       loja.abrir();
-      lojaHistorico.abrir();
-      lojaOrcamentos.abrir();
       log(`usuarios ok ${loja.tamanho()}`);
     } catch { fechar('usuarios.json ou pasta de dados com erro'); }
+    if (!fechado) {
+      try { lojaHistorico.abrir(); } catch { log('historico-clientes.json ignorado: erro na leitura'); }
+      try { lojaOrcamentos.abrir(); } catch { log('orcamentos.json ignorado: erro na leitura'); }
+    }
   }
   if (segredo.length < 16) fechar('sem SESSAO_SEGREDO');
   if (!fechado && loja.tamanho() === 0) {
@@ -853,7 +855,9 @@ export async function criarServico(opcoes = {}) {
   function apiClienteHistorico(req, res, s, url) {
     if (req.method !== 'GET') return metodoErrado(res, 'GET');
     const q = new URL(url, 'http://local').searchParams;
-    const pedidoCnpj = normCnpj(q.get('cnpj') || '');
+    const brutoCnpj = (q.get('cnpj') || '').trim();
+    const pedidoCnpj = normCnpj(brutoCnpj);
+    if (brutoCnpj && !pedidoCnpj) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
     const podeQualquer = podeBuscarQualquerCnpj(s.nome, s.u);
     const proprio = normCnpj(s.u.cnpj || '');
     let alvo = '';
@@ -880,14 +884,18 @@ export async function criarServico(opcoes = {}) {
         return json(res, 200, { orcamentos: itens });
       }
       if (req.method !== 'POST') return metodoErrado(res, 'GET, POST');
-      const c = await lerJson(req);
-      if (!c) return json(res, 400, { erro: MSG.pedido });
+      const r = await lerCorpo(req, ORCAMENTO_MAX_BYTES);
+      if (r.grande) return json(res, 413, { erro: 'Orçamento acima do tamanho permitido.' }, { Connection: 'close' });
+      if (!r.buf) return json(res, 400, { erro: MSG.pedido });
+      let c;
+      try { c = JSON.parse(r.buf.toString('utf8')); } catch { return json(res, 400, { erro: MSG.pedido }); }
       const val = validarNovoOrcamento(c, {
         usuario: s.nome,
         nomeUsuario: s.u.nome,
-        cnpjFixo: podeQualquer ? '' : proprioCnpj,
+        proprioCnpj,
+        podeQualquerCnpj: podeQualquer,
       });
-      if (!val.ok) return json(res, 400, { erro: val.erro });
+      if (!val.ok) return json(res, val.status || 400, { erro: val.erro });
       try {
         const criado = await lojaOrcamentos.criar(val.dados);
         return json(res, 201, { ...criado, pdf_url: `/api/orcamentos/${encodeURIComponent(criado.numero)}/pdf` });

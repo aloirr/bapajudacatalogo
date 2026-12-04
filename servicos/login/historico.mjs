@@ -9,11 +9,8 @@ export const HISTORICO_MAX_BYTES = 15 * 1024 * 1024;
 const CLIENTES_MAX = 50000;
 const ITENS_POR_CLIENTE_MAX = 5000;
 
-const CAMPOS_PROIBIDOS = new Set([
-  'preco', 'preço', 'valor', 'valor_total', 'valor_tabela', 'tabela', 'desconto',
-  'perc_desconto', 'custo', 'custo_total', 'markup', 'estoque', 'saldo', 'margem',
-  'telefone', 'email', 'e-mail', 'cpf', 'endereco', 'endereço',
-]);
+// Trava dura compartilhada (histórico + orçamentos): bloqueia qualquer chave com radical proibido.
+const RE_CAMPO_PROIBIDO = /(?:pre[cç]o|valor|subtotal|desconto|tabela|custo|markup|estoque|saldo|margem|dispon[ií]vel|telefone|e-?mail|\bcpf\b|endere[cç]o)/i;
 
 export function normCnpj(v) {
   if (typeof v !== 'string' && typeof v !== 'number') return '';
@@ -27,20 +24,40 @@ export function formatarCnpj(cnpj14) {
   return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
 }
 
-function temCampoProibido(obj) {
+export function temCampoProibido(obj) {
   if (!obj || typeof obj !== 'object') return false;
   if (Array.isArray(obj)) return obj.some(temCampoProibido);
   for (const k of Object.keys(obj)) {
-    if (CAMPOS_PROIBIDOS.has(k.toLowerCase())) return true;
+    if (RE_CAMPO_PROIBIDO.test(k)) return true;
     if (temCampoProibido(obj[k])) return true;
   }
   return false;
 }
 
-function textoCurto(v, max) {
+export function limparTexto(v, max) {
   if (typeof v !== 'string') return '';
-  const t = v.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+  const t = v.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
   return t.length > max ? t.slice(0, max) : t;
+}
+
+export async function gravarAtomico(arq, texto) {
+  const tmp = `${arq}.${process.pid}.${Date.now()}.tmp`;
+  const h = await fsp.open(tmp, 'w', 0o600);
+  try {
+    await h.writeFile(texto, 'utf8');
+    await h.sync();
+  } catch (err) {
+    await fsp.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  } finally {
+    await h.close();
+  }
+  try {
+    await fsp.rename(tmp, arq);
+  } catch (err) {
+    await fsp.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
 }
 
 export function validarPayloadHistorico(bruto) {
@@ -59,7 +76,7 @@ export function validarPayloadHistorico(bruto) {
     if (!c || typeof c !== 'object') continue;
     const cnpj = normCnpj(c.cnpj);
     if (!cnpj) continue;
-    const nome = textoCurto(c.nome, 140);
+    const nome = limparTexto(c.nome, 140);
     const itensBrutos = Array.isArray(c.itens) ? c.itens : [];
     if (itensBrutos.length > ITENS_POR_CLIENTE_MAX) {
       return { ok: false, erro: 'Quantidade de itens por cliente acima do limite.' };
@@ -67,7 +84,7 @@ export function validarPayloadHistorico(bruto) {
     const itens = [];
     for (const it of itensBrutos) {
       if (!it || typeof it !== 'object') continue;
-      const codigo = textoCurto(it.codigo, 40).toUpperCase();
+      const codigo = limparTexto(it.codigo, 40).toUpperCase();
       const qtd = Number(it.qtd_total);
       if (!codigo || !Number.isFinite(qtd) || qtd <= 0) continue;
       const ultima = typeof it.ultima_compra === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.ultima_compra)
@@ -90,20 +107,13 @@ export function validarPayloadHistorico(bruto) {
     ok: true,
     dados: {
       versao: 1,
-      referencia: typeof bruto.referencia === 'string' ? textoCurto(bruto.referencia, 32) : null,
-      gerado_em: typeof bruto.gerado_em === 'string' ? textoCurto(bruto.gerado_em, 40) : null,
+      referencia: typeof bruto.referencia === 'string' ? limparTexto(bruto.referencia, 32) : null,
+      gerado_em: typeof bruto.gerado_em === 'string' ? limparTexto(bruto.gerado_em, 40) : null,
       atualizado_em: new Date().toISOString(),
       porCnpj,
     },
     resumo: { clientes: Object.keys(porCnpj).length, itens: totalItens },
   };
-}
-
-async function gravarAtomico(arq, texto) {
-  const tmp = `${arq}.${process.pid}.${Date.now()}.tmp`;
-  const h = await fsp.open(tmp, 'w', 0o600);
-  try { await h.writeFile(texto, 'utf8'); await h.sync(); } finally { await h.close(); }
-  await fsp.rename(tmp, arq);
 }
 
 export function criarLojaHistorico(pasta) {
@@ -145,5 +155,5 @@ export function criarLojaHistorico(pasta) {
     };
   }
 
-  return { abrir, substituir, consultar, tamanho: () => Object.keys(estado.porCnpj).length };
+  return { abrir, substituir, consultar };
 }

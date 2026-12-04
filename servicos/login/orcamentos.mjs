@@ -1,35 +1,15 @@
 // Orçamentos do BAP Catálogo (CAT-SIM, 03/12/2026). Node 20+, sem dependências externas.
 // Numeração ORC-AAAA-NNNN, persistência atômica e geração de PDF A4 puro (PDF 1.4),
-// 100% SEM PREÇO E SEM ESTOQUE (trava dura contra campos proibidos).
+// 100% SEM PREÇO E SEM ESTOQUE (trava dura compartilhada com historico.mjs).
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { formatarCnpj, normCnpj } from './historico.mjs';
+import { formatarCnpj, gravarAtomico, limparTexto, normCnpj, temCampoProibido } from './historico.mjs';
 
+export const ORCAMENTO_MAX_BYTES = 128 * 1024;
 const ITENS_MAX = 200;
 const OBS_MAX = 500;
 const ORCAMENTOS_MAX = 5000;
-
-const CAMPOS_PROIBIDOS = new Set([
-  'preco', 'preço', 'valor', 'valor_unitario', 'valor_total', 'subtotal', 'total',
-  'desconto', 'tabela', 'custo', 'markup', 'estoque', 'saldo', 'disponivel',
-]);
-
-function temProibido(obj) {
-  if (!obj || typeof obj !== 'object') return false;
-  if (Array.isArray(obj)) return obj.some(temProibido);
-  for (const k of Object.keys(obj)) {
-    if (CAMPOS_PROIBIDOS.has(k.toLowerCase())) return true;
-    if (temProibido(obj[k])) return true;
-  }
-  return false;
-}
-
-function limparTexto(v, max) {
-  if (typeof v !== 'string') return '';
-  const t = v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
-  return t.length > max ? t.slice(0, max) : t;
-}
 
 export function dataManaus(iso) {
   const d = iso ? new Date(iso) : new Date();
@@ -42,35 +22,44 @@ export function dataManaus(iso) {
   };
 }
 
-export function validarNovoOrcamento(bruto, { usuario, nomeUsuario, cnpjFixo }) {
+export function validarNovoOrcamento(bruto, { usuario, nomeUsuario, proprioCnpj, podeQualquerCnpj }) {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
-    return { ok: false, erro: 'Pedido inválido.' };
+    return { ok: false, status: 400, erro: 'Pedido inválido.' };
   }
-  if (temProibido(bruto)) {
-    return { ok: false, erro: 'Orçamento não aceita campos de preço, valor ou estoque.' };
+  if (temCampoProibido(bruto)) {
+    return { ok: false, status: 400, erro: 'Orçamento não aceita campos de preço, valor, estoque ou dado pessoal.' };
   }
   const itensBrutos = Array.isArray(bruto.itens) ? bruto.itens : [];
   if (!itensBrutos.length || itensBrutos.length > ITENS_MAX) {
-    return { ok: false, erro: `Informe entre 1 e ${ITENS_MAX} itens no orçamento.` };
+    return { ok: false, status: 400, erro: `Informe entre 1 e ${ITENS_MAX} itens no orçamento.` };
   }
   const itens = [];
   for (const it of itensBrutos) {
-    if (!it || typeof it !== 'object') return { ok: false, erro: 'Item inválido.' };
+    if (!it || typeof it !== 'object') return { ok: false, status: 400, erro: 'Item inválido.' };
     const codigo = limparTexto(it.codigo, 40).toUpperCase();
     const descricao = limparTexto(it.descricao, 160);
     const aplicacao = limparTexto(it.aplicacao || '', 160);
     const quantidade = Number(it.quantidade);
-    if (!codigo || !descricao) return { ok: false, erro: 'Todo item precisa de código e descrição.' };
+    if (!codigo || !descricao) return { ok: false, status: 400, erro: 'Todo item precisa de código e descrição.' };
     if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 99999) {
-      return { ok: false, erro: 'Quantidade deve ser um número inteiro entre 1 e 99999.' };
+      return { ok: false, status: 400, erro: 'Quantidade deve ser um número inteiro entre 1 e 99999.' };
     }
     itens.push({ codigo, descricao, aplicacao, quantidade });
   }
-  const cnpjInformado = normCnpj(bruto.cliente?.cnpj ?? bruto.cnpj ?? '');
-  if (cnpjFixo && cnpjInformado && cnpjInformado !== cnpjFixo) {
-    return { ok: false, erro: 'Cliente só pode gerar orçamento para o próprio CNPJ.' };
+
+  const cnpjBruto = bruto.cliente?.cnpj ?? bruto.cnpj ?? '';
+  const cnpjInformado = normCnpj(cnpjBruto);
+  if (String(cnpjBruto || '').trim() && !cnpjInformado) {
+    return { ok: false, status: 400, erro: 'CNPJ inválido: informe 14 dígitos.' };
   }
-  const cnpj = cnpjFixo || cnpjInformado;
+
+  // Isolamento CAT2 A: cliente comum nunca pode informar CNPJ diferente do próprio (mesmo sem CNPJ vinculado -> 403).
+  if (!podeQualquerCnpj) {
+    if (cnpjInformado && cnpjInformado !== proprioCnpj) {
+      return { ok: false, status: 403, erro: 'Cliente só pode gerar orçamento para o próprio CNPJ.' };
+    }
+  }
+  const cnpj = podeQualquerCnpj ? (cnpjInformado || proprioCnpj) : proprioCnpj;
   const clienteNome = limparTexto(bruto.cliente?.nome ?? bruto.cliente_nome ?? '', 140);
   const observacao = limparTexto(bruto.observacao ?? '', OBS_MAX);
   return {
@@ -83,13 +72,6 @@ export function validarNovoOrcamento(bruto, { usuario, nomeUsuario, cnpjFixo }) 
       itens,
     },
   };
-}
-
-async function gravarAtomico(arq, texto) {
-  const tmp = `${arq}.${process.pid}.${Date.now()}.tmp`;
-  const h = await fsp.open(tmp, 'w', 0o600);
-  try { await h.writeFile(texto, 'utf8'); await h.sync(); } finally { await h.close(); }
-  await fsp.rename(tmp, arq);
 }
 
 export function criarLojaOrcamentos(pasta) {
@@ -144,7 +126,6 @@ export function criarLojaOrcamentos(pasta) {
 }
 
 // ---------- Gerador de PDF A4 puro (PDF 1.4, WinAnsi, Helvetica) ----------
-// Sem dependências externas; suporta acentos do português (ISO-8859-1 / WinAnsi).
 const WINANSI_EXTRA = {
   0x2013: 0x96, // –
   0x2014: 0x97, // —
@@ -160,7 +141,7 @@ function codificarPdfTexto(str) {
   let out = '(';
   for (let i = 0; i < s.length; i++) {
     const cp = s.charCodeAt(i);
-    let b = 0x3f; // '?'
+    let b = 0x3f;
     if (cp >= 0x20 && cp <= 0x7e) b = cp;
     else if (cp >= 0xa0 && cp <= 0xff) b = cp;
     else if (WINANSI_EXTRA[cp]) b = WINANSI_EXTRA[cp];
@@ -198,7 +179,7 @@ export function gerarPdfOrcamento(orc) {
   const W = 595.28;
   const H = 841.89;
   const M = 36;
-  const UW = W - 2 * M; // 523.28 pt
+  const UW = W - 2 * M;
 
   const paginas = [];
   let cmds = [];
@@ -212,15 +193,14 @@ export function gerarPdfOrcamento(orc) {
     cmds.push(`${rgb[0]} ${rgb[1]} ${rgb[2]} RG ${larg} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
   };
 
-  const corAzul = [0.118, 0.2, 0.314];     // #1E3350
-  const corAmbar = [0.784, 0.541, 0.18];   // #C88A2E
+  const corAzul = [0.118, 0.2, 0.314];
+  const corAmbar = [0.784, 0.541, 0.18];
   const corCinza = [0.42, 0.46, 0.52];
   const corZebra = [0.975, 0.972, 0.96];
   const corBranco = [1, 1, 1];
 
   const iniciarPagina = (numPag) => {
     cmds = [];
-    // Faixa superior BAP AUTOPARTS
     retangulo(0, H - 72, W, 72, corAzul);
     retangulo(0, H - 75, W, 3, corAmbar);
     texto(M, H - 34, 'BAP AUTOPARTS', { tam: 17, fonte: 'F2', rgb: corBranco });
@@ -230,7 +210,6 @@ export function gerarPdfOrcamento(orc) {
 
     let y = H - 96;
     if (numPag === 1) {
-      // Bloco de identificação do cliente e solicitante
       retangulo(M, y - 48, UW, 54, corZebra);
       linha(M, y - 48, M + UW, y - 48, [0.82, 0.84, 0.88], 0.8);
       const nomeCli = orc.cliente?.nome || 'Cliente não informado';
@@ -244,7 +223,6 @@ export function gerarPdfOrcamento(orc) {
       y -= 66;
     }
 
-    // Cabeçalho da tabela
     retangulo(M, y - 20, UW, 20, corAzul);
     texto(M + 6, y - 14, '#', { tam: 8.5, fonte: 'F2', rgb: corBranco });
     texto(M + 30, y - 14, 'CÓDIGO BAP', { tam: 8.5, fonte: 'F2', rgb: corBranco });
@@ -253,7 +231,8 @@ export function gerarPdfOrcamento(orc) {
     return y - 24;
   };
 
-  const finalizarPagina = (numPag, totalPags) => {
+  const comRodape = (conteudo, numPag, totalPags) => {
+    cmds = [conteudo];
     retangulo(0, 0, W, 38, corAzul);
     texto(M, 22, 'Documento sem valores e sem posição de estoque. Preços e disponibilidade serão confirmados pelo vendedor BAP AUTOPARTS.', {
       tam: 7.5, fonte: 'F1', rgb: [0.84, 0.87, 0.92],
@@ -261,7 +240,7 @@ export function gerarPdfOrcamento(orc) {
     texto(M, 9, `BAP AUTOPARTS · ${orc.numero} · Página ${numPag} de ${totalPags}`, {
       tam: 7.5, fonte: 'F1', rgb: [0.7, 0.75, 0.82],
     });
-    paginas.push(cmds.join('\n'));
+    return cmds.join('\n');
   };
 
   let numPag = 1;
@@ -278,9 +257,7 @@ export function gerarPdfOrcamento(orc) {
       numPag += 1;
       y = iniciarPagina(numPag);
     }
-    if (idx % 2 === 1) {
-      retangulo(M, y - altLinha + 4, UW, altLinha, corZebra);
-    }
+    if (idx % 2 === 1) retangulo(M, y - altLinha + 4, UW, altLinha, corZebra);
     texto(M + 6, y - 10, String(idx + 1), { tam: 8.5, fonte: 'F1', rgb: corCinza });
     texto(M + 30, y - 10, it.codigo.slice(0, 16), { tam: 9, fonte: 'F2' });
     descLinhas.forEach((dl, di) => {
@@ -310,20 +287,13 @@ export function gerarPdfOrcamento(orc) {
     });
   }
 
-  // Guarda última página em andamento e aplica rodapé com total de páginas em todas
   const rascunhos = [...paginas, cmds.join('\n')];
-  const totalPags = rascunhos.length;
-  const streamsFinais = rascunhos.map((conteudo, i) => {
-    cmds = [conteudo];
-    finalizarPagina(i + 1, totalPags);
-    return paginas.pop();
-  });
+  const streamsFinais = rascunhos.map((conteudo, i) => comRodape(conteudo, i + 1, rascunhos.length));
 
-  // Monta estrutura PDF 1.4
   const objetos = [];
   const addObj = (corpo) => { objetos.push(corpo); return objetos.length; };
-  const idCatalog = addObj(''); // 1
-  const idPages = addObj('');   // 2
+  const idCatalog = addObj('');
+  const idPages = addObj('');
   const idF1 = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const idF2 = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const pageIds = [];
