@@ -30,8 +30,13 @@
     if (!Number.isFinite(n)) return "";
     return Number.isInteger(n) ? n.toLocaleString("pt-BR") : String(n).replace(".", ",");
   };
-  const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const pl = (n, um, varios) => {
+    const num = Number(n) || 0;
+    return `${fmtQtd(num)} ${num === 1 ? um : varios}`;
+  };
   const cnpjProprioDe = (eu) => normCnpj((eu && (eu.cnpj_cliente || eu.cnpj)) || "");
+  const htmlTagVoceComprou = () => `<span class="vc-tag">${IC_CHECK} Você comprou!</span>`;
+  const urlPdfOrcamento = (reg) => (reg && reg.pdf_url) || (reg && reg.numero ? `/api/orcamentos/${encodeURIComponent(reg.numero)}/pdf` : "");
 
   // ---------- estado ----------
   let EU = null;
@@ -75,20 +80,18 @@
       unidades: ORC.itens.reduce((t, x) => t + x.quantidade, 0),
     };
   }
+  function rotuloAbrirOrcamento() {
+    const t = totais();
+    return t.itens > 0
+      ? `Abrir orçamento (${pl(t.itens, "item", "itens")} · ${pl(t.unidades, "un.", "un.")})`
+      : "Abrir orçamento";
+  }
   function jaComprou(cod) {
     if (!HISTORICO || !HISTORICO.mapa) return null;
     return HISTORICO.mapa.get(normCod(cod)) || null;
   }
   function temHistorico() {
     return !!(HISTORICO && HISTORICO.mapa && HISTORICO.mapa.size > 0);
-  }
-  function textoUltimaCompra(reg, completa) {
-    if (!reg) return "";
-    const d = completa ? fmtDataCompleta(reg.ultima_compra) : fmtDataCurta(reg.ultima_compra);
-    const q = fmtQtd(reg.qtd_total);
-    if (q && d) return `${q} un. · Últ. ${d}`;
-    if (q) return `${q} un.`;
-    return d ? `Últ. ${d}` : "";
   }
 
   // Tag verde "Você comprou!" + quantidade comprada (0% preço e 0% estoque)
@@ -97,14 +100,14 @@
     if (!reg) return "";
     const detalhe = !!(opcoes && opcoes.detalhe);
     const q = fmtQtd(reg.qtd_total);
-    const compras = Number(reg.qtd_compras || reg.compras || 0);
+    const compras = Number(reg.qtd_compras || 0);
     const dataTxt = detalhe ? fmtDataCompleta(reg.ultima_compra) : fmtDataCurta(reg.ultima_compra);
     const partes = [];
     if (q) partes.push(`<b>${esc(q)} un.</b>`);
     if (detalhe && compras > 1) partes.push(esc(pl(compras, "compra", "compras")));
     if (dataTxt) partes.push(detalhe ? `Última: ${esc(dataTxt)}` : `Últ. ${esc(dataTxt)}`);
     return `<div class="vc-comprou${detalhe ? " vc-comprou-prod" : ""}">
-      <span class="vc-tag">${IC_CHECK} Você comprou!</span>
+      ${htmlTagVoceComprou()}
       ${partes.length ? `<span class="vc-qtd">${partes.join(" · ")}</span>` : ""}
     </div>`;
   }
@@ -182,17 +185,14 @@
       if (!k || mapa.has(k)) return;
       const qtd = Number(orig && orig.qtd_total);
       if (!Number.isFinite(qtd) || qtd <= 0) return;
-      const compras = Number.isInteger(orig && (orig.qtd_compras ?? orig.compras)) && (orig.qtd_compras ?? orig.compras) > 0
-        ? (orig.qtd_compras ?? orig.compras)
-        : 1;
+      const qtdComprasBruto = orig && (orig.qtd_compras ?? orig.compras);
+      const qtdCompras = Number.isInteger(qtdComprasBruto) && qtdComprasBruto > 0 ? qtdComprasBruto : 1;
       const reg = {
         codigo,
-        codigo_bap: codigo,
         descricao: String((orig && orig.descricao) || "").trim(),
         qtd_total: qtd,
         ultima_compra: (orig && orig.ultima_compra) || null,
-        compras,
-        qtd_compras: compras,
+        qtd_compras: qtdCompras,
       };
       mapa.set(k, reg);
       itens.push(reg);
@@ -237,7 +237,9 @@
     CARREGANDO_CNPJ = false;
     if (r.status === 200 && r.dados && typeof r.dados === "object") {
       aplicarHistorico(r.dados, true);
-    } else if (r.status !== 404 && r.status !== 0 && !silencioso) {
+    } else if (!silencioso && r.status === 0) {
+      ERRO_CNPJ = "Sem conexão no momento. Confira a internet e tente novamente.";
+    } else if (r.status !== 404 && !silencioso) {
       ERRO_CNPJ = (r.dados && r.dados.erro) || "Não foi possível carregar seu histórico agora.";
     }
     redesenharFaixa();
@@ -307,7 +309,7 @@
       const subTxt = CARREGANDO_CNPJ
         ? "Carregando seu histórico de compras…"
         : (HISTORICO && HISTORICO.encontrado)
-          ? `<b>${esc(pl(qtdHist, "produto já comprado", "produtos já comprados"))}</b>${totalUn > 0 ? ` (${esc(pl(fmtQtd(totalUn), "unidade", "unidades"))})` : ""}${HISTORICO.referencia ? " · Ref. " + esc(HISTORICO.referencia) : ""}`
+          ? `<b>${esc(pl(qtdHist, "produto já comprado", "produtos já comprados"))}</b>${totalUn > 0 ? ` (${esc(pl(totalUn, "unidade", "unidades"))})` : ""}${HISTORICO.referencia ? " · Ref. " + esc(HISTORICO.referencia) : ""}`
           : (ERRO_CNPJ
             ? esc(ERRO_CNPJ)
             : `Nenhuma compra registrada para este CNPJ ainda.${HISTORICO && HISTORICO.referencia ? " · Ref. " + esc(HISTORICO.referencia) : ""}`);
@@ -331,7 +333,7 @@
 
     // Modo vendedor / admin (podeBuscarQualquerCnpj) — preserva consulta por qualquer CNPJ sem regressão
     const resumo = HISTORICO && HISTORICO.encontrado
-      ? `<div class="cnpj-resumo"><b>${esc(nomeCliente || cnpjAtual)}</b><span>${esc(pl(qtdHist, "item no histórico", "itens no histórico"))}${totalUn > 0 ? ` · ${esc(pl(fmtQtd(totalUn), "un.", "un."))}` : ""}${HISTORICO.referencia ? " · Ref. " + esc(HISTORICO.referencia) : ""}</span></div>`
+      ? `<div class="cnpj-resumo"><b>${esc(nomeCliente || cnpjAtual)}</b><span>${esc(pl(qtdHist, "item no histórico", "itens no histórico"))}${totalUn > 0 ? ` · ${esc(pl(totalUn, "un.", "un."))}` : ""}${HISTORICO.referencia ? " · Ref. " + esc(HISTORICO.referencia) : ""}</span></div>`
       : (ERRO_CNPJ
         ? `<p class="cnpj-erro" role="status">${esc(ERRO_CNPJ)}</p>`
         : `<span class="cnpj-dica">Informe o CNPJ do cliente para destacar itens já comprados.</span>`);
@@ -380,7 +382,7 @@
     HIST_DLG.className = "janela hist-dlg";
     HIST_DLG.setAttribute("aria-labelledby", "hist-dlg-tit");
     HIST_DLG.addEventListener("click", (ev) => {
-      if (ev.target === HIST_DLG) HIST_DLG.close();
+      if (ev.target === HIST_DLG || ev.target.closest("[data-hist-ver]")) HIST_DLG.close();
     });
     document.body.appendChild(HIST_DLG);
     return HIST_DLG;
@@ -398,10 +400,7 @@
     if (!HIST_DLG || !HIST_DLG.open) return;
     const bt = HIST_DLG.querySelector("#hist-abrir-orc");
     if (!bt) return;
-    const t = totais();
-    bt.textContent = t.itens > 0
-      ? `Abrir orçamento (${pl(t.itens, "item", "itens")} · ${pl(t.unidades, "un.", "un.")})`
-      : "Abrir orçamento";
+    bt.textContent = rotuloAbrirOrcamento();
   }
 
   function listaHistoricoFiltrada() {
@@ -474,7 +473,7 @@
     tbody.innerHTML = lista.map((x) => {
       const c = esc(x.codigo);
       const qTxt = `${fmtQtd(x.reg.qtd_total)} un.`;
-      const compras = Number(x.reg.qtd_compras || x.reg.compras || 1);
+      const compras = Number(x.reg.qtd_compras || 1);
       const ultFull = fmtDataCompleta(x.reg.ultima_compra) || "—";
       const verLink = x.prod
         ? `<a href="#/produto/${encodeURIComponent(x.codigo)}" class="hist-ver-link" data-hist-ver="${c}">Ver produto</a>`
@@ -486,7 +485,7 @@
             <div class="hist-prod-txt">
               <div class="hist-cod-linha">
                 <span class="hist-cod">${c}</span>
-                <span class="vc-tag">${IC_CHECK} Você comprou!</span>
+                ${htmlTagVoceComprou()}
               </div>
               <div class="hist-desc" title="${esc(x.descricao)}">${esc(x.descricao)}</div>
               ${x.aplicacao ? `<div class="hist-apl" title="${esc(x.aplicacao)}">${esc(x.aplicacao)}</div>` : ""}
@@ -508,7 +507,7 @@
     cards.innerHTML = lista.map((x) => {
       const c = esc(x.codigo);
       const qTxt = `${fmtQtd(x.reg.qtd_total)} un.`;
-      const compras = Number(x.reg.qtd_compras || x.reg.compras || 1);
+      const compras = Number(x.reg.qtd_compras || 1);
       const ultCurta = fmtDataCurta(x.reg.ultima_compra) || "—";
       const verBt = x.prod
         ? `<a href="#/produto/${encodeURIComponent(x.codigo)}" class="bt bt-claro bt-detalhes" data-hist-ver="${c}">Ver produto</a>`
@@ -519,7 +518,7 @@
           <div class="hist-card-meta">
             <div class="hist-card-linha">
               <span class="hist-cod">${c}</span>
-              <span class="vc-tag">${IC_CHECK} Você comprou!</span>
+              ${htmlTagVoceComprou()}
             </div>
             <div class="hist-card-desc">${esc(x.descricao)}</div>
             ${x.aplicacao ? `<div class="hist-card-apl">${esc(x.aplicacao)}</div>` : ""}
@@ -545,10 +544,7 @@
     const nomeCli = (HISTORICO && HISTORICO.nome) || (EU && (EU.empresa || EU.nome)) || "Cliente";
     const totalItens = HISTORICO ? HISTORICO.total_itens : 0;
     const totalUn = HISTORICO ? HISTORICO.total_unidades : 0;
-    const tOrc = totais();
-    const rotAbrirOrc = tOrc.itens > 0
-      ? `Abrir orçamento (${pl(tOrc.itens, "item", "itens")} · ${pl(tOrc.unidades, "un.", "un.")})`
-      : "Abrir orçamento";
+    const rotAbrirOrc = rotuloAbrirOrcamento();
 
     d.innerHTML = `<div class="janela-barra">
         <h2 id="hist-dlg-tit">${IC_HIST}${esc(tituloModal)}</h2>
@@ -559,7 +555,7 @@
           <div><dt>Cliente</dt><dd>${esc(nomeCli)}</dd></div>
           <div><dt>CNPJ</dt><dd>${esc(cnpjFmt)}</dd></div>
           <div><dt>Produtos comprados</dt><dd class="dest">${esc(pl(totalItens, "item", "itens"))}</dd></div>
-          <div><dt>Total comprado</dt><dd class="dest">${esc(pl(fmtQtd(totalUn || 0), "unidade", "unidades"))}</dd></div>
+          <div><dt>Total comprado</dt><dd class="dest">${esc(pl(totalUn || 0, "unidade", "unidades"))}</dd></div>
         </dl>
         ${CARREGANDO_CNPJ
           ? '<div class="carregando">Carregando seu histórico de compras…</div>'
@@ -629,9 +625,6 @@
         preencherCorpoListaHistorico();
       });
     }
-    d.addEventListener("click", (ev) => {
-      if (ev.target.closest("[data-hist-ver]")) d.close();
-    });
     if (!CARREGANDO_CNPJ) preencherCorpoListaHistorico();
   }
 
@@ -751,7 +744,7 @@
   }
 
   async function baixarBlobPdf(reg) {
-    const pdfUrl = (reg && reg.pdf_url) || (reg && reg.numero ? `/api/orcamentos/${encodeURIComponent(reg.numero)}/pdf` : "");
+    const pdfUrl = urlPdfOrcamento(reg);
     if (!pdfUrl) return null;
     try {
       const resp = await fetch(pdfUrl, { credentials: "same-origin", cache: "no-store" });
@@ -865,7 +858,7 @@
           <div class="hist-card-meta">
             <div class="hist-card-linha">
               <span class="hist-cod">${c}</span>
-              ${reg ? `<span class="vc-tag">${IC_CHECK} Você comprou!</span>` : ""}
+              ${reg ? htmlTagVoceComprou() : ""}
             </div>
             <div class="hist-card-desc">${esc(it.descricao)}</div>
           </div>
@@ -895,7 +888,7 @@
       </div>
       <div class="janela-corpo orc-corpo">
         ${quadroCliente}
-        ${ORC.itens.length ? `<div class="hist-tab-wrap orc-tab-wrap">
+        ${ORC.itens.length ? `<div class="hist-tab-wrap">
           <table class="orc-tab">
             <thead><tr><th>Produto</th><th>Histórico do cliente</th><th>Quantidade</th><th style="text-align:right">Ação</th></tr></thead>
             <tbody>${linhasTabela}</tbody>
@@ -957,7 +950,7 @@
       const reg = await registrarNoServidor(status);
       travarAcoes(false);
       if (!reg) return;
-      const pdfUrl = reg.pdf_url || `/api/orcamentos/${encodeURIComponent(reg.numero)}/pdf`;
+      const pdfUrl = urlPdfOrcamento(reg);
       dispararDownloadPdf(`${reg.numero}.pdf`, null, pdfUrl);
       status.className = "orc-status ok";
       status.textContent = `Orçamento ${reg.numero} gerado em PDF.`;
@@ -979,7 +972,7 @@
       if (!reg) { travarAcoes(false); return; }
 
       const nomeArquivo = `${reg.numero}.pdf`;
-      const pdfUrl = reg.pdf_url || `/api/orcamentos/${encodeURIComponent(reg.numero)}/pdf`;
+      const pdfUrl = urlPdfOrcamento(reg);
       const [blob, urlPublicaPdf] = await Promise.all([baixarBlobPdf(reg), garantirLinkPdf(reg)]);
 
       // 1) Celular / navegador com Web Share API de arquivos: envia o .pdf diretamente!
@@ -1036,7 +1029,12 @@
     });
 
     if (focoSeletor) {
-      const alvo = d.querySelector(focoSeletor) || d.querySelector("#orc-fechar");
+      const candidatos = Array.from(d.querySelectorAll(focoSeletor));
+      const ehCel = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
+      const alvo = candidatos.find((el) => el.offsetParent !== null)
+        || (ehCel ? candidatos.find((el) => el.closest(".orc-cards-cel")) : null)
+        || candidatos[0]
+        || d.querySelector("#orc-fechar");
       if (alvo) alvo.focus();
     }
   }

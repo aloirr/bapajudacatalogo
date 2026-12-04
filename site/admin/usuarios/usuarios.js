@@ -240,6 +240,14 @@
     }
     return limpo;
   }
+  function tratarErroCnpjApi(r, inp) {
+    if (r.status === 400 && r.dados && r.dados.erro && /cnpj/i.test(r.dados.erro)) {
+      F.erroCampo(inp, r.dados.erro);
+      inp.focus();
+      return true;
+    }
+    return false;
+  }
 
   // ---------- criar ----------
   function criar() {
@@ -284,9 +292,7 @@
       if (r.status !== 201 && r.status !== 200) {
         bt.disabled = false;
         if (r.status === 409) { F.erroCampo(us, F.erroDe(r, "Este usuário já existe. Escolha outro.")); us.focus(); return; }
-        if (r.status === 400 && r.dados && r.dados.erro && /cnpj/i.test(r.dados.erro)) {
-          F.erroCampo(cnpj, r.dados.erro); cnpj.focus(); return;
-        }
+        if (tratarErroCnpjApi(r, cnpj)) return;
         falhou(r, aviso, "Não foi possível criar o usuário. Confira os campos.");
         return;
       }
@@ -329,9 +335,7 @@
         const r = await api("PATCH", "/api/usuarios/" + encodeURIComponent(u.usuario), mud);
         if (r.status !== 200 && r.status !== 204) {
           bt.disabled = false;
-          if (r.status === 400 && r.dados && r.dados.erro && /cnpj/i.test(r.dados.erro)) {
-            F.erroCampo(cnpj, r.dados.erro); cnpj.focus(); return;
-          }
+          if (tratarErroCnpjApi(r, cnpj)) return;
           falhou(r, aviso, "Não foi possível salvar. Confira os campos.");
           return;
         }

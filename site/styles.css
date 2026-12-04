@@ -1021,7 +1021,7 @@ table.hist-tab th, .orc-tab th {
 }
 table.hist-tab td, .orc-tab td { padding: 9px 10px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
 table.hist-tab tbody tr:last-child td, .orc-tab tbody tr:last-child td { border-bottom: 0; }
-table.hist-tab tbody tr:nth-child(even), .orc-tab tbody tr:nth-child(even) { background: #FAFBFA; }
+table.hist-tab tbody tr:nth-child(even), .orc-tab tbody tr:nth-child(even) { background: var(--fundo); }
 
 .hist-prod { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .hist-thumb {
