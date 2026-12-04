@@ -19,6 +19,7 @@ import {
   assinarLinkPdfOrcamento,
   criarLojaOrcamentos,
   gerarPdfOrcamento,
+  MSG_LINK_INVALIDO,
   ORCAMENTO_MAX_BYTES,
   validarNovoOrcamento,
   verificarLinkPdfOrcamento,
@@ -65,6 +66,8 @@ const MSG = {
   usuarioExiste: 'Esse usuário já existe.',
   logoTipo: 'Envie a logo em PNG, JPG ou WEBP.',
   estoque: 'Estoque indisponível no momento.',
+  cnpjInvalido: 'Informe um CNPJ válido (14 dígitos).',
+  historicoProprio: 'Você só pode consultar o histórico do seu próprio CNPJ.',
 };
 const RETRY = { 'Retry-After': String(JANELA_ERROS_MS / 1000) };
 
@@ -604,41 +607,32 @@ export async function criarServico(opcoes = {}) {
     return null;
   }
 
-  // ---------- códigos para a placa ----------
-  let codigosCache = null;
-  async function codigos() {
+  // ---------- códigos para a placa e descrições para o histórico (cache único) ----------
+  let produtosCache = null;
+  async function carregarProdutosCache() {
     const arq = path.join(siteReal, 'data', 'produtos.json');
     const st = await fsp.stat(arq);
     const k = `${st.size}|${st.mtimeMs}`;
-    if (codigosCache && codigosCache.k === k) return codigosCache.corpo;
+    if (produtosCache && produtosCache.k === k) return produtosCache;
     const j = JSON.parse(await fsp.readFile(arq, 'utf8'));
     const lista = [];
-    for (const p of Array.isArray(j?.produtos) ? j.produtos : []) if (p && typeof p.c === 'string' && p.c.trim()) lista.push(p.c);
-    const corpo = JSON.stringify({ total: lista.length, codigos: lista });
-    codigosCache = { k, corpo };
-    return corpo;
+    const mapa = new Map();
+    for (const p of Array.isArray(j?.produtos) ? j.produtos : []) {
+      if (p && typeof p.c === 'string' && p.c.trim()) {
+        lista.push(p.c);
+        mapa.set(p.c.trim().toUpperCase(), typeof p.d === 'string' ? p.d.trim() : '');
+      }
+    }
+    produtosCache = { k, corpo: JSON.stringify({ total: lista.length, codigos: lista }), mapa };
+    return produtosCache;
   }
 
-  let descricoesCache = null;
+  async function codigos() {
+    return (await carregarProdutosCache()).corpo;
+  }
+
   async function mapaDescricoes() {
-    const arq = path.join(siteReal, 'data', 'produtos.json');
-    let st;
-    try { st = await fsp.stat(arq); } catch { return new Map(); }
-    const k = `${st.size}|${st.mtimeMs}`;
-    if (descricoesCache && descricoesCache.k === k) return descricoesCache.mapa;
-    try {
-      const j = JSON.parse(await fsp.readFile(arq, 'utf8'));
-      const mapa = new Map();
-      for (const p of Array.isArray(j?.produtos) ? j.produtos : []) {
-        if (p && typeof p.c === 'string' && p.c.trim()) {
-          mapa.set(p.c.trim().toUpperCase(), typeof p.d === 'string' ? p.d.trim() : '');
-        }
-      }
-      descricoesCache = { k, mapa };
-      return mapa;
-    } catch {
-      return new Map();
-    }
+    try { return (await carregarProdutosCache()).mapa; } catch { return new Map(); }
   }
 
   // ---------- rotas da API ----------
@@ -915,17 +909,17 @@ export async function criarServico(opcoes = {}) {
     const q = new URL(url, 'http://local').searchParams;
     const brutoCnpj = (q.get('cnpj') || '').trim();
     const pedidoCnpj = normCnpj(brutoCnpj);
-    if (brutoCnpj && !pedidoCnpj) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
+    if (brutoCnpj && !pedidoCnpj) return json(res, 400, { erro: MSG.cnpjInvalido });
     const podeQualquer = podeBuscarQualquerCnpj(s.nome, s.u);
     const proprio = normCnpj(s.u.cnpj || '');
     let alvo = '';
     if (podeQualquer) {
       alvo = pedidoCnpj || proprio;
-      if (!alvo) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
+      if (!alvo) return json(res, 400, { erro: MSG.cnpjInvalido });
     } else {
       if (!proprio) return json(res, 400, { erro: 'Seu usuário não possui CNPJ vinculado.' });
       if (pedidoCnpj && pedidoCnpj !== proprio) {
-        return json(res, 403, { erro: 'Você só pode consultar o histórico do seu próprio CNPJ.' });
+        return json(res, 403, { erro: MSG.historicoProprio });
       }
       alvo = proprio;
     }
@@ -941,9 +935,9 @@ export async function criarServico(opcoes = {}) {
     const proprio = normCnpj(s.u.cnpj || '');
     if (brutoCnpj) {
       const pedidoCnpj = normCnpj(brutoCnpj);
-      if (!pedidoCnpj) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
+      if (!pedidoCnpj) return json(res, 400, { erro: MSG.cnpjInvalido });
       if (!proprio || pedidoCnpj !== proprio) {
-        return json(res, 403, { erro: 'Você só pode consultar o histórico do seu próprio CNPJ.' });
+        return json(res, 403, { erro: MSG.historicoProprio });
       }
     }
     if (!proprio) {
@@ -1006,17 +1000,14 @@ export async function criarServico(opcoes = {}) {
     if (sub === 'link-pdf') {
       if (req.method !== 'POST') return metodoErrado(res, 'POST');
       req.resume();
-      const orc = lojaOrcamentos.buscar(numero);
-      if (!orc) return json(res, 404, { erro: MSG.naoEncontrado });
-      const dono = s.u.admin === true || orc.usuario === s.nome || (proprioCnpj && orc.cliente?.cnpj === proprioCnpj);
-      if (!dono) return json(res, 403, { erro: 'Sem permissão para acessar este orçamento.' });
-      return json(res, 200, montarLinkPdf(orc.numero));
+    } else if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return metodoErrado(res, 'GET, HEAD');
     }
-    if (req.method !== 'GET' && req.method !== 'HEAD') return metodoErrado(res, 'GET, HEAD');
     const orc = lojaOrcamentos.buscar(numero);
     if (!orc) return json(res, 404, { erro: MSG.naoEncontrado });
     const dono = s.u.admin === true || orc.usuario === s.nome || (proprioCnpj && orc.cliente?.cnpj === proprioCnpj);
     if (!dono) return json(res, 403, { erro: 'Sem permissão para acessar este orçamento.' });
+    if (sub === 'link-pdf') return json(res, 200, montarLinkPdf(orc.numero));
     if (sub === 'pdf') {
       const pdf = gerarPdfOrcamento(orc);
       return enviar(res, 200, pdf, 'application/pdf', {
@@ -1033,7 +1024,7 @@ export async function criarServico(opcoes = {}) {
 
   function apiOrcamentoPdfPublico(req, res, rota, url) {
     const m = /^\/orcamento-pdf\/(ORC-\d{4}-\d{4,6})$/.exec(rota);
-    if (!m) return erro(req, res, 403, 'Link inválido.');
+    if (!m) return erro(req, res, 403, MSG_LINK_INVALIDO);
     const numero = m[1];
     const qs = new URLSearchParams(url.split('?')[1] || '');
     const ver = verificarLinkPdfOrcamento({

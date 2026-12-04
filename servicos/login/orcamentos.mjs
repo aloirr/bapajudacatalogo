@@ -16,12 +16,18 @@ const ITENS_MAX = 200;
 const OBS_MAX = 500;
 const ORCAMENTOS_MAX = 5000;
 
+export const MSG_LINK_INVALIDO = 'Link inválido.';
+
+function hmacLinkPdf(segredo, numero, exp) {
+  return crypto.createHmac('sha256', segredo).update(`orcamento-pdf:v1:${numero}:${exp}`).digest('hex');
+}
+
 export function assinarLinkPdfOrcamento({ numero, segredo, agoraMs = Date.now(), ttlSeg = ORCAMENTO_LINK_TTL_SEG }) {
   if (!RE_NUMERO_ORC.test(String(numero || '')) || typeof segredo !== 'string' || segredo.length < 16) {
     throw new Error('Parâmetros inválidos para assinar link do orçamento.');
   }
   const exp = Math.floor(agoraMs / 1000) + ttlSeg;
-  const sig = crypto.createHmac('sha256', segredo).update(`orcamento-pdf:v1:${numero}:${exp}`).digest('hex');
+  const sig = hmacLinkPdf(segredo, numero, exp);
   return {
     numero,
     url_relativa: `/orcamento-pdf/${encodeURIComponent(numero)}?exp=${exp}&sig=${sig}`,
@@ -34,13 +40,13 @@ export function verificarLinkPdfOrcamento({ numero, exp, sig, segredo, agoraMs =
   const expStr = String(exp || '');
   const sigStr = String(sig || '');
   if (!RE_NUMERO_ORC.test(numStr) || !RE_EXP.test(expStr) || !RE_SIG_HEX.test(sigStr) || typeof segredo !== 'string' || segredo.length < 16) {
-    return { ok: false, status: 403, erro: 'Link inválido.' };
+    return { ok: false, status: 403, erro: MSG_LINK_INVALIDO };
   }
-  const esperadoHex = crypto.createHmac('sha256', segredo).update(`orcamento-pdf:v1:${numStr}:${expStr}`).digest('hex');
+  const esperadoHex = hmacLinkPdf(segredo, numStr, expStr);
   const bufInformado = Buffer.from(sigStr.toLowerCase(), 'hex');
   const bufEsperado = Buffer.from(esperadoHex, 'hex');
   if (bufInformado.length !== bufEsperado.length || !crypto.timingSafeEqual(bufInformado, bufEsperado)) {
-    return { ok: false, status: 403, erro: 'Link inválido.' };
+    return { ok: false, status: 403, erro: MSG_LINK_INVALIDO };
   }
   const expNum = Number(expStr);
   if (agoraMs >= expNum * 1000) {
