@@ -1,17 +1,27 @@
 # Roadmap do catálogo BAP online (20/11/2026)
 
-## Plano até o fim (revisto em 30/11/2026)
+## Plano até o fim (revisto em 30/11/2026; atualizado em 04/12/2026)
 > Revisão RM1 (Alexandre, 30/11/2026, ~15h10: "RM1 sim"). A prioridade do time é o ERP e o FDV; por isso os marcos do catálogo ficam **sem data** e avançam quando o Alexandre pedir. Previsões marcadas como **[estimativa do gerente, 30/11]**.
 
-**Em produção:** site com login (T-0022) e base unificada v31.
+**Em produção:** site com login (T-0022), **base unificada v33** (`#265`, `#266`), busca por medida (T-0006 Fases 2–3, `#263`), página Óleo por veículo (T-0055, `#256`, `#257`), treinamentos Onda 2 em `/admin/pdfs` (`#254`, `#261`, `#262`) e histórico por CNPJ + orçamento em PDF (CAT-SIM, `#264`, `#267`).
 
+### Entregues no `main` após RM1 (30/11 a 04/12)
+- **T-0047 base v32** (`#252`, `#257`): BIE20014, TER552120, VEL7520, ROL84888 e BIE20062 Tucson 2005–2015.
+- **T-0045 PDFs** (`#258`): PDFs da Base v32 no padrão MENOS É MAIS e fotos retocadas.
+- **T-0032 Onda 2** (`#254`, `#261`, `#262`): 9 decks + Onboarding e os 5 treinamentos da Onda 2 publicados em `/admin/pdfs`.
+- **T-0055** (`#256`, `#257`): página Óleo por veículo com atalho na inicial e regra de marca MC-OLEO-06.
+- **Limpar filtros** (`#259`, `#260`): botão unificado limpando carro, placa e nome.
+- **T-0006 Fases 2 e 3** (`#263`): busca por medida de pneus, câmaras e rolamentos.
+- **T-0037 base v33** (`#265`, `#266`): Lista A (11 itens) + rolamentos exclusivos de moto (Grupo A) na aba VEICULOS e JSON do site regerado.
+- **CAT-SIM** (`#264`, `#267`): histórico por CNPJ (recebido da BAP Central) e orçamento em PDF sem preço/estoque (aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central).
+
+### Marcos em aberto
 | Marco | Conteúdo | Previsão | Dependência |
 |---|---|---|---|
-| T-0047 base v32 | BIE20014, TER552120, VEL7520 e ROL84888 (em simulação com o Alexandre) | sem data **[estimativa do gerente, 30/11]** | aprovação da simulação (P1 a P6) |
-| T-0006 fases 2 e 3 | Busca por medida (pneus, rolamentos, baterias) | sem data **[estimativa do gerente, 30/11]** | merge da v31; simulação da tela |
-| T-0032 onda 2 | Portfólios por linha e treinamentos | sem data **[estimativa do gerente, 30/11]** | onda 1 concluída |
-| T-0048 | 287 produtos com o veículo só no texto da aplicação, em lotes | sem data **[estimativa do gerente, 30/11]** | T-0047 |
-| T-0046 | Nova pesquisa de anos (o que ficou da T-0040) | sem data **[estimativa do gerente, 30/11]** | CSV da sessão local |
+| T-0043 (decisões 118–119) | Busca juntando hífen/espaço e exigindo todas as palavras (aprovadas em R-20261128-000107) | sem data | PR `web-site` + `testes` |
+| T-0032 onda 3 | 5 sistemas restantes dos treinamentos (Motor, Elétrica, Filtração, Rodagem, Acessórios) | sem data | priorização do Alexandre |
+| T-0048 | 287 produtos com o veículo só no texto da aplicação, em lotes | sem data **[estimativa do gerente, 30/11]** | simulação por lote |
+| T-0046 | Nova pesquisa de anos (o que ficou da T-0040) | sem data **[estimativa do gerente, 30/11]** | CSV da sessão local da Fraga |
 | Fase 2 | Domínio próprio | sem data | decisão do Alexandre |
 | Fase 5 | BAP Ajuda 2.0 como aplicativo | a planejar | catálogo estável |
 

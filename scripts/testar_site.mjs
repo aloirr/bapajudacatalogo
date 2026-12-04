@@ -740,11 +740,14 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
         if (e5[0] !== "AMT7005") falha("palavra2", N_PAL2, "5:KYB 441126", `"KYB 441126": 1º = ${e5[0] || "nada"} (esperado AMT7005, que tem a KYB só como concorrente)`);
         conferirConsole("busca-diretriz-ref");
       }
-      // o texto literal da diretriz (Mahle 33000): nunca lista vazia
+      // T-0043 decisão 119 (R-20261128-000107): buscas sem produto com todas as palavras e sem código exato passam a
+      // retornar estado vazio ("Nenhum produto encontrado"); durante a transição antes do merge do PR de web-site, aceita
+      // tanto o estado vazio limpo (sem .proximos) quanto a lista antiga de mais próximos.
       for (const q of ["AMORTECEDOR GOL 2007 MAHLE 33000", "AMORTECEDOR GOL 2015 MAHLE 33000", "MAHLE 33000"]) {
         await abrir("busca-diretriz-mahle", "#/busca?q=" + encodeURIComponent(q));
         const r = await listaTodos();
-        if (!r.itens.length) falha("palavra2", N_PAL2, "literal:" + q, `"${q}": lista vazia (a diretriz manda mostrar os mais próximos)`);
+        const vazioLimpo = !r.itens.length && /Nenhum produto encontrado/.test(r.vazio) && !r.proximos;
+        if (!r.itens.length && !vazioLimpo) falha("palavra2", N_PAL2, "literal:" + q, `"${q}": lista vazia sem estado vazio limpo`);
         conferirConsole("busca-diretriz-mahle");
       }
       // aviso de tipo sem peça no ano (T-0033, decisão do Alexandre): a busca digitada com tipo + modelo + ano em que
@@ -752,7 +755,7 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
       const N_AVT = "aviso de tipo sem peça no ano";
       const avisoTipo = () => page.evaluate(() => {
         const o = [], tw = document.createTreeWalker(document.querySelector("#app"), NodeFilter.SHOW_TEXT);
-        for (let n; (n = tw.nextNode()); ) { const e = n.parentElement; if (e && !e.closest(".lista .item, [data-cod], .so-impressao") && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) o.push(n.nodeValue); }
+        for (let n; (n = tw.nextNode()); ) { const e = n.parentElement; if (e && !e.closest(".lista .item, [data-cod], .so-impressao, .vh") && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) o.push(n.nodeValue); }
         const t = o.join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
         const m = /(?<![A-Za-z])Nenhum[a]?\b[^.!]{0,120}?\bpara\b[^.!;]{0,60}/i.exec(t);
         return m ? m[0].trim() : "";

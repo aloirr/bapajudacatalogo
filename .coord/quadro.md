@@ -1,6 +1,6 @@
 # Quadro do time · Catálogo BAP
 
-Atualizado em 27/11/2026 20:52 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
+Atualizado em 04/12/2026 04:05 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
 
 | ID | Tarefa | Dono | Ajudantes | Situação | PR |
 |---|---|---|---|---|---|
@@ -9,7 +9,7 @@ Atualizado em 27/11/2026 20:52 (Manaus). Como usar: `.coord/README.md`. Uma linh
 | [T-0003](tarefas/T-0003.md) | Publicar no Render (Blueprint) e checklist do domínio | web-site | gerente-projetos, testes | CONCLUÍDA (guia no #243; domínio fica para depois) | #7, #243 |
 | [T-0004](tarefas/T-0004.md) | Relatório de fotos que faltam e de produtos sem aplicação ou referência | catalogo-dados | testes | CONCLUÍDA | #5 |
 | [T-0005](tarefas/T-0005.md) | Consulta por placa (API PLACAS): desenho e serviço no Render | integracao-placas | web-site, revisor-codigo | CONCLUÍDA (em uso desde 11:29) | #22, #23, #24, #25 |
-| [T-0006](tarefas/T-0006.md) | Proposta de busca por medida (pneus, rolamentos, baterias) | web-site | catalogo-dados, testes | FASE 1 CONCLUÍDA; FASES 2 E 3 NA FILA (depois do merge da v31, com simulação da tela; R-20261127-194728-alexandre) | #157, #162, #163, #167, #168 |
+| [T-0006](tarefas/T-0006.md) | Proposta de busca por medida (pneus, rolamentos, baterias) | web-site | catalogo-dados, testes | CONCLUÍDA (Fases 1, 2 e 3 no ar; medidas de pneus, câmaras e rolamentos com filtros e busca) | #157, #162, #163, #167, #168, #263 |
 | [T-0007](tarefas/T-0007.md) | Terminal Axial com "FORNECEDOR AMPRI": simulação da limpeza e "fornecedor" na TRAVA | catalogo-dados | web-site, testes | CONCLUÍDA | #8, #11, #12 |
 | [T-0008](tarefas/T-0008.md) | Busca por veículo ("Gol" × "Golf") e aba Código com a marca na frente | web-site | testes | CONCLUÍDA | #14, #15 |
 | [T-0009](tarefas/T-0009.md) | Preço no site: TER556556 com "R$" na APLICACAO, e "R$" na TRAVA | catalogo-dados | web-site, testes | CONCLUÍDA | #11, #12 |
@@ -35,36 +35,35 @@ Atualizado em 27/11/2026 20:52 (Manaus). Como usar: `.coord/README.md`. Uma linh
 | [T-0029](tarefas/T-0029.md) | Portfólio 2027, siglas e Linha Pesada só com veículos pesados | catalogo-grafico | designer-ux, design-de-marca, testes | CONCLUÍDA | #179, #180 |
 | [T-0030](tarefas/T-0030.md) | Rótulos "Ah" e "CCA" na ficha da bateria (MC-0016) | web-site | testes, designer-ux, design-de-marca | CONCLUÍDA | #173, #174 |
 | [T-0031](tarefas/T-0031.md) | Aplicações suspeitas da Linha Pesada (base v28) | catalogo-dados | web-site, testes | CONCLUÍDA | #175, #176, #177 |
-| [T-0032](tarefas/T-0032.md) | 7 portfólios por linha, melhorias do Portfólio e treinamentos (Mecânica Básica, 3 atualizados e 10 de sistema) | catalogo-grafico | designer-ux, design-de-marca, integracao-placas, testes, web-site | ONDA 1 CONCLUÍDA; ONDA 2 EM SIMULAÇÃO (c793773 com o Alexandre) | #185, #186, #187, #188 |
+| [T-0032](tarefas/T-0032.md) | 7 portfólios por linha, melhorias do Portfólio e treinamentos (Mecânica Básica, 3 atualizados e 10 de sistema) | catalogo-grafico | designer-ux, design-de-marca, integracao-placas, testes, web-site | ONDAS 1 E 2 CONCLUÍDAS (5 treinamentos da Onda 2 publicados e visíveis em `/admin/pdfs`); Onda 3 (5 sistemas restantes) na fila | #185, #186, #187, #188, #254, #261, #262 |
 | [T-0034](tarefas/T-0034.md) | Aba de estoque (ESTOQUE_BAP.xlsx da BAP Central) para o admin e o bap.vendedor | integracao-placas | web-site, testes, designer-ux, design-de-marca | CONCLUÍDA (no ar em 24/11 19:27) | #194, #195, #196 |
 | [T-0035](tarefas/T-0035.md) | Filtros por sistema, família e categoria na aba Estoque | web-site | integracao-placas, testes, designer-ux, design-de-marca | CONCLUÍDA (no ar em 24/11 22:30) | #202, #203, #204 |
 | [T-0036](tarefas/T-0036.md) | Atualizar o estoque a cada 24 horas | integracao-placas | testes | CONCLUÍDA (no ar em 24/11 22:06) | #201 |
 | [T-0038](tarefas/T-0038.md) | Onboarding do Vendedor atualizado, com os 10 passos da visita | catalogo-grafico | designer-ux, design-de-marca, integracao-placas, web-site, testes | CONCLUÍDA (no ar em 25/11 10:50) | #209, #210, #211, #212 |
 | [T-0033](tarefas/T-0033.md) | Busca por veículo com ano (só o ano que bate) e fim do bloco "Outros veículos e detalhes" | web-site | catalogo-dados, testes, designer-ux, design-de-marca | CONCLUÍDA (no ar em 26/11 18:03) | #217, #225, #219, #220, #221 |
 | [T-0039](tarefas/T-0039.md) | Busca "filtro titan": palavra inteira e moto primeiro | web-site | testes, designer-ux, design-de-marca | CONCLUÍDA (no ar em 26/11 18:03) | #222, #225, #223, #224, #226 |
-| [T-0037](tarefas/T-0037.md) | Veículos do texto da APLICACAO para a aba VEICULOS: lista A (11 itens) e rolamentos "Motos Honda" | catalogo-dados | web-site, testes | NA FILA (simulação própria depois da v32; rolamentos código a código) | — |
+| [T-0037](tarefas/T-0037.md) | Veículos do texto da APLICACAO para a aba VEICULOS: lista A (11 itens) e rolamentos "Motos Honda" | catalogo-dados | web-site, testes | CONCLUÍDA (Base unificada v33 + `site/data/produtos.json` regerado; T37C mantido) | #265, #266 |
 | [T-0040](tarefas/T-0040.md) | Ano inicial e final em 100% das aplicações: Fraga (v29), pesquisa (v30) e site sem veículo sem ano | catalogo-dados | web-site, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA (no ar em 27/11 ~14:20) | #228, #230, #229, #231, #232, #233, #235; pareceres #236, #237, #238 |
 | [T-0041](tarefas/T-0041.md) | Recados novos com id e criado_em no fuso de Manaus (-04:00) | alexandre | gerente-projetos, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (13535e6) | #234 |
-| [T-0042](tarefas/T-0042.md) | Correções pontuais da base (v31) | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (no main, a1e3f0f; o JSON do site vai no PR único da T-0043) | #244 |
-| [T-0043](tarefas/T-0043.md) | Linhas repetidas na tabela de aplicação do site (RD-0738) | web-site | catalogo-dados, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | EM ANDAMENTO (fc44b98, 8b24fb5 e cc2ff42 aprovados; PR único em revisão, web-site/T-0043-repetidas, a1d633f) | — |
-| [T-0045](tarefas/T-0045.md) | MENOS É MAIS e botões sempre embaixo e juntos | alexandre (regra); web-site e catalogo-grafico (simulações) | designer-ux, design-de-marca, corretor-redundancias, revisor-codigo, testes | EM ANDAMENTO (tela aprovada com ajuste, 31451b9; PR depois do merge da T-0043; PDFs ed98b0d com o Alexandre) | #240 |
-| [T-0046](tarefas/T-0046.md) | Nova pesquisa de anos (o que ficou da T-0040) | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | ABERTA (pela sessão local da Fraga, entregando CSV) | — |
-| [T-0047](tarefas/T-0047.md) | Base v32: BIE20014, TER552120, VEL7520 e ROL84888 | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | EM ANDAMENTO (simulação fe551a3 com o Alexandre, P1 a P6; revisor LIBERADO) | — |
-| [T-0048](tarefas/T-0048.md) | 287 produtos com o veículo só no texto da aplicação, em lotes | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | NA FILA | — |
+| [T-0042](tarefas/T-0042.md) | Correções pontuais da base (v31) | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (v31 + JSON no #245) | #244, #245 |
+| [T-0043](tarefas/T-0043.md) | Linhas repetidas na tabela de aplicação do site (RD-0738) e busca com hífen / todas as palavras (decisões 118 e 119) | web-site | catalogo-dados, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | TABELA SEM REPETIDAS CONCLUÍDA (#245); busca decisões 118 e 119 (R-20261128-000107) na fila | #245 |
+| [T-0045](tarefas/T-0045.md) | MENOS É MAIS e botões sempre embaixo e juntos | alexandre (regra); web-site e catalogo-grafico (simulações) | designer-ux, design-de-marca, corretor-redundancias, revisor-codigo, testes | CONCLUÍDA (regra #240, tela #247/#250, PDFs Base v32 #258; sobras de docs `docs/ux/` e `docs/marca/` na fila) | #240, #247, #250, #258 |
+| [T-0046](tarefas/T-0046.md) | Nova pesquisa de anos (o que ficou da T-0040) | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | ABERTA (aguarda CSV da sessão local da Fraga) | — |
+| [T-0047](tarefas/T-0047.md) | Base v32: BIE20014, TER552120, VEL7520, ROL84888 e BIE20062 Tucson 2005–2015 | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (Base v32 no #252, site no #257) | #252, #257 |
+| [T-0048](tarefas/T-0048.md) | 287 produtos com o veículo só no texto da aplicação, em lotes | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | NA FILA (simulação por lote) | — |
+| T-0055 | Página "Óleo por veículo" com atalho na inicial e regra de marca MC-OLEO-06 | web-site | design-de-marca, testes | CONCLUÍDA (no ar; 4 itens "Conferir" aguardam validação manual do Alexandre) | #256, #257 |
+| CAT-SIM | Histórico de compras por CNPJ (vindo da BAP Central) e orçamento em PDF sem preço/estoque | integracao-placas | web-site, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA no `main` (`#264` servidor + `#267` site; aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central) | #264, #267 |
 
 ## Fila
-Main a1e3f0f (#244).
+Main `d44a288` (`#267`, 04/12/2026). Base unificada em produção: **v33** (`#265`, `#266`). Também concluídos no `main`: botão `Limpar filtros` unificado (`#259`, `#260`), roadmap RM1 (`#255`), governança de recado (`#253`) e `AGENTS.md`/skills Codex (`#248`).
 
-T-0037 continua na fila: a lista A tem simulação própria depois da v32, e os rolamentos "Motos Honda" vão código a código (decisões 23 e 24 do R-20261127-200014-alexandre). Os 287 produtos com o veículo só no texto viraram a T-0048 (decisão 25). As pendências da T-0040 (fim do T-0040.md) esperam a autorização do Alexandre; parte delas virou a T-0042, a T-0043 e a T-0046. Na fila, do corretor: RD-0630 (baixa), em docs/qualidade/redundancias/T-0038.md; o RD-0631 (alta) vai na simulação da onda 2 da T-0032.
-
-A PAUSA geral de 23/11 (R-20261123-184932-po) acabou: "PAUSA acabou (03:30)" (R-20261127-073132-po, 27/11 03:31). A onda 2 da T-0032 saiu da pausa em 27/11 19:48 (item 0).
-
-0. **T-0032, onda 2: RETOMADA** em 27/11 19:48 (R-20261127-194728-alexandre, item 1), depois da pausa de 23/11 ("Após o termino da Onda 1, pause as atividades. quero economizar token"). Primeiro a simulação, pela MENOS É MAIS e pela regra dos botões; o RD-0631 vai junto, com a lista "prazo ou limite, preço, disponibilidade, aplicação, fornecedor, sem necessidade", que substitui a opção c (R-20261127-200014-alexandre, pergunta 30; item 2).
-   - Branch catalogo-grafico/T-0032-onda2b, saída do main com os 2 commits da onda 2 (b209f82 e 7e39340, da branch antiga catalogo-grafico/T-0032-onda2, que fica parada porque ainda carrega a onda 1 antes do squash do #185), sem PR; head da simulação c793773.
-   - Feito: ajustes nos JSONs e no PADRAO_TREINAMENTO.md (descrições de 1 linha no "Cada peça tem uma função", MC-0028, a regra do ícone laranja); a simulação com os ajustes de UX (c793773) foi ao Alexandre com as perguntas "Não fechou? 5 ou 6 motivos" e "lista nova nos 3 decks da onda 1".
-   - Falta: o aprovado do Alexandre e, depois, as revisões que faltarem e o PR.
-   - Também na fila da T-0032: "uso interno" nos 35 slides sem rodapé; RD-0560 a RD-0566 e RD-0574 (com "Simule"); RD-0573 (o título da página nos comentários); Volvo na Linha Pesada (p59 do geral) e FH/Atego no bloco da Volare; 4.419 × "+4.500 itens"; MWM no A4 e no Digital; "Uso interno, não enviar ao cliente." no cartão do catálogo Linha Moto; foto do pneu e do óleo 4T na capa da Moto; "1L" → "1 L".
-   - Pareceres de UX e de marca da T-0032 nos branches designer-ux/T-0032-melhorias e design-de-marca/T-0032-melhorias, e os do corretor em corretor-redundancias/T-0030-catalogo e corretor-redundancias/T-0032-catalogo: ainda sem PR (os dois do corretor conflitam no CATALOGO.md).
+- **Prioridade RM1 (30/11/2026):** ERP e FDV seguem como prioridade; novos itens do catálogo avançam quando o Alexandre pedir ou já têm aprovação literal (ex.: decisões 118 e 119 da busca em R-20261128-000107).
+- **Na fila (sem data até priorização):**
+  - T-0043 (decisões 118 e 119 aprovadas em R-20261128-000107): busca juntando hífen/espaço e exigindo todas as palavras;
+  - T-0032 Onda 3 (5 sistemas restantes dos treinamentos: Motor, Elétrica, Filtração, Rodagem, Acessórios) + limpeza RD-0560..0574;
+  - T-0048 (287 produtos com veículo só no texto, em lotes com simulação), T-0053 (`BIE20062` posição) e T-0054 (`HR-V`/`CR-V` em 4 produtos);
+  - T-0046 (nova pesquisa de anos — depende do CSV da sessão local da Fraga);
+  - T-0045 docs (`docs/ux/` tamanhos padrão e `docs/marca/manual.md` regra dos botões).
 
 1. **Fora da fila, para decidir depois** (parada, decisão 3 do R-20261122-223000-alexandre):
    - embreagens pesadas: a medida e as estrias aparecem em DESCRICAO, DETALHE_CATALOGO e APLICACAO (catalogo-dados, com simulação);
