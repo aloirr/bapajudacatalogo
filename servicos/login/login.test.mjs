@@ -11,6 +11,8 @@ import { criarServico, caminhoLogico, tipoDaImagem, voltaSegura, podeVerEstoque,
 import { lerXlsx, criarEstoque, DESCOMPACTADO_MAX, LINHAS_MAX } from './estoque.mjs';
 import { zipar, xlsxFicticio } from './xlsx-ficticio.mjs';
 import { proximaRecarga, agendarRecarga } from './recarga.mjs';
+import { cnpjValido, temCampoProibido } from './historico.mjs';
+import { ORCAMENTO_LINK_TTL_SEG } from './orcamentos.mjs';
 import { execFile } from 'node:child_process';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -284,10 +286,16 @@ test('login do admin: troca obrigatória no 1º acesso, cookie seguro', async ()
   const eu = await s.pedir('/api/eu', { cookie: a.cookie });
   assert.equal(eu.status, 200);
   assert.deepEqual(eu.json, {
-    usuario: 'admin', nome: 'Administrador', empresa: 'BAP AUTOPARTS', cnpj: '', admin: true, estoque: true,
-    podeBuscarQualquerCnpj: true, temLogo: false, trocarSenha: true, expiraEm: new Date(s.rel.t + SESSAO_MS).toISOString(),
+    usuario: 'admin', nome: 'Administrador', empresa: 'BAP AUTOPARTS',
+    cnpj: '', cnpj_cliente: '', cnpj_formatado: '', tem_historico_proprio: false, historico_itens: 0,
+    admin: true, estoque: true, podeBuscarQualquerCnpj: true, temLogo: false, trocarSenha: true,
+    expiraEm: new Date(s.rel.t + SESSAO_MS).toISOString(),
   });
-  assert.deepEqual(Object.keys(eu.json), ['usuario', 'nome', 'empresa', 'cnpj', 'admin', 'estoque', 'podeBuscarQualquerCnpj', 'temLogo', 'trocarSenha', 'expiraEm']);
+  assert.deepEqual(Object.keys(eu.json), [
+    'usuario', 'nome', 'empresa', 'cnpj', 'cnpj_cliente', 'cnpj_formatado',
+    'tem_historico_proprio', 'historico_itens', 'admin', 'estoque',
+    'podeBuscarQualquerCnpj', 'temLogo', 'trocarSenha', 'expiraEm',
+  ]);
 
   // Regras da senha nova.
   const curta = await s.pedir('/api/trocar-senha', { metodo: 'POST', cookie: a.cookie, corpo: { senhaNova: 'x'.repeat(7) } });
@@ -621,7 +629,11 @@ test('cadastro: validação, 409 para usuário repetido, lista sem hash', async 
   ]) assert.equal((await criar(ruim)).status, 400, JSON.stringify(ruim).slice(0, 60));
   const c = await criar(ok);
   assert.equal(c.status, 201);
-  assert.deepEqual(c.json, { usuario: 'oficina_1', nome: 'João Exemplo', empresa: 'Oficina Exemplo', cnpj: '', admin: false, estoque: false, podeBuscarQualquerCnpj: false, ativo: true, temLogo: false, trocarSenha: true, ultimoAcesso: null });
+  assert.deepEqual(c.json, {
+    usuario: 'oficina_1', nome: 'João Exemplo', empresa: 'Oficina Exemplo',
+    cnpj: '', cnpj_cliente: '', cnpj_formatado: '', tem_historico_proprio: false, historico_itens: 0,
+    admin: false, estoque: false, podeBuscarQualquerCnpj: false, ativo: true, temLogo: false, trocarSenha: true, ultimoAcesso: null,
+  });
   assert.equal((await criar(ok)).status, 409);
   assert.equal((await criar({ ...ok, usuario: '__proto__' })).status, 201, 'nome estranho não quebra nada');
   const lista = await s.pedir('/api/usuarios', { cookie: adm });
@@ -1477,9 +1489,11 @@ test('CAT-SIM: histórico por CNPJ (/interno/historico-clientes e /api/cliente/h
   const sCli = falsa('cli-cat');
   const sVend = falsa('vend-cat');
 
-  const cCli = await criar({ usuario: 'cli_oficina', nome: 'Oficina Alpha', empresa: 'Oficina Alpha Ltda', cnpj: '12.345.678/0001-99', senha: sCli });
+  const cCli = await criar({ usuario: 'cli_oficina', nome: 'Oficina Alpha', empresa: 'Oficina Alpha Ltda', cnpj: '12.345.678/0001-95', senha: sCli });
   assert.equal(cCli.status, 201);
-  assert.equal(cCli.json.cnpj, '12345678000199');
+  assert.equal(cCli.json.cnpj, '12345678000195');
+  assert.equal(cCli.json.cnpj_cliente, '12345678000195');
+  assert.equal(cCli.json.cnpj_formatado, '12.345.678/0001-95');
   assert.equal(cCli.json.podeBuscarQualquerCnpj, false);
 
   const cVend = await criar({ usuario: 'vend_bap', nome: 'Vendedor BAP', empresa: 'BAP AUTOPARTS', estoque: true, senha: sVend });
@@ -1492,12 +1506,12 @@ test('CAT-SIM: histórico por CNPJ (/interno/historico-clientes e /api/cliente/h
   assert.equal((await s.pedir('/interno/historico-clientes', { metodo: 'POST', corpo: { clientes: [] } })).status, 401);
   assert.equal((await s.pedir('/interno/historico-clientes', { metodo: 'POST', headers: { 'x-chave-interna': 'errada' }, corpo: { clientes: [] } })).status, 401);
 
-  // Trava dura por radical: rejeita preco, preco_unitario e qtd_estoque
-  for (const extra of [{ preco: 99 }, { preco_unitario: 12 }, { qtd_estoque: 5 }]) {
+  // Trava dura por radical: rejeita preco, preco_unitario, faturamento e qtd_estoque
+  for (const extra of [{ preco: 99 }, { preco_unitario: 12 }, { faturamento: 1200 }, { qtd_estoque: 5 }]) {
     const ruim = await s.pedir('/interno/historico-clientes', {
       metodo: 'POST',
       headers: { 'x-chave-interna': 'chave-catsim-123' },
-      corpo: { clientes: [{ cnpj: '12345678000199', nome: 'Oficina Alpha', itens: [{ codigo: 'ROL6203', qtd_total: 4, ...extra }] }] },
+      corpo: { clientes: [{ cnpj: '12345678000195', nome: 'Oficina Alpha', itens: [{ codigo: 'ROL6203', qtd_total: 4, ...extra }] }] },
     });
     assert.equal(ruim.status, 400);
   }
@@ -1510,8 +1524,8 @@ test('CAT-SIM: histórico por CNPJ (/interno/historico-clientes e /api/cliente/h
       referencia: '2026-12-03',
       gerado_em: '2026-12-04T00:00:00Z',
       clientes: [
-        { cnpj: '12345678000199', nome: 'OFICINA ALPHA', itens: [{ codigo: 'ROL6203', ultima_compra: '2026-11-20', qtd_total: 10, compras: 2 }] },
-        { cnpj: '98765432000111', nome: 'OFICINA BETA', itens: [{ codigo: 'PNEU90', ultima_compra: '2026-11-15', qtd_total: 4, compras: 1 }] },
+        { cnpj: '12345678000195', nome: 'OFICINA ALPHA', itens: [{ codigo: 'ROL6203', ultima_compra: '2026-11-20', qtd_total: 10, compras: 2 }] },
+        { cnpj: '11222333000181', nome: 'OFICINA BETA', itens: [{ codigo: 'PNEU90', ultima_compra: '2026-11-15', qtd_total: 4, compras: 1 }] },
       ],
     },
   });
@@ -1522,18 +1536,23 @@ test('CAT-SIM: histórico por CNPJ (/interno/historico-clientes e /api/cliente/h
   const ckVend = await logarUsuario(s, 'vend_bap', sVend);
 
   const euCli = await s.pedir('/api/eu', { cookie: ckCli });
-  assert.equal(euCli.json.cnpj, '12345678000199');
+  assert.equal(euCli.json.cnpj, '12345678000195');
+  assert.equal(euCli.json.cnpj_cliente, '12345678000195');
+  assert.equal(euCli.json.tem_historico_proprio, true);
+  assert.equal(euCli.json.historico_itens, 1);
   assert.equal(euCli.json.podeBuscarQualquerCnpj, false);
 
   const histProprio = await s.pedir('/api/cliente/historico', { cookie: ckCli });
   assert.equal(histProprio.status, 200);
   assert.equal(histProprio.json.encontrado, true);
   assert.equal(histProprio.json.itens[0].codigo, 'ROL6203');
-  assert.equal((await s.pedir('/api/cliente/historico?cnpj=98765432000111', { cookie: ckCli })).status, 403);
+  assert.equal(histProprio.json.itens[0].codigo_bap, 'ROL6203');
+  assert.equal(histProprio.json.por_codigo.ROL6203.qtd_total, 10);
+  assert.equal((await s.pedir('/api/cliente/historico?cnpj=11222333000181', { cookie: ckCli })).status, 403);
 
   // Vendedor com ?cnpj=invalido recebe 400; com CNPJ válido consulta qualquer cliente
   assert.equal((await s.pedir('/api/cliente/historico?cnpj=123', { cookie: ckVend })).status, 400);
-  const histVend = await s.pedir('/api/cliente/historico?cnpj=98.765.432/0001-11', { cookie: ckVend });
+  const histVend = await s.pedir('/api/cliente/historico?cnpj=11.222.333/0001-81', { cookie: ckVend });
   assert.equal(histVend.status, 200);
   assert.equal(histVend.json.nome, 'OFICINA BETA');
   assert.equal(histVend.json.itens[0].codigo, 'PNEU90');
@@ -1545,8 +1564,8 @@ test('CAT-SIM: orçamentos (/api/orcamentos, ORC-AAAA-NNNN, PDF sem preço e sem
   const sA = falsa('cli-a');
   const sB = falsa('cli-b');
   const sSem = falsa('cli-sem');
-  await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_a', nome: 'Cliente A', empresa: 'A', cnpj: '12345678000199', senha: sA } });
-  await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_b', nome: 'Cliente B', empresa: 'B', cnpj: '98765432000111', senha: sB } });
+  await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_a', nome: 'Cliente A', empresa: 'A', cnpj: '12345678000195', senha: sA } });
+  await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_b', nome: 'Cliente B', empresa: 'B', cnpj: '11222333000181', senha: sB } });
   await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_sem', nome: 'Sem CNPJ', empresa: 'S', senha: sSem } });
 
   const ckA = await logarUsuario(s, 'cli_a', sA);
@@ -1565,12 +1584,12 @@ test('CAT-SIM: orçamentos (/api/orcamentos, ORC-AAAA-NNNN, PDF sem preço e sem
   // Isolamento CAT2 A: cliente com CNPJ e cliente SEM CNPJ recebem 403 ao informar CNPJ de outro cliente
   const recCnpjA = await s.pedir('/api/orcamentos', {
     metodo: 'POST', cookie: ckA,
-    corpo: { cliente: { cnpj: '98765432000111', nome: 'Outro' }, itens: [{ codigo: 'ROL6203', descricao: 'Rolamento', quantidade: 2 }] },
+    corpo: { cliente: { cnpj: '11222333000181', nome: 'Outro' }, itens: [{ codigo: 'ROL6203', descricao: 'Rolamento', quantidade: 2 }] },
   });
   assert.equal(recCnpjA.status, 403);
   const recCnpjSem = await s.pedir('/api/orcamentos', {
     metodo: 'POST', cookie: ckSem,
-    corpo: { cliente: { cnpj: '98765432000111', nome: 'Outro' }, itens: [{ codigo: 'ROL6203', descricao: 'Rolamento', quantidade: 2 }] },
+    corpo: { cliente: { cnpj: '11222333000181', nome: 'Outro' }, itens: [{ codigo: 'ROL6203', descricao: 'Rolamento', quantidade: 2 }] },
   });
   assert.equal(recCnpjSem.status, 403);
 
@@ -1587,7 +1606,7 @@ test('CAT-SIM: orçamentos (/api/orcamentos, ORC-AAAA-NNNN, PDF sem preço e sem
   });
   assert.equal(grande.status, 201);
   assert.match(grande.json.numero, /^ORC-\d{4}-0001$/);
-  assert.equal(grande.json.cliente.cnpj, '12345678000199');
+  assert.equal(grande.json.cliente.cnpj, '12345678000195');
 
   // Cliente B não pode ver nem baixar PDF do orçamento de A (403)
   assert.equal((await s.pedir(`/api/orcamentos/${grande.json.numero}`, { cookie: ckB })).status, 403);
@@ -1602,4 +1621,268 @@ test('CAT-SIM: orçamentos (/api/orcamentos, ORC-AAAA-NNNN, PDF sem preço e sem
   assert.ok(pdfRes.texto.includes(grande.json.numero));
   assert.ok(pdfRes.texto.includes('COD0001'));
   assert.ok(!pdfRes.texto.includes('R$'));
+});
+
+test('CAT-COMPROU: cnpj_cliente (validação de dígitos verificadores, limpeza, exposição em /api/eu e /api/usuarios)', async () => {
+  assert.equal(cnpjValido('12.345.678/0001-95'), true);
+  assert.equal(cnpjValido('11222333000181'), true);
+  assert.equal(cnpjValido('12.345.678/0001-99'), false, 'DV inválido');
+  assert.equal(cnpjValido('11.111.111/1111-11'), false, 'dígitos repetidos');
+  assert.equal(cnpjValido('00000000000000'), false);
+  assert.equal(cnpjValido('12345'), false);
+
+  const s = await subir({ env: { CHAVE_INTERNA: 'chave-comprou-123' } });
+  const adm = await adminPronto(s);
+  const sCli = falsa('cli-comprou');
+
+  // Rejeita CNPJ com dígito verificador inválido ou sequência repetida no cadastro
+  for (const ruim of ['12.345.678/0001-99', '11.111.111/1111-11', '98765432000111', '1234']) {
+    const r = await s.pedir('/api/usuarios', {
+      metodo: 'POST', cookie: adm,
+      corpo: { usuario: 'cli_inv', nome: 'Inválido', empresa: 'X', cnpj_cliente: ruim, senha: sCli },
+    });
+    assert.equal(r.status, 400, `deve rejeitar ${ruim}`);
+  }
+
+  // Aceita cnpj_cliente com pontuação e normaliza para 14 dígitos
+  const criado = await s.pedir('/api/usuarios', {
+    metodo: 'POST', cookie: adm,
+    corpo: { usuario: 'cli_comprou', nome: 'Carlos Exemplo', empresa: 'Oficina Exemplo Ltda', cnpj_cliente: '12.345.678/0001-95', senha: sCli },
+  });
+  assert.equal(criado.status, 201);
+  assert.equal(criado.json.cnpj, '12345678000195');
+  assert.equal(criado.json.cnpj_cliente, '12345678000195');
+  assert.equal(criado.json.cnpj_formatado, '12.345.678/0001-95');
+  assert.equal(criado.json.tem_historico_proprio, false);
+  assert.equal(criado.json.historico_itens, 0);
+
+  // Carrega histórico para o CNPJ e confirma atualização de tem_historico_proprio
+  await s.pedir('/interno/historico-clientes', {
+    metodo: 'POST',
+    headers: { 'x-chave-interna': 'chave-comprou-123' },
+    corpo: {
+      versao: 1, referencia: '2026-12-04',
+      clientes: [
+        { cnpj: '12345678000195', nome: 'OFICINA EXEMPLO LTDA', itens: [{ codigo: 'AMT7000', qtd_total: 10, ultima_compra: '2026-11-20', compras: 3 }] },
+      ],
+    },
+  });
+
+  const lista = await s.pedir('/api/usuarios', { cookie: adm });
+  const regLista = lista.json.find((u) => u.usuario === 'cli_comprou');
+  assert.equal(regLista.cnpj_cliente, '12345678000195');
+  assert.equal(regLista.cnpj_formatado, '12.345.678/0001-95');
+  assert.equal(regLista.tem_historico_proprio, true);
+  assert.equal(regLista.historico_itens, 1);
+
+  const ckCli = await logarUsuario(s, 'cli_comprou', sCli);
+  const eu = await s.pedir('/api/eu', { cookie: ckCli });
+  assert.equal(eu.status, 200);
+  assert.equal(eu.json.cnpj_cliente, '12345678000195');
+  assert.equal(eu.json.cnpj_formatado, '12.345.678/0001-95');
+  assert.equal(eu.json.tem_historico_proprio, true);
+  assert.equal(eu.json.historico_itens, 1);
+
+  // Edição com CNPJ inválido rejeita (400); divergência entre cnpj e cnpj_cliente rejeita (400)
+  assert.equal((await s.pedir('/api/usuarios/cli_comprou', { metodo: 'PATCH', cookie: adm, corpo: { cnpj_cliente: '12.345.678/0001-99' } })).status, 400);
+  assert.equal((await s.pedir('/api/usuarios/cli_comprou', { metodo: 'PATCH', cookie: adm, corpo: { cnpj: '12345678000195', cnpj_cliente: '11222333000181' } })).status, 400);
+
+  // Edição para outro CNPJ válido sem histórico atualiza corretamente
+  const ed1 = await s.pedir('/api/usuarios/cli_comprou', { metodo: 'PATCH', cookie: adm, corpo: { cnpj_cliente: '11.222.333/0001-81' } });
+  assert.equal(ed1.status, 200);
+  assert.equal(ed1.json.cnpj_cliente, '11222333000181');
+  assert.equal(ed1.json.tem_historico_proprio, false);
+
+  // Permite limpar enviando null ou string vazia
+  const limpoNull = await s.pedir('/api/usuarios/cli_comprou', { metodo: 'PATCH', cookie: adm, corpo: { cnpj_cliente: null } });
+  assert.equal(limpoNull.status, 200);
+  assert.equal(limpoNull.json.cnpj_cliente, '');
+  assert.equal(limpoNull.json.cnpj_formatado, '');
+  assert.equal(limpoNull.json.tem_historico_proprio, false);
+
+  await s.pedir('/api/usuarios/cli_comprou', { metodo: 'PATCH', cookie: adm, corpo: { cnpj_cliente: '12345678000195' } });
+  const limpoVazio = await s.pedir('/api/usuarios/cli_comprou', { metodo: 'PATCH', cookie: adm, corpo: { cnpj_cliente: '' } });
+  assert.equal(limpoVazio.status, 200);
+  assert.equal(limpoVazio.json.cnpj_cliente, '');
+});
+
+test('CAT-COMPROU: GET /api/meu-historico retorna itens + por_codigo, bloqueia terceiros e garante 0% preço/valor/estoque', async () => {
+  const s = await subir({ env: { CHAVE_INTERNA: 'chave-hist-456' } });
+  // Grava um produtos.json temporário para validar o enriquecimento de descrição sem preço/estoque
+  const pastaSiteTemp = path.join(RAIZ_FALSA, 'site', 'data');
+  fs.mkdirSync(pastaSiteTemp, { recursive: true });
+  const prodArq = path.join(pastaSiteTemp, 'produtos.json');
+  const tinhaProd = fs.existsSync(prodArq) ? fs.readFileSync(prodArq) : null;
+  fs.writeFileSync(prodArq, JSON.stringify({
+    produtos: [
+      { c: 'AMT7000', d: 'AMORTECEDOR DE SUSPENSÃO DIANTEIRO DIR/ESQ' },
+      { c: 'BDA50000', d: 'BOMBA DE ÁGUA LINHA LEVE - VW' },
+    ],
+  }));
+  try {
+    const adm = await adminPronto(s);
+    const sCli = falsa('cli-meu-hist');
+    const sSem = falsa('cli-sem-cnpj');
+    await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_h1', nome: 'Carlos', empresa: 'Oficina Exemplo Ltda', cnpj_cliente: '12.345.678/0001-95', senha: sCli } });
+    await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_sem_h', nome: 'Interno', empresa: 'BAP AUTOPARTS', estoque: true, senha: sSem } });
+
+    const carga = await s.pedir('/interno/historico-clientes', {
+      metodo: 'POST',
+      headers: { 'x-chave-interna': 'chave-hist-456' },
+      corpo: {
+        versao: 1, referencia: '2026-12-04',
+        clientes: [
+          {
+            cnpj: '12345678000195',
+            nome: 'OFICINA EXEMPLO LTDA',
+            itens: [
+              { codigo: 'BDA50000', qtd_total: 4, ultima_compra: '2026-11-10', compras: 2 },
+              { codigo: 'AMT7000', qtd_total: 10, ultima_compra: '2026-11-20', compras: 3 },
+            ],
+          },
+          {
+            cnpj: '11222333000181',
+            nome: 'OUTRO CLIENTE LTDA',
+            itens: [{ codigo: 'FIL9999', qtd_total: 7, ultima_compra: '2026-11-25', compras: 1 }],
+          },
+        ],
+      },
+    });
+    assert.equal(carga.status, 200);
+
+    const ckCli = await logarUsuario(s, 'cli_h1', sCli);
+    const ckSem = await logarUsuario(s, 'cli_sem_h', sSem);
+
+    // Sem sessão: 401
+    assert.equal((await s.pedir('/api/meu-historico')).status, 401);
+
+    // Cliente vinculado recebe itens ordenados por última compra desc + mapa por_codigo + totais
+    const r = await s.pedir('/api/meu-historico', { cookie: ckCli });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.vinculado, true);
+    assert.equal(r.json.encontrado, true);
+    assert.equal(r.json.cnpj, '12345678000195');
+    assert.equal(r.json.cnpj_formatado, '12.345.678/0001-95');
+    assert.equal(r.json.total_itens, 2);
+    assert.equal(r.json.total_unidades, 14);
+    assert.ok(r.json.atualizado_em);
+    assert.equal(r.json.itens[0].codigo_bap, 'AMT7000');
+    assert.equal(r.json.itens[0].descricao, 'AMORTECEDOR DE SUSPENSÃO DIANTEIRO DIR/ESQ');
+    assert.equal(r.json.itens[0].qtd_total, 10);
+    assert.equal(r.json.itens[0].qtd_compras, 3);
+    assert.equal(r.json.itens[0].ultima_compra, '2026-11-20');
+    assert.deepEqual(r.json.por_codigo.AMT7000, { qtd_total: 10, ultima_compra: '2026-11-20', qtd_compras: 3 });
+    assert.deepEqual(r.json.por_codigo.BDA50000, { qtd_total: 4, ultima_compra: '2026-11-10', qtd_compras: 2 });
+
+    // Trava absoluta: ZERO campo ou menção a preço, valor, faturamento ou estoque
+    assert.equal(temCampoProibido(r.json), false);
+    assert.ok(!/(?:pre[cç]o|valor|faturamento|custo|margem|estoque|saldo|R\$)/i.test(r.texto));
+
+    // Isolamento: tentativa de consultar CNPJ de terceiros via ?cnpj= retorna 403 (tanto para cliente quanto para interno)
+    assert.equal((await s.pedir('/api/meu-historico?cnpj=11222333000181', { cookie: ckCli })).status, 403);
+    assert.equal((await s.pedir('/api/meu-historico?cnpj=11222333000181', { cookie: ckSem })).status, 403);
+    assert.equal((await s.pedir('/api/meu-historico?cnpj=123', { cookie: ckCli })).status, 400);
+
+    // Usuário sem CNPJ vinculado recebe resposta vazia limpa (vinculado: false)
+    const rSem = await s.pedir('/api/meu-historico', { cookie: ckSem });
+    assert.equal(rSem.status, 200);
+    assert.equal(rSem.json.vinculado, false);
+    assert.equal(rSem.json.encontrado, false);
+    assert.equal(rSem.json.total_itens, 0);
+    assert.equal(rSem.json.total_unidades, 0);
+    assert.deepEqual(rSem.json.itens, []);
+    assert.deepEqual(rSem.json.por_codigo, {});
+  } finally {
+    if (tinhaProd !== null) fs.writeFileSync(prodArq, tinhaProd);
+    else fs.rmSync(prodArq, { force: true });
+  }
+});
+
+test('CAT-COMPROU: link público assinado (7 dias) para PDF de orçamento (/api/orcamentos/:n/link-pdf e /orcamento-pdf/:n)', async () => {
+  const segredoPdfCustom = falsa('segredo-pdf-orcamento');
+  const s = await subir({ env: { ORCAMENTO_PDF_SECRET: segredoPdfCustom } });
+  const adm = await adminPronto(s);
+  const sA = falsa('cli-pdf-a');
+  const sB = falsa('cli-pdf-b');
+  await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_pdf_a', nome: 'Carlos A', empresa: 'Oficina A', cnpj_cliente: '12.345.678/0001-95', senha: sA } });
+  await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'cli_pdf_b', nome: 'Maria B', empresa: 'Oficina B', cnpj_cliente: '11.222.333/0001-81', senha: sB } });
+
+  const ckA = await logarUsuario(s, 'cli_pdf_a', sA);
+  const ckB = await logarUsuario(s, 'cli_pdf_b', sB);
+
+  // Criação do orçamento já devolve link_pdf assinado válido por 7 dias
+  const criado = await s.pedir('/api/orcamentos', {
+    metodo: 'POST', cookie: ckA,
+    corpo: {
+      cliente: { nome: 'Oficina A' },
+      observacao: 'Entrega na oficina à tarde.',
+      itens: [
+        { codigo_bap: 'AMT7000', descricao: 'AMORTECEDOR DIANTEIRO', aplicacao: 'GM Corsa 1995-2003', quantidade: 2 },
+        { codigo: 'BDA50000', descricao: 'BOMBA DE ÁGUA VW', aplicacao: 'VW Gol EA111', quantidade: 1 },
+      ],
+    },
+  });
+  assert.equal(criado.status, 201);
+  assert.ok(criado.json.link_pdf);
+  assert.equal(criado.json.link_pdf.numero, criado.json.numero);
+  assert.match(criado.json.link_pdf.url_relativa, /^\/orcamento-pdf\/ORC-\d{4}-\d{4}\?exp=\d+&sig=[0-9a-f]{64}$/);
+  assert.ok(criado.json.link_pdf.expira_em);
+
+  // GET /api/orcamentos/:numero também devolve link_pdf
+  const getOrc = await s.pedir(`/api/orcamentos/${criado.json.numero}`, { cookie: ckA });
+  assert.equal(getOrc.status, 200);
+  assert.equal(getOrc.json.link_pdf.numero, criado.json.numero);
+
+  // POST /api/orcamentos/:numero/link-pdf: dono gera link; cliente B recebe 403; sem sessão recebe 401
+  assert.equal((await s.pedir(`/api/orcamentos/${criado.json.numero}/link-pdf`, { metodo: 'POST' })).status, 401);
+  assert.equal((await s.pedir(`/api/orcamentos/${criado.json.numero}/link-pdf`, { metodo: 'POST', cookie: ckB })).status, 403);
+  const linkRes = await s.pedir(`/api/orcamentos/${criado.json.numero}/link-pdf`, { metodo: 'POST', cookie: ckA });
+  assert.equal(linkRes.status, 200);
+  assert.equal(linkRes.json.numero, criado.json.numero);
+  const urlPublica = linkRes.json.url_relativa;
+
+  // Acesso PÚBLICO (SEM cookie de login!) retorna 200 application/pdf válido e 0% preço / 0% estoque
+  const pdfPub = await s.pedir(urlPublica);
+  assert.equal(pdfPub.status, 200);
+  assert.equal(pdfPub.headers['content-type'], 'application/pdf');
+  assert.equal(pdfPub.headers['content-disposition'], `inline; filename="${criado.json.numero}.pdf"`);
+  assert.equal(pdfPub.headers['cache-control'], 'private, max-age=300');
+  assert.ok(pdfPub.texto.startsWith('%PDF-1.4'));
+  assert.ok(pdfPub.texto.includes('%%EOF'));
+  assert.ok(pdfPub.texto.includes('BAP AUTOPARTS'));
+  assert.ok(pdfPub.texto.includes(criado.json.numero));
+  assert.ok(pdfPub.texto.includes('AMT7000'));
+  assert.ok(pdfPub.texto.includes('BDA50000'));
+  assert.ok(!/(?:R\$|pre[cç]o|estoque|valor|margem|custo)/i.test(pdfPub.texto), 'PDF não pode conter preço/valor/estoque');
+
+  // HEAD também funciona sem login
+  const headPub = await s.pedir(urlPublica, { metodo: 'HEAD' });
+  assert.equal(headPub.status, 200);
+  assert.equal(headPub.headers['content-type'], 'application/pdf');
+  assert.equal(headPub.buf.length, 0);
+
+  // Rejeita assinatura adulterada, exp adulterado, número trocado e query ausente (403 neutro)
+  const uObj = new URL(urlPublica, 'http://local');
+  const expOrig = uObj.searchParams.get('exp');
+  const sigOrig = uObj.searchParams.get('sig');
+  const sigAdulterada = (sigOrig[0] === 'a' ? 'b' : 'a') + sigOrig.slice(1);
+  assert.equal((await s.pedir(`/orcamento-pdf/${criado.json.numero}?exp=${expOrig}&sig=${sigAdulterada}`)).status, 403);
+  assert.equal((await s.pedir(`/orcamento-pdf/${criado.json.numero}?exp=${Number(expOrig) + 60}&sig=${sigOrig}`)).status, 403);
+  assert.equal((await s.pedir(`/orcamento-pdf/ORC-2026-9999?exp=${expOrig}&sig=${sigOrig}`)).status, 403);
+  assert.equal((await s.pedir(`/orcamento-pdf/${criado.json.numero}`)).status, 403);
+  assert.equal((await s.pedir('/orcamento-pdf/invalido')).status, 403);
+
+  // Continua válido até 7 dias - 1s e expira com 410 após 7 dias + 1s
+  s.avancar((ORCAMENTO_LINK_TTL_SEG - 1) * 1000);
+  assert.equal((await s.pedir(urlPublica)).status, 200);
+  s.avancar(2000);
+  const expirado = await s.pedir(urlPublica);
+  assert.equal(expirado.status, 410);
+  assert.ok(expirado.json?.erro);
+
+  // Segurança nos logs: assinatura, segredo e CNPJ nunca aparecem nos logs
+  const todosLogs = s.logs.join('\n');
+  assert.ok(!todosLogs.includes(sigOrig), 'log não pode vazar assinatura');
+  assert.ok(!todosLogs.includes(segredoPdfCustom), 'log não pode vazar segredo PDF');
+  assert.ok(!todosLogs.includes('12345678000195'), 'log não pode vazar CNPJ');
 });
