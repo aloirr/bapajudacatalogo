@@ -14,8 +14,16 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { criarEstoque, FONTE_ESTOQUE, LIMITE_PADRAO, LIMITE_MAX } from './estoque.mjs';
 import { agendarRecarga } from './recarga.mjs';
-import { criarLojaHistorico, HISTORICO_MAX_BYTES, normCnpj, validarPayloadHistorico } from './historico.mjs';
-import { criarLojaOrcamentos, gerarPdfOrcamento, ORCAMENTO_MAX_BYTES, validarNovoOrcamento } from './orcamentos.mjs';
+import { cnpjValido, criarLojaHistorico, formatarCnpj, HISTORICO_MAX_BYTES, normCnpj, validarPayloadHistorico } from './historico.mjs';
+import {
+  assinarLinkPdfOrcamento,
+  criarLojaOrcamentos,
+  gerarPdfOrcamento,
+  MSG_LINK_INVALIDO,
+  ORCAMENTO_MAX_BYTES,
+  validarNovoOrcamento,
+  verificarLinkPdfOrcamento,
+} from './orcamentos.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..');
@@ -58,6 +66,8 @@ const MSG = {
   usuarioExiste: 'Esse usuário já existe.',
   logoTipo: 'Envie a logo em PNG, JPG ou WEBP.',
   estoque: 'Estoque indisponível no momento.',
+  cnpjInvalido: 'Informe um CNPJ válido (14 dígitos).',
+  historicoProprio: 'Você só pode consultar o histórico do seu próprio CNPJ.',
 };
 const RETRY = { 'Retry-After': String(JANELA_ERROS_MS / 1000) };
 
@@ -405,6 +415,7 @@ export async function criarServico(opcoes = {}) {
   try { pdfsReal = fs.realpathSync(pastaPdfs); } catch { pdfsReal = path.resolve(pastaPdfs); }
 
   const segredo = env.SESSAO_SEGREDO || '';
+  const segredoPdfBruto = env.ORCAMENTO_PDF_SECRET || '';
   const chaveInterna = env.CHAVE_INTERNA || '';
   const adminUsuario = normUsuario(env.ADMIN_USUARIO || 'admin');
   const origens = new Set(
@@ -430,7 +441,7 @@ export async function criarServico(opcoes = {}) {
   else {
     loja = criarLoja(env.PASTA_DADOS);
     lojaHistorico = criarLojaHistorico(env.PASTA_DADOS);
-    lojaOrcamentos = criarLojaOrcamentos(env.PASTA_DADOS);
+    lojaOrcamentos = criarLojaOrcamentos(env.PASTA_DADOS, { agora });
     try {
       loja.abrir();
       log(`usuarios ok ${loja.tamanho()}`);
@@ -441,6 +452,10 @@ export async function criarServico(opcoes = {}) {
     }
   }
   if (segredo.length < 16) fechar('sem SESSAO_SEGREDO');
+  if (segredoPdfBruto && segredoPdfBruto.length < 16) fechar('ORCAMENTO_PDF_SECRET curta');
+  const segredoPdf = segredoPdfBruto.length >= 16
+    ? segredoPdfBruto
+    : (segredo.length >= 16 ? crypto.createHmac('sha256', segredo).update('bap:orcamento-pdf:v1').digest('hex') : '');
   if (!fechado && loja.tamanho() === 0) {
     const inicial = env.ADMIN_SENHA_INICIAL || '';
     if (!RE_USUARIO.test(adminUsuario)) fechar('ADMIN_USUARIO invalido');
@@ -498,11 +513,40 @@ export async function criarServico(opcoes = {}) {
     return Boolean(host) && (o === `http://${host}` || o === `https://${host}`);
   }
 
-  const publico = (nome, u) => ({
-    usuario: nome, nome: u.nome, empresa: u.empresa, cnpj: normCnpj(u.cnpj || ''),
-    admin: u.admin === true, estoque: podeVerEstoque(nome, u), podeBuscarQualquerCnpj: podeBuscarQualquerCnpj(nome, u),
-    ativo: u.ativo === true, temLogo: Boolean(u.logo), trocarSenha: u.trocarSenha === true, ultimoAcesso: u.ultimoAcesso || null,
-  });
+  function extrairCnpjEntrada(c) {
+    const temCli = 'cnpj_cliente' in c;
+    const temCnpj = 'cnpj' in c;
+    if (!temCli && !temCnpj) return { informado: false, ok: true, valor: '' };
+    const normalizar = (v) => {
+      if (v === null || v === undefined) return { ok: true, valor: '' };
+      if (typeof v !== 'string' && typeof v !== 'number') return { ok: false };
+      if (typeof v === 'string' && !v.trim()) return { ok: true, valor: '' };
+      if (!cnpjValido(v)) return { ok: false };
+      return { ok: true, valor: normCnpj(v) };
+    };
+    const rCli = temCli ? normalizar(c.cnpj_cliente) : null;
+    const rCnpj = temCnpj ? normalizar(c.cnpj) : null;
+    if ((rCli && !rCli.ok) || (rCnpj && !rCnpj.ok)) {
+      return { informado: true, ok: false, erro: 'CNPJ inválido: informe 14 dígitos válidos.' };
+    }
+    if (rCli && rCnpj && rCli.valor !== rCnpj.valor) {
+      return { informado: true, ok: false, erro: 'Os campos cnpj e cnpj_cliente devem ter o mesmo valor.' };
+    }
+    return { informado: true, ok: true, valor: (rCli ?? rCnpj).valor };
+  }
+
+  const publico = (nome, u) => {
+    const cnpj = normCnpj(u.cnpj || '');
+    const resumoHist = cnpj && lojaHistorico ? lojaHistorico.resumoCnpj(cnpj) : { temHistorico: false, totalItens: 0 };
+    return {
+      usuario: nome, nome: u.nome, empresa: u.empresa,
+      cnpj, cnpj_cliente: cnpj, cnpj_formatado: formatarCnpj(cnpj),
+      tem_historico_proprio: resumoHist.temHistorico,
+      historico_itens: resumoHist.totalItens,
+      admin: u.admin === true, estoque: podeVerEstoque(nome, u), podeBuscarQualquerCnpj: podeBuscarQualquerCnpj(nome, u),
+      ativo: u.ativo === true, temLogo: Boolean(u.logo), trocarSenha: u.trocarSenha === true, ultimoAcesso: u.ultimoAcesso || null,
+    };
+  };
 
   // ---------- arquivos de site/ ----------
   async function acharNoSite(logico) {
@@ -563,19 +607,32 @@ export async function criarServico(opcoes = {}) {
     return null;
   }
 
-  // ---------- códigos para a placa ----------
-  let codigosCache = null;
-  async function codigos() {
+  // ---------- códigos para a placa e descrições para o histórico (cache único) ----------
+  let produtosCache = null;
+  async function carregarProdutosCache() {
     const arq = path.join(siteReal, 'data', 'produtos.json');
     const st = await fsp.stat(arq);
     const k = `${st.size}|${st.mtimeMs}`;
-    if (codigosCache && codigosCache.k === k) return codigosCache.corpo;
+    if (produtosCache && produtosCache.k === k) return produtosCache;
     const j = JSON.parse(await fsp.readFile(arq, 'utf8'));
     const lista = [];
-    for (const p of Array.isArray(j?.produtos) ? j.produtos : []) if (p && typeof p.c === 'string' && p.c.trim()) lista.push(p.c);
-    const corpo = JSON.stringify({ total: lista.length, codigos: lista });
-    codigosCache = { k, corpo };
-    return corpo;
+    const mapa = new Map();
+    for (const p of Array.isArray(j?.produtos) ? j.produtos : []) {
+      if (p && typeof p.c === 'string' && p.c.trim()) {
+        lista.push(p.c);
+        mapa.set(p.c.trim().toUpperCase(), typeof p.d === 'string' ? p.d.trim() : '');
+      }
+    }
+    produtosCache = { k, corpo: JSON.stringify({ total: lista.length, codigos: lista }), mapa };
+    return produtosCache;
+  }
+
+  async function codigos() {
+    return (await carregarProdutosCache()).corpo;
+  }
+
+  async function mapaDescricoes() {
+    try { return (await carregarProdutosCache()).mapa; } catch { return new Map(); }
   }
 
   // ---------- rotas da API ----------
@@ -666,11 +723,9 @@ export async function criarServico(opcoes = {}) {
       if (empresa === null) return json(res, 400, { erro: MSG.empresaLonga });
       if (!senhaValida(c.senha)) return json(res, 400, { erro: MSG_SENHA });
       if ('estoque' in c && typeof c.estoque !== 'boolean') return json(res, 400, { erro: MSG.pedido });
-      let cnpj = '';
-      if ('cnpj' in c && c.cnpj !== null && c.cnpj !== '') {
-        cnpj = normCnpj(c.cnpj);
-        if (!cnpj) return json(res, 400, { erro: 'CNPJ inválido: informe 14 dígitos.' });
-      }
+      const cnpjRes = extrairCnpjEntrada(c);
+      if (!cnpjRes.ok) return json(res, 400, { erro: cnpjRes.erro });
+      const cnpj = cnpjRes.valor;
       if (loja.get(usuario)) return json(res, 409, { erro: MSG.usuarioExiste });
       const hash = await gerarHash(c.senha);
       let r;
@@ -704,13 +759,10 @@ export async function criarServico(opcoes = {}) {
         if (typeof c.estoque !== 'boolean') return json(res, 400, { erro: MSG.pedido });
         mud.estoque = c.estoque;
       }
-      if ('cnpj' in c) {
-        if (c.cnpj === null || c.cnpj === '') mud.cnpj = '';
-        else {
-          const cnpjLimpo = normCnpj(c.cnpj);
-          if (!cnpjLimpo) return json(res, 400, { erro: 'CNPJ inválido: informe 14 dígitos.' });
-          mud.cnpj = cnpjLimpo;
-        }
+      const cnpjRes = extrairCnpjEntrada(c);
+      if (cnpjRes.informado) {
+        if (!cnpjRes.ok) return json(res, 400, { erro: cnpjRes.erro });
+        mud.cnpj = cnpjRes.valor;
       }
       if (!Object.keys(mud).length) return json(res, 400, { erro: 'Nada para alterar.' });
       let r;
@@ -852,28 +904,68 @@ export async function criarServico(opcoes = {}) {
     } catch { return json(res, 503, { erro: MSG.gravar }); }
   }
 
-  function apiClienteHistorico(req, res, s, url) {
+  async function apiClienteHistorico(req, res, s, url) {
     if (req.method !== 'GET') return metodoErrado(res, 'GET');
     const q = new URL(url, 'http://local').searchParams;
     const brutoCnpj = (q.get('cnpj') || '').trim();
     const pedidoCnpj = normCnpj(brutoCnpj);
-    if (brutoCnpj && !pedidoCnpj) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
+    if (brutoCnpj && !pedidoCnpj) return json(res, 400, { erro: MSG.cnpjInvalido });
     const podeQualquer = podeBuscarQualquerCnpj(s.nome, s.u);
     const proprio = normCnpj(s.u.cnpj || '');
     let alvo = '';
     if (podeQualquer) {
       alvo = pedidoCnpj || proprio;
-      if (!alvo) return json(res, 400, { erro: 'Informe um CNPJ válido (14 dígitos).' });
+      if (!alvo) return json(res, 400, { erro: MSG.cnpjInvalido });
     } else {
       if (!proprio) return json(res, 400, { erro: 'Seu usuário não possui CNPJ vinculado.' });
       if (pedidoCnpj && pedidoCnpj !== proprio) {
-        return json(res, 403, { erro: 'Você só pode consultar o histórico do seu próprio CNPJ.' });
+        return json(res, 403, { erro: MSG.historicoProprio });
       }
       alvo = proprio;
     }
-    const resp = lojaHistorico.consultar(alvo);
+    const descricoes = await mapaDescricoes();
+    const resp = lojaHistorico.consultar(alvo, { descricoes });
     return json(res, 200, resp);
   }
+
+  async function apiMeuHistorico(req, res, s, url) {
+    if (req.method !== 'GET') return metodoErrado(res, 'GET');
+    const q = new URL(url, 'http://local').searchParams;
+    const brutoCnpj = (q.get('cnpj') || '').trim();
+    const proprio = normCnpj(s.u.cnpj || '');
+    if (brutoCnpj) {
+      const pedidoCnpj = normCnpj(brutoCnpj);
+      if (!pedidoCnpj) return json(res, 400, { erro: MSG.cnpjInvalido });
+      if (!proprio || pedidoCnpj !== proprio) {
+        return json(res, 403, { erro: MSG.historicoProprio });
+      }
+    }
+    if (!proprio) {
+      const meta = lojaHistorico.metadados();
+      return json(res, 200, {
+        vinculado: false,
+        cnpj: '',
+        cnpj_formatado: '',
+        nome: '',
+        encontrado: false,
+        referencia: meta.referencia,
+        atualizado_em: meta.atualizado_em,
+        total_itens: 0,
+        total_unidades: 0,
+        itens: [],
+        por_codigo: {},
+      });
+    }
+    const descricoes = await mapaDescricoes();
+    const resp = lojaHistorico.consultar(proprio, { descricoes });
+    return json(res, 200, {
+      vinculado: true,
+      ...resp,
+      nome: resp.nome || s.u.empresa || s.u.nome || '',
+    });
+  }
+
+  const montarLinkPdf = (numero) => assinarLinkPdfOrcamento({ numero, segredo: segredoPdf, agoraMs: agora() });
 
   async function apiOrcamentos(req, res, s, numero, sub) {
     const podeQualquer = podeBuscarQualquerCnpj(s.nome, s.u);
@@ -898,14 +990,24 @@ export async function criarServico(opcoes = {}) {
       if (!val.ok) return json(res, val.status || 400, { erro: val.erro });
       try {
         const criado = await lojaOrcamentos.criar(val.dados);
-        return json(res, 201, { ...criado, pdf_url: `/api/orcamentos/${encodeURIComponent(criado.numero)}/pdf` });
+        return json(res, 201, {
+          ...criado,
+          pdf_url: `/api/orcamentos/${encodeURIComponent(criado.numero)}/pdf`,
+          link_pdf: montarLinkPdf(criado.numero),
+        });
       } catch { return json(res, 503, { erro: MSG.gravar }); }
     }
-    if (req.method !== 'GET' && req.method !== 'HEAD') return metodoErrado(res, 'GET, HEAD');
+    if (sub === 'link-pdf') {
+      if (req.method !== 'POST') return metodoErrado(res, 'POST');
+      req.resume();
+    } else if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return metodoErrado(res, 'GET, HEAD');
+    }
     const orc = lojaOrcamentos.buscar(numero);
     if (!orc) return json(res, 404, { erro: MSG.naoEncontrado });
     const dono = s.u.admin === true || orc.usuario === s.nome || (proprioCnpj && orc.cliente?.cnpj === proprioCnpj);
     if (!dono) return json(res, 403, { erro: 'Sem permissão para acessar este orçamento.' });
+    if (sub === 'link-pdf') return json(res, 200, montarLinkPdf(orc.numero));
     if (sub === 'pdf') {
       const pdf = gerarPdfOrcamento(orc);
       return enviar(res, 200, pdf, 'application/pdf', {
@@ -913,7 +1015,33 @@ export async function criarServico(opcoes = {}) {
       }, req.method === 'HEAD');
     }
     if (sub !== null) return json(res, 404, { erro: MSG.naoEncontrado });
-    return json(res, 200, { ...orc, pdf_url: `/api/orcamentos/${encodeURIComponent(orc.numero)}/pdf` });
+    return json(res, 200, {
+      ...orc,
+      pdf_url: `/api/orcamentos/${encodeURIComponent(orc.numero)}/pdf`,
+      link_pdf: montarLinkPdf(orc.numero),
+    });
+  }
+
+  function apiOrcamentoPdfPublico(req, res, rota, url) {
+    const m = /^\/orcamento-pdf\/(ORC-\d{4}-\d{4,6})$/.exec(rota);
+    if (!m) return erro(req, res, 403, MSG_LINK_INVALIDO);
+    const numero = m[1];
+    const qs = new URLSearchParams(url.split('?')[1] || '');
+    const ver = verificarLinkPdfOrcamento({
+      numero,
+      exp: qs.get('exp') || '',
+      sig: qs.get('sig') || '',
+      segredo: segredoPdf,
+      agoraMs: agora(),
+    });
+    if (!ver.ok) return erro(req, res, ver.status, ver.erro);
+    const orc = lojaOrcamentos.buscar(numero);
+    if (!orc) return erro(req, res, 404, MSG.naoEncontrado);
+    const pdf = gerarPdfOrcamento(orc);
+    return enviar(res, 200, pdf, 'application/pdf', {
+      'Content-Disposition': `inline; filename="${orc.numero}.pdf"`,
+      'Cache-Control': 'private, max-age=300',
+    }, req.method === 'HEAD');
   }
 
   // ---------- roteador ----------
@@ -942,6 +1070,13 @@ export async function criarServico(opcoes = {}) {
       return enviar(res, 200, corpo, 'application/json; charset=utf-8');
     }
     if (fechado) { p.nome = 'fechado'; req.resume(); return erro(req, res, 503, MSG.indisponivel); }
+
+    if (rota === '/orcamento-pdf' || rota.startsWith('/orcamento-pdf/')) {
+      p.nome = 'orcamento-pdf';
+      req.resume();
+      if (req.method !== 'GET' && req.method !== 'HEAD') return metodoErrado(res, 'GET, HEAD');
+      return apiOrcamentoPdfPublico(req, res, rota, url);
+    }
 
     const api = rota.startsWith('/api/') || rota === '/api';
     const baixar = /^\/admin\/pdfs\/baixar\/([^/]+)$/.exec(rota);
@@ -997,12 +1132,17 @@ export async function criarServico(opcoes = {}) {
         if (!s.u.admin) return json(res, 404, { erro: MSG.naoEncontrado });
         return apiPdfs(req, res);
       }
+      if (rota === '/api/meu-historico') {
+        p.nome = 'meu-historico';
+        req.resume();
+        return apiMeuHistorico(req, res, s, url);
+      }
       if (rota === '/api/cliente/historico') {
         p.nome = 'cliente-historico';
         req.resume();
         return apiClienteHistorico(req, res, s, url);
       }
-      const mo = /^\/api\/orcamentos(?:\/(ORC-\d{4}-\d{4,6})(?:\/(pdf))?)?$/.exec(rota);
+      const mo = /^\/api\/orcamentos(?:\/(ORC-\d{4}-\d{4,6})(?:\/(pdf|link-pdf))?)?$/.exec(rota);
       if (mo) {
         p.nome = 'orcamentos';
         return apiOrcamentos(req, res, s, mo[1] ?? null, mo[2] ?? null);

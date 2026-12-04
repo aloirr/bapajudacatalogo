@@ -1,15 +1,59 @@
-// Orçamentos do BAP Catálogo (CAT-SIM, 03/12/2026). Node 20+, sem dependências externas.
-// Numeração ORC-AAAA-NNNN, persistência atômica e geração de PDF A4 puro (PDF 1.4),
-// 100% SEM PREÇO E SEM ESTOQUE (trava dura compartilhada com historico.mjs).
+// Orçamentos do BAP Catálogo (CAT-SIM / CAT-COMPROU, 04/12/2026). Node 20+, sem dependências externas.
+// Numeração ORC-AAAA-NNNN, persistência atômica, link público assinado (7 dias, HMAC-SHA256)
+// e geração de PDF A4 puro (PDF 1.4), 100% SEM PREÇO E SEM ESTOQUE (trava dura compartilhada com historico.mjs).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { formatarCnpj, gravarAtomico, limparTexto, normCnpj, temCampoProibido } from './historico.mjs';
 
 export const ORCAMENTO_MAX_BYTES = 128 * 1024;
+export const ORCAMENTO_LINK_TTL_SEG = 7 * 24 * 60 * 60; // 7 dias
+const RE_NUMERO_ORC = /^ORC-\d{4}-\d{4,6}$/;
+const RE_EXP = /^\d{10,12}$/;
+const RE_SIG_HEX = /^[0-9a-f]{64}$/i;
 const ITENS_MAX = 200;
 const OBS_MAX = 500;
 const ORCAMENTOS_MAX = 5000;
+
+export const MSG_LINK_INVALIDO = 'Link inválido.';
+
+function hmacLinkPdf(segredo, numero, exp) {
+  return crypto.createHmac('sha256', segredo).update(`orcamento-pdf:v1:${numero}:${exp}`).digest('hex');
+}
+
+export function assinarLinkPdfOrcamento({ numero, segredo, agoraMs = Date.now(), ttlSeg = ORCAMENTO_LINK_TTL_SEG }) {
+  if (!RE_NUMERO_ORC.test(String(numero || '')) || typeof segredo !== 'string' || segredo.length < 16) {
+    throw new Error('Parâmetros inválidos para assinar link do orçamento.');
+  }
+  const exp = Math.floor(agoraMs / 1000) + ttlSeg;
+  const sig = hmacLinkPdf(segredo, numero, exp);
+  return {
+    numero,
+    url_relativa: `/orcamento-pdf/${encodeURIComponent(numero)}?exp=${exp}&sig=${sig}`,
+    expira_em: new Date(exp * 1000).toISOString(),
+  };
+}
+
+export function verificarLinkPdfOrcamento({ numero, exp, sig, segredo, agoraMs = Date.now() }) {
+  const numStr = String(numero || '');
+  const expStr = String(exp || '');
+  const sigStr = String(sig || '');
+  if (!RE_NUMERO_ORC.test(numStr) || !RE_EXP.test(expStr) || !RE_SIG_HEX.test(sigStr) || typeof segredo !== 'string' || segredo.length < 16) {
+    return { ok: false, status: 403, erro: MSG_LINK_INVALIDO };
+  }
+  const esperadoHex = hmacLinkPdf(segredo, numStr, expStr);
+  const bufInformado = Buffer.from(sigStr.toLowerCase(), 'hex');
+  const bufEsperado = Buffer.from(esperadoHex, 'hex');
+  if (bufInformado.length !== bufEsperado.length || !crypto.timingSafeEqual(bufInformado, bufEsperado)) {
+    return { ok: false, status: 403, erro: MSG_LINK_INVALIDO };
+  }
+  const expNum = Number(expStr);
+  if (agoraMs >= expNum * 1000) {
+    return { ok: false, status: 410, erro: 'Link expirado. Solicite um novo link do orçamento.' };
+  }
+  return { ok: true, exp: expNum };
+}
 
 export function dataManaus(iso) {
   const d = iso ? new Date(iso) : new Date();
@@ -36,7 +80,7 @@ export function validarNovoOrcamento(bruto, { usuario, nomeUsuario, proprioCnpj,
   const itens = [];
   for (const it of itensBrutos) {
     if (!it || typeof it !== 'object') return { ok: false, status: 400, erro: 'Item inválido.' };
-    const codigo = limparTexto(it.codigo, 40).toUpperCase();
+    const codigo = limparTexto(it.codigo ?? it.codigo_bap, 40).toUpperCase();
     const descricao = limparTexto(it.descricao, 160);
     const aplicacao = limparTexto(it.aplicacao || '', 160);
     const quantidade = Number(it.quantidade);
@@ -74,7 +118,7 @@ export function validarNovoOrcamento(bruto, { usuario, nomeUsuario, proprioCnpj,
   };
 }
 
-export function criarLojaOrcamentos(pasta) {
+export function criarLojaOrcamentos(pasta, { agora = Date.now } = {}) {
   const arq = path.join(pasta, 'orcamentos.json');
   let estado = { versao: 1, sequenciaPorAno: {}, itens: [] };
   let fila = Promise.resolve();
@@ -90,7 +134,7 @@ export function criarLojaOrcamentos(pasta) {
   function criar(dados) {
     const p = fila.then(async () => {
       await fsp.mkdir(pasta, { recursive: true, mode: 0o700 });
-      const agoraIso = new Date().toISOString();
+      const agoraIso = new Date(agora()).toISOString();
       const { ano, texto: dataTexto } = dataManaus(agoraIso);
       const prox = (Number(estado.sequenciaPorAno[String(ano)]) || 0) + 1;
       const numero = `ORC-${ano}-${String(prox).padStart(4, '0')}`;
@@ -193,52 +237,55 @@ export function gerarPdfOrcamento(orc) {
     cmds.push(`${rgb[0]} ${rgb[1]} ${rgb[2]} RG ${larg} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
   };
 
-  const corAzul = [0.118, 0.2, 0.314];
-  const corAmbar = [0.784, 0.541, 0.18];
-  const corCinza = [0.42, 0.46, 0.52];
-  const corZebra = [0.975, 0.972, 0.96];
+  const corEscuro = [0.082, 0.082, 0.082];      // #151515
+  const corVerde = [0.384, 0.733, 0.278];       // #62BB47
+  const corVerdeEsc = [0.18, 0.42, 0.122];      // #2E6B1F
+  const corCinza = [0.357, 0.384, 0.369];       // #5B625E
+  const corZebra = [0.957, 0.961, 0.957];       // #F4F5F4
   const corBranco = [1, 1, 1];
 
   const iniciarPagina = (numPag) => {
     cmds = [];
-    retangulo(0, H - 72, W, 72, corAzul);
-    retangulo(0, H - 75, W, 3, corAmbar);
+    retangulo(0, H - 72, W, 72, corEscuro);
+    retangulo(0, H - 75, W, 3, corVerde);
     texto(M, H - 34, 'BAP AUTOPARTS', { tam: 17, fonte: 'F2', rgb: corBranco });
-    texto(M, H - 52, 'SOLICITAÇÃO DE ORÇAMENTO DE PEÇAS', { tam: 9, fonte: 'F1', rgb: [0.82, 0.85, 0.9] });
-    texto(W - M - 160, H - 34, orc.numero, { tam: 14, fonte: 'F2', rgb: corBranco });
-    texto(W - M - 160, H - 52, orc.data_manaus || dataManaus(orc.criado_em).texto, { tam: 8.5, fonte: 'F1', rgb: [0.82, 0.85, 0.9] });
+    texto(M, H - 52, 'SOLICITAÇÃO DE ORÇAMENTO DE PEÇAS', { tam: 9, fonte: 'F1', rgb: [0.85, 0.92, 0.84] });
+    texto(W - M - 160, H - 34, orc.numero, { tam: 14, fonte: 'F2', rgb: corVerde });
+    texto(W - M - 160, H - 52, orc.data_manaus || dataManaus(orc.criado_em).texto, { tam: 8.5, fonte: 'F1', rgb: [0.85, 0.88, 0.86] });
 
     let y = H - 96;
     if (numPag === 1) {
       retangulo(M, y - 48, UW, 54, corZebra);
-      linha(M, y - 48, M + UW, y - 48, [0.82, 0.84, 0.88], 0.8);
+      retangulo(M, y - 48, 4, 54, corVerde);
+      linha(M, y - 48, M + UW, y - 48, [0.82, 0.85, 0.83], 0.8);
       const nomeCli = orc.cliente?.nome || 'Cliente não informado';
       const cnpjTxt = orc.cliente?.cnpj_formatado || (orc.cliente?.cnpj ? formatarCnpj(orc.cliente.cnpj) : 'Não informado');
-      texto(M + 10, y - 12, `Cliente: ${nomeCli.slice(0, 62)}`, { tam: 9.5, fonte: 'F2' });
-      texto(M + 10, y - 28, `CNPJ: ${cnpjTxt}`, { tam: 9, fonte: 'F1', rgb: corCinza });
-      texto(M + 10, y - 42, `Solicitante: ${(orc.solicitante || orc.usuario || '').slice(0, 50)}`, { tam: 9, fonte: 'F1', rgb: corCinza });
+      texto(M + 12, y - 12, `Cliente: ${nomeCli.slice(0, 62)}`, { tam: 9.5, fonte: 'F2', rgb: corEscuro });
+      texto(M + 12, y - 28, `CNPJ: ${cnpjTxt}`, { tam: 9, fonte: 'F1', rgb: corCinza });
+      texto(M + 12, y - 42, `Solicitante: ${(orc.solicitante || orc.usuario || '').slice(0, 50)}`, { tam: 9, fonte: 'F1', rgb: corCinza });
       const totalPecas = orc.itens.reduce((acc, it) => acc + it.quantidade, 0);
-      texto(M + UW - 150, y - 16, `Itens distintos: ${orc.itens.length}`, { tam: 9, fonte: 'F2' });
+      texto(M + UW - 150, y - 16, `Itens distintos: ${orc.itens.length}`, { tam: 9, fonte: 'F2', rgb: corVerdeEsc });
       texto(M + UW - 150, y - 32, `Quantidade total: ${totalPecas}`, { tam: 9, fonte: 'F1', rgb: corCinza });
       y -= 66;
     }
 
-    retangulo(M, y - 20, UW, 20, corAzul);
+    retangulo(M, y - 20, UW, 20, corVerdeEsc);
     texto(M + 6, y - 14, '#', { tam: 8.5, fonte: 'F2', rgb: corBranco });
     texto(M + 30, y - 14, 'CÓDIGO BAP', { tam: 8.5, fonte: 'F2', rgb: corBranco });
-    texto(M + 125, y - 14, 'DESCRIÇÃO / APLICAÇÃO', { tam: 8.5, fonte: 'F2', rgb: corBranco });
+    texto(M + 125, y - 14, 'PRODUTO / APLICAÇÃO', { tam: 8.5, fonte: 'F2', rgb: corBranco });
     texto(M + UW - 42, y - 14, 'QTD.', { tam: 8.5, fonte: 'F2', rgb: corBranco });
     return y - 24;
   };
 
   const comRodape = (conteudo, numPag, totalPags) => {
     cmds = [conteudo];
-    retangulo(0, 0, W, 38, corAzul);
-    texto(M, 22, 'Documento sem valores e sem posição de estoque. Preços e disponibilidade serão confirmados pelo vendedor BAP AUTOPARTS.', {
-      tam: 7.5, fonte: 'F1', rgb: [0.84, 0.87, 0.92],
+    retangulo(0, 0, W, 38, corEscuro);
+    retangulo(0, 38, W, 2, corVerde);
+    texto(M, 22, 'Solicitação de orçamento BAP AUTOPARTS. Condições comerciais e prazo serão confirmados pela equipe de vendas.', {
+      tam: 7.5, fonte: 'F1', rgb: [0.88, 0.9, 0.89],
     });
     texto(M, 9, `BAP AUTOPARTS · ${orc.numero} · Página ${numPag} de ${totalPags}`, {
-      tam: 7.5, fonte: 'F1', rgb: [0.7, 0.75, 0.82],
+      tam: 7.5, fonte: 'F1', rgb: [0.72, 0.78, 0.74],
     });
     return cmds.join('\n');
   };
