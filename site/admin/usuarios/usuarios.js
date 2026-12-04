@@ -21,6 +21,16 @@
   const versaoLogo = {}; // muda depois de enviar ou remover a logo, para o navegador não mostrar a antiga
 
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const soDigitos = (s) => String(s || "").replace(/\D/g, "");
+  const normCnpj = (s) => { const d = soDigitos(s); return d.length === 14 ? d : ""; };
+  const formatarCnpj = (s) => {
+    const d = soDigitos(s).slice(0, 14);
+    if (d.length <= 2) return d;
+    if (d.length <= 5) return d.slice(0, 2) + "." + d.slice(2);
+    if (d.length <= 8) return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5);
+    if (d.length <= 12) return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) + "/" + d.slice(8);
+    return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) + "/" + d.slice(8, 12) + "-" + d.slice(12);
+  };
   const urlLogo = (u) => `/api/usuarios/${encodeURIComponent(u.usuario)}/logo` + (versaoLogo[u.usuario] ? "?v=" + versaoLogo[u.usuario] : "");
   // sem logo: a da BAP (para o admin, ela é a logo da empresa dele)
   const semLogo = (u) => (u.admin ? "Logo da BAP" : "Sem logo: logo da BAP");
@@ -46,8 +56,9 @@
       : u.ativo
         ? bt("editar", "Editar", "Editar") + bt("senha", "Trocar senha", "Trocar a senha de") + bt("desativar", "Desativar", "Desativar")
         : bt("editar", "Editar", "Editar") + bt("reativar", "Reativar", "Reativar");
+    const cnpjTxt = u.cnpj ? `<small>CNPJ: ${esc(formatarCnpj(u.cnpj))}</small>` : "";
     return `<tr${u.ativo ? "" : ' class="off"'}>
-      <td class="us-td-emp"><div class="us-emp">${logoDe(u)}<div><b>${esc(u.empresa)}</b>${u.temLogo || u.admin ? "" : "<small>Sem logo: usa a da BAP</small>"}</div></div></td>
+      <td class="us-td-emp"><div class="us-emp">${logoDe(u)}<div><b>${esc(u.empresa)}</b>${cnpjTxt}${u.temLogo || u.admin ? "" : "<small>Sem logo: usa a da BAP</small>"}</div></div></td>
       <td data-rot="Nome">${n}</td>
       <td data-rot="Usuário"><span class="us-login">${ua}</span></td>
       <td data-rot="Situação"><div class="us-sit">${u.admin ? '<span class="tag tag-escura">Admin</span>' : ""}${u.ativo ? '<span class="tag tag-verde">Ativo</span>' : '<span class="tag">Desativado</span>'}${!u.admin && u.estoque === true ? '<span class="tag">Vê o estoque</span>' : ""}${u.ativo && u.trocarSenha ? '<span class="tag">Falta trocar a senha inicial</span>' : ""}</div></td>
@@ -57,7 +68,7 @@
   }
   function mostrarLista() {
     const t = norm(busca.value.trim());
-    const achados = t ? USUARIOS.filter((u) => norm([u.nome, u.empresa, u.usuario].join(" ")).includes(t)) : USUARIOS;
+    const achados = t ? USUARIOS.filter((u) => norm([u.nome, u.empresa, u.usuario, u.cnpj || ""].join(" ")).includes(t)) : USUARIOS;
     const ativos = USUARIOS.filter((u) => u.ativo).length;
     const pl = (k, um, varios) => k + " " + (k === 1 ? um : varios);
     total.textContent = !t ? `${pl(USUARIOS.length, "usuário", "usuários")} · ${pl(ativos, "ativo", "ativos")}`
@@ -203,13 +214,14 @@
     VOLTA_FOCO = { acao: "criar" };
     const corpo = abrirJanela("Criar usuário", `<form class="form" novalidate><div id="dlg-aviso"></div>
       <div class="duas">${campoTexto("n-nome", "Nome", 'autocomplete="off" maxlength="80" required autofocus')}${campoTexto("n-emp", "Empresa", 'autocomplete="organization" maxlength="80" required')}</div>
-      ${campoTexto("n-us", "Usuário (para entrar)", 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required', `${REGRA_US[0].toUpperCase() + REGRA_US.slice(1)}. Ex.: maria.silva. Não muda depois.`)}
+      <div class="duas">${campoTexto("n-us", "Usuário (para entrar)", 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required', `${REGRA_US[0].toUpperCase() + REGRA_US.slice(1)}. Ex.: maria.silva. Não muda depois.`)}${campoTexto("n-cnpj", "CNPJ do cliente (opcional)", 'autocomplete="off" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"', "Vincula o histórico de compras e orçamentos só a este CNPJ.")}</div>
       ${campoSenha("n-senha", "Senha inicial", F.DICA_MIN + " O usuário troca no 1º acesso.")}
       ${caixaEstoque("n-estoque", false)}
       ${blocoLogo(null)}
       ${ACOES("Criar usuário")}</form>`);
     const f = $("form", corpo), aviso = $("#dlg-aviso", corpo);
-    const nome = $("#n-nome", corpo), emp = $("#n-emp", corpo), us = $("#n-us", corpo), senha = $("#n-senha", corpo);
+    const nome = $("#n-nome", corpo), emp = $("#n-emp", corpo), us = $("#n-us", corpo), cnpj = $("#n-cnpj", corpo), senha = $("#n-senha", corpo);
+    cnpj.addEventListener("input", () => { cnpj.value = formatarCnpj(cnpj.value); });
     ligarGerar(corpo);
     const logo = ligarLogo(corpo, null);
     // o usuário sugerido pelo nome ("Maria Silva" → "maria.silva"), até o admin mexer nele
@@ -228,11 +240,15 @@
       if (!emp.value.trim()) F.erroCampo(emp, "Digite a empresa.");
       if (!us.value) F.erroCampo(us, "Digite o usuário.");
       else if (!RX_USUARIO.test(us.value)) F.erroCampo(us, "Confira o usuário: ele não segue a regra acima.");
+      const cnpjLimpo = soDigitos(cnpj.value);
+      if (cnpjLimpo && cnpjLimpo.length !== 14) F.erroCampo(cnpj, "Informe os 14 números do CNPJ ou deixe em branco.");
       F.conferirSenha(senha);
       if (F.focarErro(f)) return;
       const bt = $('button[type="submit"]', f);
       bt.disabled = true;
-      const r = await api("POST", "/api/usuarios", { usuario: us.value, nome: nome.value.trim(), empresa: emp.value.trim(), senha: senha.value, estoque: $("#n-estoque", corpo).checked });
+      const payload = { usuario: us.value, nome: nome.value.trim(), empresa: emp.value.trim(), senha: senha.value, estoque: $("#n-estoque", corpo).checked };
+      if (cnpjLimpo) payload.cnpj = cnpjLimpo;
+      const r = await api("POST", "/api/usuarios", payload);
       if (r.status !== 201 && r.status !== 200) {
         bt.disabled = false;
         if (r.status === 409) { F.erroCampo(us, F.erroDe(r, "Este usuário já existe. Escolha outro.")); us.focus(); return; }
@@ -250,23 +266,27 @@
   function editar(u) {
     const corpo = abrirJanela("Editar usuário", `<form class="form" novalidate><div id="dlg-aviso"></div>
       <div class="duas">${campoTexto("e-nome", "Nome", `autocomplete="off" maxlength="80" required autofocus value="${esc(u.nome)}"`)}${campoTexto("e-emp", "Empresa", `autocomplete="organization" maxlength="80" required value="${esc(u.empresa)}"`)}</div>
-      ${campoTexto("e-us", "Usuário (para entrar)", `autocomplete="off" readonly value="${esc(u.usuario)}"`, "O usuário não muda depois de criado.")}
+      <div class="duas">${campoTexto("e-us", "Usuário (para entrar)", `autocomplete="off" readonly value="${esc(u.usuario)}"`, "O usuário não muda depois de criado.")}${campoTexto("e-cnpj", "CNPJ do cliente (opcional)", `autocomplete="off" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="${esc(u.cnpj ? formatarCnpj(u.cnpj) : "")}"`, "Deixe em branco para desvincular.")}</div>
       ${u.admin ? "" : caixaEstoque("e-estoque", u.estoque === true)}
       ${blocoLogo(u)}
       ${ACOES("Salvar")}</form>`);
-    const f = $("form", corpo), aviso = $("#dlg-aviso", corpo), nome = $("#e-nome", corpo), emp = $("#e-emp", corpo);
+    const f = $("form", corpo), aviso = $("#dlg-aviso", corpo), nome = $("#e-nome", corpo), emp = $("#e-emp", corpo), cnpj = $("#e-cnpj", corpo);
+    cnpj.addEventListener("input", () => { cnpj.value = formatarCnpj(cnpj.value); });
     const logo = ligarLogo(corpo, u);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       F.limparErros(f); F.caixa(aviso, "", "");
       if (!nome.value.trim()) F.erroCampo(nome, "Digite o nome.");
       if (!emp.value.trim()) F.erroCampo(emp, "Digite a empresa.");
+      const cnpjLimpo = soDigitos(cnpj.value);
+      if (cnpjLimpo && cnpjLimpo.length !== 14) F.erroCampo(cnpj, "Informe os 14 números do CNPJ ou deixe em branco.");
       if (F.focarErro(f)) return;
       const bt = $('button[type="submit"]', f);
       bt.disabled = true;
       const mud = {};
       if (nome.value.trim() !== u.nome) mud.nome = nome.value.trim();
       if (emp.value.trim() !== u.empresa) mud.empresa = emp.value.trim();
+      if (cnpjLimpo !== (u.cnpj || "")) mud.cnpj = cnpjLimpo;
       const est = $("#e-estoque", corpo);
       if (est && est.checked !== (u.estoque === true)) mud.estoque = est.checked;
       if (Object.keys(mud).length) {

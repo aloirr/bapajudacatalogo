@@ -31,6 +31,7 @@
   const NOME_MARCA = new Map(); // marca sem acento → como a base escreve
   let TEM_VE = false;        // o produtos.json tem o campo "ve" (T-0017) em algum produto
   let POR_COD = new Map();   // código → produto
+  if (window.BAPOrcamento) window.BAPOrcamento.registrarBuscadorProduto((c) => POR_COD.get(normCod(c)));
   let INDICE = [];           // [{ p, desc, apl, marcas, outros, cods, mcods, eans, faixas }]
   const PALAVRAS = new Set(); // palavras (letras e números) que aparecem nas aplicações, para achar os modelos derivados
   const DERIVADOS = new Map(); // modelo → palavras derivadas (cache)
@@ -641,15 +642,19 @@
   function itemHtml(p, n, vei) {
     const href = "#/produto/" + encodeURIComponent(p.c);
     const compat = !!vei; // a lista (buscar) só tem o que serve no veículo
+    const orc = window.BAPOrcamento;
+    const seloCompra = orc ? orc.seloHistoricoHtml(p.c) : "";
+    const btOrc = orc ? `<span class="orc-slot" data-orc-slot="${esc(p.c)}">${orc.controleCartaoHtml(p.c, false)}</span>` : "";
     return `<article class="item" data-cod="${esc(p.c)}">
       <div class="foto${compat ? " com-tag" : ""}">${fotoZoomHtml(p, false, n < CARTOES_LOGO)}${compat ? TAG_COMPAT : ""}
         <span class="foto-cod" aria-hidden="true">${esc(p.c)}</span></div>
       <div class="corpo">
+        ${seloCompra}
         <a class="item-link" href="${href}"><span class="cod vh">${esc(p.c)}</span><span class="vh"> · </span>
         <span class="desc" title="${esc(anoMaisTxt(p.d))}">${anoMaisHtml(p.d)}</span></a>
         ${semAplicacao(p) ? `<span class="apl">${AVISO_SEM_APL}</span>` : ((t) => `<span class="apl"${t ? ` title="${esc(anoMaisTxt(t))}"` : ""}>${anoMaisHtml(t)}</span>`)(aplCartao(p))}
         <div class="item-pe">${refsHtml(p)}
-          <a class="bt bt-claro bt-detalhes" href="${href}">+ Detalhes<span class="vh"> do ${esc(p.c)}</span></a></div>
+          <div class="item-acoes">${btOrc}<a class="bt bt-claro bt-detalhes" href="${href}">+ Detalhes<span class="vh"> do ${esc(p.c)}</span></a></div></div>
       </div></article>`;
   }
 
@@ -1132,6 +1137,7 @@
     const todos = buscar(pr);
     let mostrando = 0;
     app.innerHTML = `<div class="busca-faixa"><div id="busca-topo"></div></div><div class="pagina-busca">
+      <div class="faixa-cnpj-wrap" hidden></div>
       <div class="barra-filtros" role="group" aria-label="Filtros"></div>
       <div class="etiquetas" role="group" aria-label="Filtros da pesquisa" hidden></div>
       <div class="res-topo"><h1>${pr.get("q") ? "Resultados" : "Todos os produtos"}</h1>
@@ -1142,6 +1148,11 @@
     montarBusca(document.getElementById("busca-topo"), pr);
     montarFiltros(pr, todos);
     montarLayout(pr, todos);
+    if (window.BAPOrcamento) {
+      window.BAPOrcamento.montarFaixaCnpj(app.querySelector(".faixa-cnpj-wrap"), () => {
+        if (lerRota().caminho === "/busca" && !JANELA && !ZOOM) render();
+      });
+    }
     const lista = app.querySelector(".lista");
     const mais = app.querySelector(".mais");
     // insere os próximos cartões e ajusta as etiquetas só deles (a volta à lista insere todos de uma vez)
@@ -1242,6 +1253,7 @@
   const ROTULO_FICHA = new Map([["C20AH", "Ah"], ["CCA18", "CCA"], ["TAMANHOARO", "Aro"]]);
   // rot: nome do grupo; nome: a opção e a etiqueta; ordem: a das opções
   const FILTROS = {
+    hi: { rot: "Histórico", historico: true, nome: () => "Já comprados" },
     li: { rot: "Linha" }, ca: { rot: "Categoria" }, si: { rot: "Sistema" }, fa: { rot: "Família" },
     ah: { rot: "Amperagem", medida: true, nome: (v) => v + " Ah", ordem: (a, b) => a - b },
     cca: { rot: "Partida a frio (CCA)", medida: true, nome: (v) => NOME_CCA.get(v) || v, ordem: (a, b) => ORDEM_CCA.get(a) - ORDEM_CCA.get(b) },
@@ -1250,7 +1262,9 @@
     ser: { rot: "Série", medida: true, nome: (v) => v, max: false, ordem: ordemSerie },
   };
   const MEDIDAS_TOPO = new Set(["aro", "med", "ser"]);
-  const valorFiltro = (p, k) => (FILTROS[k] && FILTROS[k].medida ? (MEDIDA.get(p) || {})[k] : p[k]);
+  const valorFiltro = (p, k) => (FILTROS[k] && FILTROS[k].historico
+    ? (window.BAPOrcamento && window.BAPOrcamento.jaComprou(p.c) ? "1" : "")
+    : FILTROS[k] && FILTROS[k].medida ? (MEDIDA.get(p) || {})[k] : p[k]);
   const nomeFiltro = (k, v) => (FILTROS[k].nome ? FILTROS[k].nome(v) : titulo(v));
   let FILTRO_FOCO = null; // { k, v, y }: o que reabrir e focar depois de refazer a lista
   let SERIE_FILTRO = "", SERIE_Q = ""; // filtro rápido do grupo Série (mantém na mesma busca)
@@ -2437,13 +2451,14 @@
           <div class="prod-cab">
             <${H} id="${naJanela ? "janela-tit" : "produto-tit"}">${esc(p.c)}</${H}>
             <div class="desc">${anoMaisHtml(p.d)}</div>
-            <div class="selos">${[p.ca, p.li].filter(Boolean).map((s) => `<span class="selo">${esc(titulo(s))}</span>`).join("")}</div>
+            <div class="selos">${[p.ca, p.li].filter(Boolean).map((s) => `<span class="selo">${esc(titulo(s))}</span>`).join("")}${window.BAPOrcamento ? window.BAPOrcamento.seloHistoricoHtml(p.c) : ""}</div>
           </div>
           ${secJunto(H2, junto)}
           ${dados}
         </div>
       </div>
       <div class="prod-barra nao-imprime" role="group" aria-label="Ações do produto">
+        ${window.BAPOrcamento ? `<span class="orc-slot orc-slot-prod" data-orc-slot="${esc(p.c)}" data-orc-modal="1">${window.BAPOrcamento.controleCartaoHtml(p.c, true)}</span>` : ""}
         <button class="bt" type="button" data-copiar="${esc(p.c)}">Copiar código</button>
         <button class="bt bt-claro bt-pdf" type="button">Salvar em PDF</button>
         ${voltar ? `<button class="bt bt-neutro bt-voltar" type="button"><span aria-hidden="true">←</span><span class="bt-rot">${voltar}</span></button>` : ""}
