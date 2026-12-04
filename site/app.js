@@ -675,7 +675,7 @@
     const orc = window.BAPOrcamento;
     const seloCompra = orc ? orc.seloHistoricoHtml(p.c) : "";
     const btOrc = orc ? `<span class="orc-slot" data-orc-slot="${esc(p.c)}">${orc.controleCartaoHtml(p.c, false)}</span>` : "";
-    return `<article class="item" data-cod="${esc(p.c)}">
+    return `<article class="item${seloCompra ? " ja-comprou" : ""}" data-cod="${esc(p.c)}">
       <div class="foto${compat ? " com-tag" : ""}">${fotoZoomHtml(p, false, n < CARTOES_LOGO)}${compat ? TAG_COMPAT : ""}
         <span class="foto-cod" aria-hidden="true">${esc(p.c)}</span></div>
       <div class="corpo">
@@ -1189,6 +1189,13 @@
         }
         render();
       });
+      if (pr.get("abrir") === "historico" && typeof window.BAPOrcamento.abrirModalHistorico === "function") {
+        const limpo = new URLSearchParams(pr);
+        limpo.delete("abrir");
+        const qs = limpo.toString();
+        history.replaceState(null, "", "#/busca" + (qs ? "?" + qs : ""));
+        setTimeout(() => window.BAPOrcamento.abrirModalHistorico(), 0);
+      }
     }
     const lista = app.querySelector(".lista");
     const mais = app.querySelector(".mais");
@@ -1294,7 +1301,7 @@
   const ROTULO_FICHA = new Map([["C20AH", "Ah"], ["CCA18", "CCA"], ["TAMANHOARO", "Aro"]]);
   // rot: nome do grupo; nome: a opção e a etiqueta; ordem: a das opções
   const FILTROS = {
-    hi: { rot: "Histórico", historico: true, nome: () => "Já comprados" },
+    hi: { rot: "Histórico", historico: true, nome: () => "Você comprou!" },
     li: { rot: "Linha" }, ca: { rot: "Categoria" }, si: { rot: "Sistema" }, fa: { rot: "Família" },
     ah: { rot: "Amperagem", medida: true, nome: (v) => v + " Ah", ordem: (a, b) => a - b },
     cca: { rot: "Partida a frio (CCA)", medida: true, nome: (v) => NOME_CCA.get(v) || v, ordem: (a, b) => ORDEM_CCA.get(a) - ORDEM_CCA.get(b) },
@@ -1342,7 +1349,8 @@
       const vazio = rapido ? '<p class="filtro-vazio" hidden>Nenhuma série encontrada.</p>' : "";
       const opsHtml = op.map(([v, n]) => {
         const marc = marcados.includes(v), off = !n && !marc;
-        return `<label${off ? ' class="off"' : ""}><input type="checkbox" value="${esc(v)}"${marc ? " checked" : ""}${off ? ' disabled aria-disabled="true"' : ""}><span>${esc(nomeFiltro(k, v))}</span><em>${fmt(n)}</em></label>`;
+        const cls = [off ? "off" : "", k === "hi" && !off ? "destaque" : ""].filter(Boolean).join(" ");
+        return `<label${cls ? ` class="${cls}"` : ""}><input type="checkbox" value="${esc(v)}"${marc ? " checked" : ""}${off ? ' disabled aria-disabled="true"' : ""}><span>${esc(nomeFiltro(k, v))}</span><em>${fmt(n)}</em></label>`;
       }).join("");
       return `<div class="filtro" data-k="${k}">
         <button class="filtro-bt" type="button" aria-expanded="true" aria-controls="filtro-${k}"><span>${FILTROS[k].rot}${marcados.length ? ` <b>(${marcados.length})</b>` : ""}</span><span class="seta" aria-hidden="true">▾</span></button>
@@ -2492,7 +2500,7 @@
           <div class="prod-cab">
             <${H} id="${naJanela ? "janela-tit" : "produto-tit"}">${esc(p.c)}</${H}>
             <div class="desc">${anoMaisHtml(p.d)}</div>
-            <div class="selos">${[p.ca, p.li].filter(Boolean).map((s) => `<span class="selo">${esc(titulo(s))}</span>`).join("")}${window.BAPOrcamento ? window.BAPOrcamento.seloHistoricoHtml(p.c) : ""}</div>
+            <div class="selos">${[p.ca, p.li].filter(Boolean).map((s) => `<span class="selo">${esc(titulo(s))}</span>`).join("")}${window.BAPOrcamento ? window.BAPOrcamento.seloHistoricoHtml(p.c, { detalhe: true }) : ""}</div>
           </div>
           ${secJunto(H2, junto)}
           ${dados}

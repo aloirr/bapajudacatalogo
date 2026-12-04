@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   const F = window.BAPForm;
-  const { esc, api, LOGO_BAP, soDigitos, formatarCnpj } = window.BAP; // o api leva o 401 ao login
+  const { esc, api, LOGO_BAP, soDigitos, normCnpj, cnpjValido, formatarCnpj } = window.BAP; // o api leva o 401 ao login
   const $ = (s, r) => (r || document).querySelector(s);
   const LOGO_MAX = 1024 * 1024; // até 1 MB (contrato); o servidor confere de novo
   const LOGO_TIPOS = ["image/png", "image/jpeg", "image/webp"];
@@ -20,7 +20,10 @@
   let USUARIOS = [], EU = null;
   const versaoLogo = {}; // muda depois de enviar ou remover a logo, para o navegador não mostrar a antiga
 
-  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const pl = (k, um, varios) => k + " " + (k === 1 ? um : varios);
+  const cnpjDe = (u) => normCnpj((u && (u.cnpj_cliente || u.cnpj)) || "");
+  const cnpjFmtDe = (u) => (u && u.cnpj_formatado) || formatarCnpj(cnpjDe(u));
   const urlLogo = (u) => `/api/usuarios/${encodeURIComponent(u.usuario)}/logo` + (versaoLogo[u.usuario] ? "?v=" + versaoLogo[u.usuario] : "");
   // sem logo: a da BAP (para o admin, ela é a logo da empresa dele)
   const semLogo = (u) => (u.admin ? "Logo da BAP" : "Sem logo: logo da BAP");
@@ -37,6 +40,19 @@
 
   // ---------- lista ----------
   const ordem = (a, b) => (b.admin - a.admin) || (b.ativo - a.ativo) || a.nome.localeCompare(b.nome, "pt-BR");
+  function celulaCnpj(u) {
+    const cnpj = cnpjDe(u);
+    if (cnpj) {
+      const qtd = Number(u.historico_itens) || 0;
+      const status = (u.tem_historico_proprio || qtd > 0)
+        ? `<span class="tag tag-verde">Histórico vinculado · ${esc(pl(qtd, "item", "itens"))}</span>`
+        : '<span class="tag">Sem compras ainda</span>';
+      return `<div class="cnpj-cel"><span class="cnpj-num">${esc(cnpjFmtDe(u))}</span>${status}</div>`;
+    }
+    if (u.admin) return '<span class="cnpj-vazio">Equipe interna (admin)</span>';
+    if (u.estoque === true) return '<span class="cnpj-vazio">Equipe interna</span>';
+    return '<span class="cnpj-vazio">Sem CNPJ vinculado</span>';
+  }
   function linha(u) {
     const eu = EU && EU.usuario === u.usuario;
     const n = esc(u.nome), ua = esc(u.usuario);
@@ -46,9 +62,9 @@
       : u.ativo
         ? bt("editar", "Editar", "Editar") + bt("senha", "Trocar senha", "Trocar a senha de") + bt("desativar", "Desativar", "Desativar")
         : bt("editar", "Editar", "Editar") + bt("reativar", "Reativar", "Reativar");
-    const cnpjTxt = u.cnpj ? `<small>CNPJ: ${esc(formatarCnpj(u.cnpj))}</small>` : "";
     return `<tr${u.ativo ? "" : ' class="off"'}>
-      <td class="us-td-emp"><div class="us-emp">${logoDe(u)}<div><b>${esc(u.empresa)}</b>${cnpjTxt}${u.temLogo || u.admin ? "" : "<small>Sem logo: usa a da BAP</small>"}</div></div></td>
+      <td class="us-td-emp"><div class="us-emp">${logoDe(u)}<div><b>${esc(u.empresa)}</b>${u.temLogo || u.admin ? "" : "<small>Sem logo: usa a da BAP</small>"}</div></div></td>
+      <td class="col-cnpj" data-rot="CNPJ do cliente">${celulaCnpj(u)}</td>
       <td data-rot="Nome">${n}</td>
       <td data-rot="Usuário"><span class="us-login">${ua}</span></td>
       <td data-rot="Situação"><div class="us-sit">${u.admin ? '<span class="tag tag-escura">Admin</span>' : ""}${u.ativo ? '<span class="tag tag-verde">Ativo</span>' : '<span class="tag">Desativado</span>'}${!u.admin && u.estoque === true ? '<span class="tag">Vê o estoque</span>' : ""}${u.ativo && u.trocarSenha ? '<span class="tag">Falta trocar a senha inicial</span>' : ""}</div></td>
@@ -57,16 +73,23 @@
     </tr>`;
   }
   function mostrarLista() {
-    const t = norm(busca.value.trim());
-    const achados = t ? USUARIOS.filter((u) => norm([u.nome, u.empresa, u.usuario, u.cnpj || ""].join(" ")).includes(t)) : USUARIOS;
+    const bruto = busca.value.trim();
+    const t = norm(bruto);
+    const tDig = soDigitos(bruto);
+    const achados = t ? USUARIOS.filter((u) => {
+      const cnpj = cnpjDe(u);
+      return norm([u.nome, u.empresa, u.usuario, cnpj, cnpjFmtDe(u)].join(" ")).includes(t)
+        || (tDig.length >= 2 && cnpj.includes(tDig));
+    }) : USUARIOS;
     const ativos = USUARIOS.filter((u) => u.ativo).length;
-    const pl = (k, um, varios) => k + " " + (k === 1 ? um : varios);
-    total.textContent = !t ? `${pl(USUARIOS.length, "usuário", "usuários")} · ${pl(ativos, "ativo", "ativos")}`
+    const comCnpj = USUARIOS.filter((u) => !!cnpjDe(u)).length;
+    const resumoCnpj = comCnpj > 0 ? ` · ${comCnpj} com CNPJ vinculado` : "";
+    total.textContent = !t ? `${pl(USUARIOS.length, "usuário", "usuários")} · ${pl(ativos, "ativo", "ativos")}${resumoCnpj}`
       : achados.length ? `${pl(achados.length, "usuário encontrado", "usuários encontrados")} de ${USUARIOS.length}`
-        : `Nenhum usuário encontrado para “${busca.value.trim()}”.`;
+        : `Nenhum usuário encontrado para “${bruto}”.`;
     lista.innerHTML = achados.length ? `<table class="us">
       <caption class="vh">Usuários do catálogo</caption>
-      <thead><tr><th scope="col">Empresa</th><th scope="col">Nome</th><th scope="col">Usuário</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col"><span class="vh">Ações</span></th></tr></thead>
+      <thead><tr><th scope="col">Empresa</th><th scope="col" class="col-cnpj">CNPJ do cliente</th><th scope="col">Nome</th><th scope="col">Usuário</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col"><span class="vh">Ações</span></th></tr></thead>
       <tbody>${achados.map(linha).join("")}</tbody></table>` : "";
   }
   async function carregar() {
@@ -103,6 +126,11 @@
     return $(".janela-corpo", dlg);
   }
   const campoTexto = (id, rot, extra, dica) => `<div class="campo"><label for="${id}">${rot}</label><input id="${id}" type="text" ${extra}${dica ? ` aria-describedby="${id}-dica"` : ""}>${dica ? `<p class="dica" id="${id}-dica">${dica}</p>` : ""}</div>`;
+  const campoCnpjDestaque = (id, valor, dica) => `<div class="campo campo-cnpj-destaque">
+    <label for="${id}"><span>CNPJ do cliente</span><span class="tag tag-verde">Vincula histórico e tag “Você comprou!”</span></label>
+    <input id="${id}" type="text" autocomplete="off" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="${esc(valor || "")}" aria-describedby="${id}-dica">
+    <p class="dica" id="${id}-dica">${dica}</p>
+  </div>`;
   const campoSenha = (id, rot, dica, foco) => `<div class="campo"><label for="${id}">${rot}</label>
     <div class="senha-box com-gerar"><input id="${id}" type="password" autocomplete="new-password" required aria-describedby="${id}-dica"${foco ? " autofocus" : ""}><button type="button" class="ver gerar" aria-label="Gerar senha" aria-controls="${id}">Gerar</button><button type="button" class="ver" aria-controls="${id}">Mostrar</button></div><p class="dica" id="${id}-dica">${dica}</p></div>`;
   // "Pode ver o estoque" (T-0034): o admin não tem a caixa, ele vê sempre
@@ -199,19 +227,42 @@
     return r.status === 204 || r.status === 200 ? null : r;
   }
 
+  function validarCampoCnpj(inp) {
+    const limpo = soDigitos(inp.value);
+    if (!limpo) return "";
+    if (limpo.length !== 14) {
+      F.erroCampo(inp, "Informe os 14 números do CNPJ ou deixe em branco.");
+      return null;
+    }
+    if (typeof cnpjValido === "function" && !cnpjValido(limpo)) {
+      F.erroCampo(inp, "CNPJ inválido: confira os dígitos informados.");
+      return null;
+    }
+    return limpo;
+  }
+  function tratarErroCnpjApi(r, inp) {
+    if (r.status === 400 && r.dados && r.dados.erro && /cnpj/i.test(r.dados.erro)) {
+      F.erroCampo(inp, r.dados.erro);
+      inp.focus();
+      return true;
+    }
+    return false;
+  }
+
   // ---------- criar ----------
   function criar() {
     VOLTA_FOCO = { acao: "criar" };
     const corpo = abrirJanela("Criar usuário", `<form class="form" novalidate><div id="dlg-aviso"></div>
       <div class="duas">${campoTexto("n-nome", "Nome", 'autocomplete="off" maxlength="80" required autofocus')}${campoTexto("n-emp", "Empresa", 'autocomplete="organization" maxlength="80" required')}</div>
-      <div class="duas">${campoTexto("n-us", "Usuário (para entrar)", 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required', `${REGRA_US[0].toUpperCase() + REGRA_US.slice(1)}. Ex.: maria.silva. Não muda depois.`)}${campoTexto("n-cnpj", "CNPJ do cliente (opcional)", 'autocomplete="off" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"', "Vincula o histórico de compras e orçamentos só a este CNPJ.")}</div>
+      ${campoCnpjDestaque("n-cnpj", "", "Ao entrar no catálogo, o cliente vê “Meu histórico de compras” e a tag “Você comprou!” + quantidade comprada nos produtos. Opcional para equipe interna.")}
+      ${campoTexto("n-us", "Usuário (para entrar)", 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required', `${REGRA_US[0].toUpperCase() + REGRA_US.slice(1)}. Ex.: maria.silva. Não muda depois.`)}
       ${campoSenha("n-senha", "Senha inicial", F.DICA_MIN + " O usuário troca no 1º acesso.")}
       ${caixaEstoque("n-estoque", false)}
       ${blocoLogo(null)}
       ${ACOES("Criar usuário")}</form>`);
     const f = $("form", corpo), aviso = $("#dlg-aviso", corpo);
     const nome = $("#n-nome", corpo), emp = $("#n-emp", corpo), us = $("#n-us", corpo), cnpj = $("#n-cnpj", corpo), senha = $("#n-senha", corpo);
-    cnpj.addEventListener("input", () => { cnpj.value = formatarCnpj(cnpj.value); });
+    cnpj.addEventListener("input", () => { cnpj.value = formatarCnpj(cnpj.value); F.erroCampo(cnpj, ""); });
     ligarGerar(corpo);
     const logo = ligarLogo(corpo, null);
     // o usuário sugerido pelo nome ("Maria Silva" → "maria.silva"), até o admin mexer nele
@@ -230,18 +281,18 @@
       if (!emp.value.trim()) F.erroCampo(emp, "Digite a empresa.");
       if (!us.value) F.erroCampo(us, "Digite o usuário.");
       else if (!RX_USUARIO.test(us.value)) F.erroCampo(us, "Confira o usuário: ele não segue a regra acima.");
-      const cnpjLimpo = soDigitos(cnpj.value);
-      if (cnpjLimpo && cnpjLimpo.length !== 14) F.erroCampo(cnpj, "Informe os 14 números do CNPJ ou deixe em branco.");
+      const cnpjLimpo = validarCampoCnpj(cnpj);
       F.conferirSenha(senha);
       if (F.focarErro(f)) return;
       const bt = $('button[type="submit"]', f);
       bt.disabled = true;
       const payload = { usuario: us.value, nome: nome.value.trim(), empresa: emp.value.trim(), senha: senha.value, estoque: $("#n-estoque", corpo).checked };
-      if (cnpjLimpo) payload.cnpj = cnpjLimpo;
+      if (cnpjLimpo) payload.cnpj_cliente = cnpjLimpo;
       const r = await api("POST", "/api/usuarios", payload);
       if (r.status !== 201 && r.status !== 200) {
         bt.disabled = false;
         if (r.status === 409) { F.erroCampo(us, F.erroDe(r, "Este usuário já existe. Escolha outro.")); us.focus(); return; }
+        if (tratarErroCnpjApi(r, cnpj)) return;
         falhou(r, aviso, "Não foi possível criar o usuário. Confira os campos.");
         return;
       }
@@ -254,34 +305,40 @@
 
   // ---------- editar ----------
   function editar(u) {
+    const cnpjAtual = cnpjDe(u);
     const corpo = abrirJanela("Editar usuário", `<form class="form" novalidate><div id="dlg-aviso"></div>
       <div class="duas">${campoTexto("e-nome", "Nome", `autocomplete="off" maxlength="80" required autofocus value="${esc(u.nome)}"`)}${campoTexto("e-emp", "Empresa", `autocomplete="organization" maxlength="80" required value="${esc(u.empresa)}"`)}</div>
-      <div class="duas">${campoTexto("e-us", "Usuário (para entrar)", `autocomplete="off" readonly value="${esc(u.usuario)}"`, "O usuário não muda depois de criado.")}${campoTexto("e-cnpj", "CNPJ do cliente (opcional)", `autocomplete="off" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="${esc(u.cnpj ? formatarCnpj(u.cnpj) : "")}"`, "Deixe em branco para desvincular.")}</div>
+      ${campoCnpjDestaque("e-cnpj", cnpjAtual ? formatarCnpj(cnpjAtual) : "", "Ao entrar no catálogo, o cliente vê “Meu histórico de compras” e a tag “Você comprou!” + quantidade comprada. Deixe em branco para desvincular.")}
+      ${campoTexto("e-us", "Usuário (para entrar)", `autocomplete="off" readonly value="${esc(u.usuario)}"`, "O usuário não muda depois de criado.")}
       ${u.admin ? "" : caixaEstoque("e-estoque", u.estoque === true)}
       ${blocoLogo(u)}
-      ${ACOES("Salvar")}</form>`);
+      ${ACOES("Salvar alterações")}</form>`);
     const f = $("form", corpo), aviso = $("#dlg-aviso", corpo), nome = $("#e-nome", corpo), emp = $("#e-emp", corpo), cnpj = $("#e-cnpj", corpo);
-    cnpj.addEventListener("input", () => { cnpj.value = formatarCnpj(cnpj.value); });
+    cnpj.addEventListener("input", () => { cnpj.value = formatarCnpj(cnpj.value); F.erroCampo(cnpj, ""); });
     const logo = ligarLogo(corpo, u);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       F.limparErros(f); F.caixa(aviso, "", "");
       if (!nome.value.trim()) F.erroCampo(nome, "Digite o nome.");
       if (!emp.value.trim()) F.erroCampo(emp, "Digite a empresa.");
-      const cnpjLimpo = soDigitos(cnpj.value);
-      if (cnpjLimpo && cnpjLimpo.length !== 14) F.erroCampo(cnpj, "Informe os 14 números do CNPJ ou deixe em branco.");
+      const cnpjLimpo = validarCampoCnpj(cnpj);
       if (F.focarErro(f)) return;
       const bt = $('button[type="submit"]', f);
       bt.disabled = true;
       const mud = {};
       if (nome.value.trim() !== u.nome) mud.nome = nome.value.trim();
       if (emp.value.trim() !== u.empresa) mud.empresa = emp.value.trim();
-      if (cnpjLimpo !== (u.cnpj || "")) mud.cnpj = cnpjLimpo;
+      if (cnpjLimpo !== cnpjAtual) mud.cnpj_cliente = cnpjLimpo;
       const est = $("#e-estoque", corpo);
       if (est && est.checked !== (u.estoque === true)) mud.estoque = est.checked;
       if (Object.keys(mud).length) {
         const r = await api("PATCH", "/api/usuarios/" + encodeURIComponent(u.usuario), mud);
-        if (r.status !== 200 && r.status !== 204) { bt.disabled = false; falhou(r, aviso, "Não foi possível salvar. Confira os campos."); return; }
+        if (r.status !== 200 && r.status !== 204) {
+          bt.disabled = false;
+          if (tratarErroCnpjApi(r, cnpj)) return;
+          falhou(r, aviso, "Não foi possível salvar. Confira os campos.");
+          return;
+        }
       }
       const rl = await gravarLogo(u.usuario, logo);
       bt.disabled = false;

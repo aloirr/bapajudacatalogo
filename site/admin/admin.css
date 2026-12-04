@@ -3,6 +3,8 @@
 
 /* ---------- lista de usuários (a barra, a table.us e o cartão até 900 px estão no /styles.css: o Estoque também usa) ---------- */
 .us-barra .bt { margin-left: auto; }
+table.us th.col-cnpj { background: var(--verde-claro); color: var(--verde-txt); border-bottom: 2px solid var(--verde); }
+table.us td.col-cnpj { background: color-mix(in srgb, var(--verde-claro) 34%, var(--branco)); }
 table.us td[data-rot="Último acesso"] { white-space: nowrap; }
 table.us tr.off td { color: var(--texto-2); } /* desativado: o texto apagado; a logo não muda (MC-0003) */
 .us-emp { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -10,6 +12,9 @@ table.us tr.off td { color: var(--texto-2); } /* desativado: o texto apagado; a 
 .us-emp b { font-weight: 600; color: var(--escuro); display: block; }
 .us-emp small { color: var(--texto-2); font-size: 12px; }
 .us-emp .conta-logo { --conta-logo: 40px; --conta-logo-l: 64px; } /* na lista, a logo é dado da linha: não divide o nível com o logo da BAP */
+.cnpj-cel { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.cnpj-num { font-weight: 700; color: var(--escuro); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cnpj-vazio { color: var(--texto-2); font-size: 12.5px; }
 .us-login { font-weight: 500; font-size: 13px; overflow-wrap: break-word; min-width: 0; } /* Poppins 500 (MC-0005) */
 .us-acoes { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
 .us-acoes .tag { margin-right: 4px; }
@@ -17,6 +22,7 @@ table.us tr.off td { color: var(--texto-2); } /* desativado: o texto apagado; a 
 .us-sit { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 900px) {
   table.us td.us-td-emp { padding-bottom: 8px; border-bottom: 1px solid var(--linha); margin-bottom: 6px; }
+  table.us td.col-cnpj { background: var(--verde-claro); border-radius: 8px; padding: 6px 8px; margin-bottom: 4px; }
   .us-acoes { justify-content: flex-start; flex-wrap: wrap; padding-top: 8px; }
   table.us td.us-td-acoes { display: block; padding: 0; }
   .us-acoes .bt { flex: 1 1 auto; justify-content: center; }
@@ -27,11 +33,23 @@ table.us tr.off td { color: var(--texto-2); } /* desativado: o texto apagado; a 
    É a janela do produto (styles.css: dialog.janela, .janela-barra, .janela-corpo; tela cheia no celular), mais estreita
    no computador e com o fundo branco */
 dialog.dlg { background: var(--branco); }
-@media screen and (min-width: 641px) { dialog.dlg { width: min(560px, calc(100vw - 32px)); } }
+@media screen and (min-width: 641px) { dialog.dlg { width: min(640px, calc(100vw - 32px)); } }
 .dlg .janela-barra { gap: 8px; }
 .dlg .janela-barra h2 { font-size: 17px; margin: 0; color: var(--escuro); overflow-wrap: anywhere; }
 .dlg form > p { margin: 0 0 12px; font-size: 14px; } /* o texto solto da janela (a dica do campo fica com a dela) */
 #dlg-aviso:empty { display: none; } /* sem aviso, nada de espaço a mais no alto do formulário */
+/* campo CNPJ do cliente destacado no cadastro/edição (CAT-COMPROU) */
+.campo-cnpj-destaque {
+  background: var(--verde-claro); border: 2px solid var(--verde);
+  border-radius: 10px; padding: 10px 12px;
+}
+.campo-cnpj-destaque label {
+  color: var(--verde-txt); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+}
+.campo-cnpj-destaque input {
+  border: 1.5px solid var(--verde-esc); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em;
+}
+.campo-cnpj-destaque .dica { color: var(--verde-txt); font-weight: 500; }
 /* resposta do "Copiar usuário e senha", dentro da janela */
 .dlg .copia-msg { margin: 10px 0 0; font-size: 14px; font-weight: 600; color: var(--verde-txt); }
 .dlg .copia-msg:empty { display: none; }

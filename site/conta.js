@@ -15,6 +15,7 @@
     usuarios: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/>'),
     pdf: svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15l3 3 3-3"/>'),
     estoque: svg('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'),
+    historico: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     chave: svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),
     sair: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>'),
   };
@@ -61,6 +62,13 @@
     const aqui = location.pathname.replace(/\/+$/, "") || "/";
     const item = (href, ic, txt) => `<li><a href="${href}"${aqui === href ? ' aria-current="page"' : ""}>${ic}${txt}</a></li>`;
     const altLogo = eu.temLogo ? "Logo da " + (eu.empresa || eu.nome) : "bap componentes de qualidade"; // o logo da BAP com o alt do site (MC-0007)
+    const cnpjCliente = window.BAP.normCnpj ? window.BAP.normCnpj(eu.cnpj_cliente || eu.cnpj || "") : "";
+    const cnpjFmt = eu.cnpj_formatado || (cnpjCliente && window.BAP.formatarCnpj ? window.BAP.formatarCnpj(cnpjCliente) : "");
+    const qtdHist = Number(eu.historico_itens) || 0;
+    const rotHist = qtdHist > 0 ? `Meu histórico de compras (${qtdHist})` : "Meu histórico de compras";
+    const itemHist = cnpjCliente
+      ? `<li><button type="button" class="conta-hist">${IC.historico}${esc(rotHist)}</button></li>`
+      : "";
     caixa.innerHTML = `
       <button type="button" class="conta-bt" aria-expanded="false" aria-controls="conta-menu">
         ${logoHtml(eu, "")}
@@ -68,10 +76,11 @@
         ${SETA}
       </button>
       <div class="conta-menu" id="conta-menu" hidden>
-        <div class="conta-cab">${logoHtml(eu, altLogo)}<div><b>${esc(eu.nome)}</b><span>${esc(eu.empresa)}</span><span>Usuário: ${esc(eu.usuario)}</span>${eu.admin ? '<span class="tag tag-escura">Admin</span>' : ""}</div></div>
+        <div class="conta-cab">${logoHtml(eu, altLogo)}<div><b>${esc(eu.nome)}</b><span>${esc(eu.empresa)}</span>${cnpjFmt ? `<span>CNPJ: ${esc(cnpjFmt)}</span>` : ""}<span>Usuário: ${esc(eu.usuario)}</span>${eu.admin ? '<span class="tag tag-escura">Admin</span>' : ""}</div></div>
         <ul>
-          ${eu.estoque === true ? `${item("/estoque", IC.estoque, "Estoque")}
-          <li class="sep" role="separator"></li>` : ""}
+          ${itemHist}
+          ${eu.estoque === true ? item("/estoque", IC.estoque, "Estoque") : ""}
+          ${(itemHist || eu.estoque === true) ? '<li class="sep" role="separator"></li>' : ""}
           ${eu.admin ? `<li class="rot-grupo" aria-hidden="true">Administração</li>
           ${item("/admin/usuarios", IC.usuarios, "Criar usuários")}
           ${item("/admin/pdfs", IC.pdf, "Catálogos, materiais e treinamentos")}
@@ -98,6 +107,17 @@
     document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest("#conta")) abrir(false); });
     caixa.addEventListener("focusout", (e) => { if (!menu.hidden && e.relatedTarget && !caixa.contains(e.relatedTarget)) abrir(false); });
     window.addEventListener("hashchange", () => abrir(false));
+    const btHist = caixa.querySelector(".conta-hist");
+    if (btHist) {
+      btHist.addEventListener("click", () => {
+        abrir(false);
+        if (window.BAPOrcamento && typeof window.BAPOrcamento.abrirModalHistorico === "function") {
+          window.BAPOrcamento.abrirModalHistorico();
+        } else {
+          location.href = "/#/busca?abrir=historico";
+        }
+      });
+    }
     caixa.querySelector(".sair").addEventListener("click", async (e) => {
       e.currentTarget.disabled = true;
       await api("POST", "/api/sair"); // sem rede, o cookie vence sozinho
