@@ -1637,8 +1637,11 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
         const pv = (c) => porCod.get(normCod(c));
         const caso = (c, ok, porque) => { const p = pv(c); if (p && ok(p)) return p;
           falha("v30", N_V30, "caso:" + c, `o caso ${c} ${p ? porque : "não está mais no JSON"}: escolher outro no scripts/testar_site.mjs`); return null; };
-        const comAviso = [caso("INT16523", (p) => p.vo && !p.ve && !FAM_MEDIDA.has(norm(p.fa)), `não é mais "vo" sem "ve" fora de palheta, bateria e roda`),
-          caso("CIL8534", (p) => !p.vo && !p.ve && !p.a && !FAM_MEDIDA.has(norm(p.fa)), `não é mais produto sem "ve" e sem texto fora de palheta, bateria e roda`)];
+        const soVoSemVe = prods.find((p) => p.vo && !p.ve && !FAM_MEDIDA.has(norm(p.fa))) || null;
+        const comAviso = [
+          soVoSemVe,
+          caso("CXD13200", (p) => !p.vo && !p.ve && !p.a && !FAM_MEDIDA.has(norm(p.fa)), `não é mais produto sem "ve" e sem texto fora de palheta, bateria e roda`),
+        ];
         const semSecao = ["KI20", "ROD8005", ANCORA_BAT].map((c) => caso(c, (p) => !p.ve && FAM_MEDIDA.has(norm(p.fa)), `não é mais palheta, bateria ou roda sem "ve"`));
         const soTexto = ["FLU15001", "FLU15002"].map((c) => caso(c, (p) => p.a && !p.ve && !p.vo, `não é mais produto só com o texto (sem "ve" e sem "vo")`));
         // o veículo (marca f e modelo m) está no "ve" do produto numa linha sem ano
@@ -1648,7 +1651,7 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
         const donos = (m) => new Set(prods.flatMap((p) => (p.ve || []).filter((x) => norm(x[1]) === m).map((x) => norm(x[0]))));
         const comTabela = ["CXD13061", "CXD13170", "TER55209"].map((c) => caso(c, (p) => p.ve && p.a, `não tem mais "ve" e texto`))
           .concat(caso("BCE3001", (p) => p.ve && p.a && semAnoNoVe(p, "FORD", "KA"), `não tem mais "ve", texto e o Ford Ka sem ano no "ve"`))
-          .concat(["CXD13175", "TER55528"].map((c) => caso(c, (p) => p.ve && p.a && p.vo, `não tem mais "ve", texto e "vo"`)))
+          .concat(["TER55539", "BOR11015"].map((c) => caso(c, (p) => p.ve && p.a && p.vo, `não tem mais "ve", texto e "vo"`)))
           .concat(Object.entries(MODELO_DO_TEXTO).map(([c, m]) => caso(c, (p) => p.ve && palavraInteira(p.a || "", m) && !p.ve.some((x) => norm(x[1]) === m) && donos(m).size === 1,
             `não tem mais "ve" e o ${m} só no texto, de uma montadora só no "ve" do catálogo`)));
         const lerPagina = () => page.evaluate(() => {
@@ -1678,6 +1681,7 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
           conferirConsole("v30-cartao");
           return ap;
         };
+        const primeiroAviso = comAviso.find(Boolean);
         for (const p of comAviso.filter(Boolean)) {
           falhou = false;
           const t = await pagina("v30-aviso", p.c);
@@ -1686,7 +1690,7 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
           if (t.tabela || t.linhas.length) fv(p.c + ":tabela", `${L} ${p.c}: o produto sem "ve" mostra a tabela de veículos (${t.linhas.length} linha(s))`);
           const vistos = (p.vo || []).filter(([, m]) => palavraInteira(t.txtSecao, m)).map((x) => x.join(" "));
           if (vistos.length) fv(p.c + ":vo", `${L} ${p.c}: a seção "Aplicação" mostra veículo oculto ("vo"): ${vistos.join(", ")}`);
-          if (p.c === "INT16523") await print("produto-aviso");
+          if (p === primeiroAviso) await print("produto-aviso");
           const ap = await cartao(p.c);
           if (ap !== null && !ap.includes(AVISO_APL)) fv(p.c + ":cartao-aviso", `${L} cartão do ${p.c}: sem o aviso "${AVISO_APL}" (mostra "${cortar(ap, 80)}")`);
           V.push(falhou ? `${p.c} FALHOU` : `${p.c} com o aviso`);
