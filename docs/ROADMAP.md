@@ -3,9 +3,9 @@
 ## Plano até o fim (revisto em 30/11/2026; atualizado em 06/12/2026)
 > Revisão RM1 (Alexandre, 30/11/2026, ~15h10: "RM1 sim"). A prioridade do time é o ERP e o FDV; por isso os marcos do catálogo ficam **sem data** e avançam quando o Alexandre pedir. Previsões marcadas como **[estimativa do gerente, 30/11]**.
 
-**Em produção:** site com login (T-0022), **base unificada v35** (`#275`, `#276` — faixas de ano fechadas para `AAAA–2026`), busca com hífen/espaço e todas as palavras (T-0043 decisões 118–119, `#269`, `#270`), busca por medida (T-0006 Fases 2–3, `#263`), página Óleo por veículo (T-0055, `#256`, `#257`), treinamentos Onda 2 em `/admin/pdfs` (`#254`, `#261`, `#262`) e histórico por CNPJ + orçamento em PDF + CAT-COMPROU (`#264`, `#267`, `#273`, `#274`).
+**Em produção:** site com login (T-0022), **base unificada v36** (`#279`, `#280`, `#281` — saneamento de aplicações/anos reduzindo `vo` para 8 itens), **1.419 produtos com foto real** (`#282`, +6 fotos PMZ; 4.419 produtos ativos no site), faixas de ano fechadas para `AAAA–2026` (v35, `#275`, `#276`), busca com hífen/espaço e todas as palavras (T-0043 decisões 118–119, `#269`, `#270`, `#277`), busca por medida (T-0006 Fases 2–3, `#263`), página Óleo por veículo (T-0055, `#256`, `#257`), treinamentos Onda 2 em `/admin/pdfs` (`#254`, `#261`, `#262`) e histórico por CNPJ + orçamento em PDF + CAT-COMPROU (`#264`, `#267`, `#273`, `#274`).
 
-### Entregues no `main` após RM1 (30/11 a 04/12)
+### Entregues no `main` após RM1 (30/11 a 06/12)
 - **T-0047 base v32** (`#252`, `#257`): BIE20014, TER552120, VEL7520, ROL84888 e BIE20062 Tucson 2005–2015.
 - **T-0045 PDFs** (`#258`): PDFs da Base v32 no padrão MENOS É MAIS e fotos retocadas.
 - **T-0032 Onda 2** (`#254`, `#261`, `#262`): 9 decks + Onboarding e os 5 treinamentos da Onda 2 publicados em `/admin/pdfs`.
@@ -13,10 +13,12 @@
 - **Limpar filtros** (`#259`, `#260`): botão unificado limpando carro, placa e nome.
 - **T-0006 Fases 2 e 3** (`#263`): busca por medida de pneus, câmaras e rolamentos.
 - **T-0037 base v33** (`#265`, `#266`): Lista A (11 itens) + rolamentos exclusivos de moto (Grupo A) na aba VEICULOS e JSON do site regerado.
-- **CAT-SIM e CAT-COMPROU** (`#264`, `#267`, `#273`, `#274`): histórico por CNPJ, tag "Você comprou!", orçamento em PDF sem preço/estoque e link público assinado (aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central).
+- **CAT-SIM e CAT-COMPROU** (`#264`, `#267`, `#273`, `#274`): histórico por CNPJ, tag "Você comprou!", orçamento em PDF sem preço/estoque e link público assinado (aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central — no Backlog do Alexandre).
 - **T-0043 (decisões 118–119)** (`#269`, `#270`, fechamento de testes `#277`): busca juntando hífen/espaço e exigindo todas as palavras.
 - **Base v34** (`#271`, `#272`): T-0053 (`BIE20062`), T-0054 (`HR-V`/`CR-V`) e T-0048 Lote 1A.
 - **Base v35** (`#275`, `#276`): fechamento de todas as faixas de ano abertas (`AAAA+`) para `AAAA–2026` na base e no site.
+- **Base v36** (`#279`, `#280`, `#281`): saneamento de aplicações e anos reduzindo produtos com veículo oculto (`vo`) para **8** e fixtures de testes atualizadas.
+- **Fotos reais PMZ** (`#282`): +6 fotos reais da BAP elevando para **1.419 produtos com foto** (3.000 restantes no Backlog do Alexandre).
 
 ### Marcos em aberto
 | Marco | Conteúdo | Previsão | Dependência |

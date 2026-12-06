@@ -1,6 +1,6 @@
 # Quadro do time · Catálogo BAP
 
-Atualizado em 06/12/2026 01:06 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
+Atualizado em 06/12/2026 12:30 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
 
 | ID | Tarefa | Dono | Ajudantes | Situação | PR |
 |---|---|---|---|---|---|
@@ -55,14 +55,23 @@ Atualizado em 06/12/2026 01:06 (Manaus). Como usar: `.coord/README.md`. Uma linh
 | CAT-SIM | Histórico de compras por CNPJ (vindo da BAP Central) e orçamento em PDF sem preço/estoque | integracao-placas | web-site, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA no `main` (`#264` servidor + `#267` site; CAT-COMPROU `#273/#274`; aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central) | #264, #267, #273, #274 |
 
 ## Fila
-Main `678c3e3` (`#276`, 04/12/2026). Base unificada em produção: **v35** (`#275`, `#276` — faixas de ano abertas fechadas para `AAAA–2026`). Também concluídos no `main`: T-0043 decisões 118 e 119 da busca (`#269`, `#270`), Base v34 com T-0053/T-0054/T-0048 Lote 1A (`#271`, `#272`), CAT-COMPROU (`#273`, `#274`), botão `Limpar filtros` unificado (`#259`, `#260`), roadmap RM1 (`#255`), governança de recado (`#253`) e `AGENTS.md`/skills Codex (`#248`).
+Main `7febd19` (`#282`, 06/12/2026). Base unificada em produção: **v36** (`#279`, `#280`, `#281` — saneamento de aplicações e anos, reduzindo produtos com veículo oculto `vo` para **8**). Em `#282`, +6 fotos reais capturadas do portal PMZ elevaram o catálogo para **1.419 produtos com foto** (de 4.419 ativos no site; 3.000 restantes). Também concluídos no `main`: Base v35 (`#275`, `#276` — faixas `AAAA+` fechadas para `AAAA–2026`), T-0043 decisões 118 e 119 da busca (`#269`, `#270`, fechamento de testes `#277`), Base v34 com T-0053/T-0054/T-0048 Lote 1A (`#271`, `#272`), CAT-COMPROU (`#273`, `#274`), botão `Limpar filtros` unificado (`#259`, `#260`), roadmap RM1 (`#255`), governança de recado (`#253`) e `AGENTS.md`/skills Codex (`#248`).
 
 - **Prioridade RM1 (30/11/2026):** ERP e FDV seguem como prioridade; novos itens do catálogo avançam quando o Alexandre pedir ou já têm aprovação literal.
 - **Na fila (sem data até priorização):**
+  - T-0047 P4–P6 na ficha do site (Decisões 97, 98 e 99 — já aprovadas em `R-20261127-224247`);
+  - Simulação Base v37 (`FORD Cargo` espúrio em `PAF1582`/`BIE20042` + 8 itens restantes com `vo` + `BAR15035`/`CXD13200`, para aprovação do Alexandre);
   - T-0032 Onda 3 (5 sistemas restantes dos treinamentos: Motor, Elétrica, Filtração, Rodagem, Acessórios) + limpeza RD-0560..0574;
   - T-0048 demais lotes (Lote 1A entregue na Base v34 `#271/#272` junto com T-0053 e T-0054);
-  - T-0046 (nova pesquisa de anos — depende do CSV da sessão local da Fraga);
   - T-0045 docs (`docs/ux/` tamanhos padrão e `docs/marca/manual.md` regra dos botões).
+
+## Backlog do Alexandre (manual)
+Conforme decisão do Alexandre em 28/11/2026 (`R-20261128-001543-alexandre`: *"todos os que deveria fazer manual mande pro backlog"*), os passos manuais abaixo ficam registrados aqui e fora das cobranças de ronda:
+- **CAT-COMPROU em produção:** configurar a variável `CHAVE_INTERNA` no serviço de login do Render e as variáveis correspondentes no robô da BAP Central para ativar o histórico de compras por CNPJ em produção (`#264`, `#267`, `#273`, `#274`).
+- **Domínio próprio (`T-0003`):** escolher o domínio, configurar DNS e apontamento no Render (`docs/PUBLICAR_RENDER.md`).
+- **Conferência física de peças e fotos:** conferir fisicamente `BIE20062` (aplicação Tucson), `cover_40` (etiqueta das Cintas) e `cover_11` (coifa do Kit Reparo), conforme `R-20261127-225349-alexandre`.
+- **CSV da Fraga (`T-0046`):** rodar a pesquisa de anos na sessão local da Fraga no PC usando `recados/anexos/T-0046/lista/lista_trabalho_T0046.csv`.
+- **Captação externa de fotos:** captar fotos reais para os **3.000 produtos restantes** sem foto (1.419 de 4.419 já possuem foto após `#282`).
 
 1. **Fora da fila, para decidir depois** (parada, decisão 3 do R-20261122-223000-alexandre):
    - embreagens pesadas: a medida e as estrias aparecem em DESCRICAO, DETALHE_CATALOGO e APLICACAO (catalogo-dados, com simulação);
