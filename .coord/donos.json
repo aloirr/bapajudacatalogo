@@ -97,7 +97,7 @@
     },
     {
       "padrao": "docs/produto/specs/**",
-      "dono": "po"
+      "dono": "gerente-projetos"
     },
     {
       "padrao": "dados/**",

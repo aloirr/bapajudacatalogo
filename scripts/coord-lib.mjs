@@ -12,11 +12,10 @@ import { gunzipSync } from 'node:zlib';
 
 export const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Time do Bap Ajuda catálogo (20/11/2026). BAP_AGENTES_TESTE (só nos testes; o CI passa os mesmos 11 nomes, T-0016;
-// guarda-merge-mcp.test.mjs confere) troca a lista; fora dos testes ela nunca é definida.
+// Time do Bap Ajuda catálogo (06/12/2026, modelo sem PO separado). BAP_AGENTES_TESTE (só nos testes; o CI passa os
+// mesmos 10 nomes; guarda-merge-mcp.test.mjs confere) troca a lista; fora dos testes ela nunca é definida.
 export const AGENTES_DO_TIME = [
   'gerente-projetos',
-  'po',
   'catalogo-dados',
   'catalogo-grafico',
   'web-site',
@@ -28,16 +27,16 @@ export const AGENTES_DO_TIME = [
   'corretor-redundancias',
 ];
 /**
- * Ponte (T-0016d, R-20261120-150200-alexandre): só este papel grava recado do Alexandre, por
- * `node scripts/coord.mjs enviar --de alexandre --ponte` (cabeçalho "via: po", autor po@bapajuda.invalid). Recado com
- * "via:" nunca vale como autorização de merge.
+ * Ponte (T-0016d, atualizado 06/12/2026 sem PO separado): só o gerente-projetos grava recado de decisão do Alexandre,
+ * por `node scripts/coord.mjs enviar --de alexandre --ponte` (cabeçalho "via: gerente-projetos", autor
+ * gerente-projetos@bapajuda.invalid). Recado com "via:" nunca vale como autorização de merge.
  */
-export const PONTE_DO_ALEXANDRE = 'po';
+export const PONTE_DO_ALEXANDRE = 'gerente-projetos';
 /** Domínio do autor dos commits do coord.mjs nos recados (<agente>@bapajuda.invalid). */
 export const DOMINIO_AUTOR = 'bapajuda.invalid';
 /**
  * O e-mail de autor <quem>@bapajuda.invalid no texto (RD-0136, um comportamento só): sem letra, dígito, ponto, _ ou -
- * antes (xpo@... não casa) e com fim de palavra depois (po@bapajuda.invalidade não casa); ignora maiúsculas.
+ * antes (xalexandre@... não casa) e com fim de palavra depois (alexandre@bapajuda.invalidade não casa); ignora maiúsculas.
  */
 export const reAutor = (quem) => new RegExp(`(^|[^a-z0-9._-])${quem}@${DOMINIO_AUTOR.replace(/\./g, '\\.')}\\b`, 'i');
 export const AGENTES = String(process.env.BAP_AGENTES_TESTE || '').trim()
@@ -184,7 +183,7 @@ export function relativoPorJuncao(abs, juncoes) {
   return null;
 }
 
-export const MOTIVO_CLONE_DE_RECADOS = 'o clone de recados só muda pelo node scripts/coord.mjs (enviar, lido); anexos (recados/anexos/**), pelo po e pelo gerente-projetos, com git pull/add/commit/push conferido';
+export const MOTIVO_CLONE_DE_RECADOS = 'o clone de recados só muda pelo node scripts/coord.mjs (enviar, lido); anexos (recados/anexos/**), pelo gerente-projetos, com git pull/add/commit/push conferido';
 
 /**
  * Estado dos recados no repositório de código pela marca do .gitignore (ADR 0035), para o verificar:

@@ -124,7 +124,7 @@ test('Bash sem marca: docs, .md, dados, recados e comandos que não leem passam'
     'cat .coord/tarefas/T-0032.md .coord/donos.json',
     'head -c 300 site/data/produtos.json',
     `cat ${REC}/recados/R-1.md`,
-    'node scripts/coord.mjs caixa po',
+    'node scripts/coord.mjs caixa gerente-projetos',
     'py -3 scripts/gerar_site.py',
     'ls site scripts',
     'git diff -- site',

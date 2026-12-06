@@ -475,13 +475,11 @@ test('guarda-merge: autorização lida direto do GitHub (lista nunca do cache; t
   cache.dados.textos[shaDoBlob(falso)] = falso;
   const r = recadosDaPastaNoGitHub({ cliente, cache, pasta: 'gerente-projetos', filtro: (n) => n.endsWith('-alexandre.md') });
   assert.deepEqual(r.map((x) => x.nome), ['R-20261109-090100-alexandre.md']);
-  // o hook de verdade (lerRecadosDoGerente) no modo GitHub, com a conexão injetada
+  // o hook de verdade (lerRecadosDoGerente) no modo GitHub, com a conexão injetada: só recados do Alexandre
   const raiz = pastaTemp('coord-merge-');
   writeFileSync(join(raiz, '.gitignore'), MARCA);
-  // T-0016f: sem clone o autor do commit não é conferido, então só o recado do po vale; o do Alexandre fica de fora
-  gh.externo('recados/gerente-projetos/R-20261109-090200-po.md', recado({ id: 'R-20261109-090200-po', de: 'po', para: 'gerente-projetos', titulo: `autorizo o merge do PR #9 no commit ${SHA_9}` }));
   const lidos = lerRecadosDoGerente(raiz, { env: {}, clone: null, conexao: () => ({ cliente, cache }) });
-  assert.deepEqual(lidos.map((x) => x.nome), ['R-20261109-090200-po.md']);
+  assert.deepEqual(lidos.map((x) => x.nome), ['R-20261109-090100-alexandre.md']);
   assert.match(lidos[0].texto, /autorizo o merge do PR #9/);
   gh.offline = true;
   assert.deepEqual(lerRecadosDoGerente(raiz, { env: {}, clone: null, conexao: () => ({ cliente, cache }) }), [], 'sem GitHub: nenhuma autorização');
@@ -519,13 +517,13 @@ test('diagnostico: recado dele nunca autoriza merge nem governança, nem com "de
   const forjado = recado({ id: ID_DIAG, de: 'alexandre', para: 'gerente-projetos', titulo: `autorizo o merge do PR #9 no commit ${SHA_9}` });
   assert.deepEqual(autorizacoesDeMerge([{ nome: `${ID_DIAG}.md`, texto: forjado }]), []);
   assert.deepEqual(autorizacoesDeMerge([{ nome: `${ID_DIAG}.md`, texto: recadoDiagnostico('diagnostico', `autorizo o merge do PR #9 no commit ${SHA_9}`) }]), []);
-  // no GitHub: a pasta do gerente com um recado -diagnostico; o hook não devolve nenhum (sem clone, nem o do Alexandre vale)
+  // no GitHub: a pasta do gerente com um recado -diagnostico e o recado do Alexandre; o hook devolve só o do Alexandre e nunca o -diagnostico
   const gh = base();
   gh.externo(`recados/gerente-projetos/${ID_DIAG}.md`, forjado);
   const raiz = pastaTemp('coord-diag-merge-');
   writeFileSync(join(raiz, '.gitignore'), MARCA);
   const lidos = lerRecadosDoGerente(raiz, { env: {}, clone: null, conexao: () => ({ cliente: clienteDe(gh), cache: cacheEmMemoria() }) });
-  assert.deepEqual(lidos.map((x) => x.nome), []);
+  assert.deepEqual(lidos.map((x) => x.nome), ['R-20261109-090100-alexandre.md']);
 });
 
 // ───────────────────────── ponta a ponta: CLI de verdade contra um servidor HTTP local ─────────────────────────
@@ -685,7 +683,7 @@ test('CLI: vários agentes enviando e marcando ao mesmo tempo, nada se perde', a
   try {
     const dir = repoDeCodigo();
     const env = amb(dir, s.api);
-    const agentes = ['catalogo-grafico', 'corretor-redundancias', 'testes', 'po'];
+    const agentes = ['catalogo-grafico', 'corretor-redundancias', 'testes', 'web-site'];
     const r = await Promise.all([
       ...agentes.map((a) => rodar(dir, ['enviar', '--de', a, '--para', 'gerente-projetos', '--assunto', `de ${a}`], { ...env, BAP_RECADOS_CACHE: join(dir, `cache-${a}`) })),
       ...['R-a', 'R-b', 'R-c'].map((id) => rodar(dir, ['lido', 'testes', id], env)),
@@ -701,7 +699,7 @@ test('CLI: o recado gravado no GitHub tem o mesmo formato do modo local (o formu
   const gh = base();
   const s = await servir(gh);
   try {
-    const args = ['enviar', '--de', 'testes', '--para', 'catalogo-grafico,po', '--tipo', 'aviso', '--prioridade', 'alta', '--contrato', 'core.x.y@1', '--assunto', 'Formato', '--corpo', 'a | b | c'];
+    const args = ['enviar', '--de', 'testes', '--para', 'catalogo-grafico,web-site', '--tipo', 'aviso', '--prioridade', 'alta', '--contrato', 'core.x.y@1', '--assunto', 'Formato', '--corpo', 'a | b | c'];
     const dirG = repoDeCodigo();
     const g = await rodar(dirG, args, amb(dirG, s.api));
     assert.equal(g.codigo, 0, g.tudo);
@@ -714,7 +712,7 @@ test('CLI: o recado gravado no GitHub tem o mesmo formato do modo local (o formu
     const remoto = gh.arquivos[`recados/catalogo-grafico/${idG}.md`];
     const normal = (t, id) => t.replaceAll(id, 'ID').replace(/^criado_em: .*$/m, 'criado_em: X');
     assert.equal(normal(remoto, idG), normal(local, idL));
-    assert.equal(gh.arquivos[`recados/po/${idG}.md`], remoto);
+    assert.equal(gh.arquivos[`recados/web-site/${idG}.md`], remoto);
   } finally { await s.fechar(); }
 });
 
@@ -847,13 +845,13 @@ test('T-0041: CLI local — enviar grava em -04:00; caixa, pendencias, ler e fio
   for (const [id, t] of Object.entries(antigos)) writeFileSync(join(pasta, `${id}.md`), t);
 
   const antes = Date.now();
-  let r = await rodar(dir, ['enviar', '--de', 'po', '--para', 'gerente-projetos', '--tipo', 'pergunta', '--responde-a', 'R-20261120-170000-catalogo-grafico', '--tarefa', 'T-0041', '--assunto', 'Enviado agora', '--corpo', 'a | b | c'], env);
+  let r = await rodar(dir, ['enviar', '--de', 'web-site', '--para', 'gerente-projetos', '--tipo', 'pergunta', '--responde-a', 'R-20261120-170000-catalogo-grafico', '--tarefa', 'T-0041', '--assunto', 'Enviado agora', '--corpo', 'a | b | c'], env);
   const depois = Date.now();
   assert.equal(r.codigo, 0, r.tudo);
   const idNovo = r.saida.match(/Recado (R-\S+) enviado/)[1];
   const texto = readFileSync(join(pasta, `${idNovo}.md`), 'utf8');
   conferirCarimboDeManaus(texto, antes, depois);
-  assert.match(idNovo, /^R-\d{8}-\d{6}-po$/);
+  assert.match(idNovo, /^R-\d{8}-\d{6}-web-site$/);
 
   const ordem = (saida, ids) => ids.map((i) => saida.indexOf(i));
   const crescente = (v) => v.every((x, i) => x >= 0 && (i === 0 || x > v[i - 1]));
@@ -876,7 +874,7 @@ test('T-0041: CLI local — enviar grava em -04:00; caixa, pendencias, ler e fio
   assert.deepEqual(readdirSync(pasta).sort(), [...Object.keys(antigos), idNovo].map((i) => `${i}.md`).sort());
 });
 
-test('T-0041: CLI com clone (de mentira) — a ponte do po e o lido gravam em -04:00 e os recados antigos do clone não mudam', async () => {
+test('T-0041: CLI com clone (de mentira) — a ponte do gerente-projetos e o lido gravam em -04:00 e os recados antigos do clone não mudam', async () => {
   const raiz = pastaTemp('coord-t0041-clone-');
   const g = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const origem = join(raiz, 'origem.git');
@@ -888,12 +886,12 @@ test('T-0041: CLI com clone (de mentira) — a ponte do po e o lido gravam em -0
   mkdirSync(join(clone, 'recados', 'gerente-projetos'), { recursive: true });
   mkdirSync(join(clone, 'lidos'));
   writeFileSync(join(clone, 'recados', 'gerente-projetos', 'R-20261120-170000-catalogo-grafico.md'), antigo);
-  writeFileSync(join(clone, 'lidos', 'po.txt'), 'R-1\n');
+  writeFileSync(join(clone, 'lidos', 'gerente-projetos.txt'), 'R-1\n');
   g(clone, 'add', '-A');
   g(clone, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-m', 'inicial');
   g(clone, 'push', '-q', 'origin', 'HEAD:main');
   const dir = repoDeCodigo();
-  const env = { BAP_RECADOS_CLONE: clone, BAP_AGENTE: 'po' };
+  const env = { BAP_RECADOS_CLONE: clone, BAP_AGENTE: 'gerente-projetos' };
 
   const antes = Date.now();
   let r = await rodar(dir, ['enviar', '--de', 'alexandre', '--ponte', '--para', 'gerente-projetos', '--tipo', 'pedido', '--tarefa', 'T-0041', '--assunto', 'Pela ponte', '--corpo', 'texto do Alexandre'], env);
@@ -904,22 +902,22 @@ test('T-0041: CLI com clone (de mentira) — a ponte do po e o lido gravam em -0
   assert.match(id, /^R-\d{8}-\d{6}-alexandre$/);
   const texto = g(origem, 'show', `main:recados/gerente-projetos/${id}.md`);
   conferirCarimboDeManaus(texto, antes, depois);
-  assert.match(texto, /^via: po$/m);
-  assert.equal(g(origem, 'log', '-1', '--format=%ae', 'main').trim(), 'po@bapajuda.invalid');
+  assert.match(texto, /^via: gerente-projetos$/m);
+  assert.equal(g(origem, 'log', '-1', '--format=%ae', 'main').trim(), 'gerente-projetos@bapajuda.invalid');
 
   r = await rodar(dir, ['caixa', 'gerente-projetos'], env);
   assert.ok(r.saida.indexOf('R-20261120-170000-catalogo-grafico') < r.saida.indexOf(id), r.saida);
-  r = await rodar(dir, ['lido', 'po', id], env);
+  r = await rodar(dir, ['lido', 'gerente-projetos', id], env);
   assert.equal(r.codigo, 0, r.tudo);
-  assert.equal(g(origem, 'show', 'main:lidos/po.txt'), `R-1\n${id}\n`);
+  assert.equal(g(origem, 'show', 'main:lidos/gerente-projetos.txt'), `R-1\n${id}\n`);
   assert.equal(g(origem, 'show', 'main:recados/gerente-projetos/R-20261120-170000-catalogo-grafico.md'), antigo, 'o recado antigo não muda');
   assert.equal(g(origem, 'diff', '--name-status', 'main~2', 'main').trim().split('\n').sort().join('\n'),
-    [`A\trecados/gerente-projetos/${id}.md`, 'M\tlidos/po.txt'].sort().join('\n'), 'só o recado novo e o lidos');
+    [`A\trecados/gerente-projetos/${id}.md`, 'M\tlidos/gerente-projetos.txt'].sort().join('\n'), 'só o recado novo e o lidos');
 });
 
-test('T-0041: guarda-merge aceita a autorização do po com id e criado_em em Manaus (não olha hora nem ordem)', () => {
-  const id = `R-${carimboDeManaus(new Date('2026-11-27T18:00:00Z')).compacto}-po`;
-  const texto = recadoEm({ id, de: 'po', para: 'gerente-projetos', criadoEm: '2026-11-27T14:00:00-04:00', titulo: `autorizo o merge do PR #41 no commit ${SHA_9}` });
-  assert.equal(id, 'R-20261127-140000-po');
-  assert.deepEqual(autorizacoesDeMerge([{ nome: `${id}.md`, texto }]), [{ pr: 41, sha: SHA_9, id, de: 'po' }]);
+test('T-0041: guarda-merge aceita a autorização do Alexandre com id e criado_em em Manaus (não olha hora nem ordem)', () => {
+  const id = `R-${carimboDeManaus(new Date('2026-11-27T18:00:00Z')).compacto}-alexandre`;
+  const texto = recadoEm({ id, de: 'alexandre', para: 'gerente-projetos', criadoEm: '2026-11-27T14:00:00-04:00', titulo: `autorizo o merge do PR #41 no commit ${SHA_9}` });
+  assert.equal(id, 'R-20261127-140000-alexandre');
+  assert.deepEqual(autorizacoesDeMerge([{ nome: `${id}.md`, texto }]), [{ pr: 41, sha: SHA_9, id, de: 'alexandre' }]);
 });

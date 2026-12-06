@@ -46,7 +46,7 @@ export const guardaDesligada = (env = process.env) => String(env.BAP_GUARDA || '
  * Junções de recados (ADR 0035) e, sem junção, o clone do repositório de recados ANEXADO à sessão (T-0016, B1): na nuvem
  * o clone fica ao lado do repositório de código, sem junção. Com `clone` preenchido, o Write/Edit e o Bash que gravam
  * dentro dele e o git que grava nele são bloqueados para os agentes, salvo o que diz o MOTIVO_CLONE_DE_RECADOS (coord.mjs
- * e, nos anexos, o po e o gerente-projetos).
+ * e, nos anexos, o gerente-projetos).
  */
 export function juncoesComClone(raiz, { env = process.env, juncoes = juncoesDeRecados(raiz), clone = () => cloneDosRecados({ env, raiz }) } = {}) {
   if (juncoes?.clone) return juncoes;
@@ -55,10 +55,10 @@ export function juncoesComClone(raiz, { env = process.env, juncoes = juncoesDeRe
 }
 
 /**
- * Anexos no clone de recados (T-0016c, decisão do po de 20/11/2026): o po e o gerente-projetos copiam prints, planilhas e
- * patches para recados/anexos/** e publicam com git (pull, add, commit, push). Recados e lidos continuam só pelo coord.mjs.
+ * Anexos no clone de recados (T-0016c): o gerente-projetos copia prints, planilhas e
+ * patches para recados/anexos/** e publica com git (pull, add, commit, push). Recados e lidos continuam só pelo coord.mjs.
  */
-export const ANEXADORES = ['po', 'gerente-projetos'];
+export const ANEXADORES = ['gerente-projetos'];
 export const GIT_DE_ANEXO = new Set(['pull', 'add', 'commit', 'push']);
 export const PASTA_ANEXOS = 'recados/anexos';
 /**

@@ -33,7 +33,7 @@ E também:
 
 - **Simulação primeiro.** A primeira entrega é uma planilha de **antes e depois** em `dados/simulacoes/T-nnnn/` (código, coluna, valor antes, valor depois) para o Alexandre aprovar. Só depois do "aprovado" a versão nova é gravada.
 - Mantenha as abas e a ordem das colunas. As 5 primeiras colunas da aba PRODUTOS são lidas pelo BAP Ajuda e pela BAP Central: não mude.
-- Mudou o formato (coluna nova, coluna renomeada, aba nova)? Avise o `gerente-projetos` para o `po` avisar o Alexandre (a BAP Central lê a base).
+- Mudou o formato (coluna nova, coluna renomeada, aba nova)? Avise o `gerente-projetos` para avisar o Alexandre (a BAP Central lê a base).
 - Depois de gravar, peça ao `web-site` para rodar `scripts/gerar_site.py` e ao `testes` para conferir.
 
 ## Taxonomia (resumo das decisões em vigor)

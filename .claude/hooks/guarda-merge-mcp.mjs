@@ -31,10 +31,13 @@ try {
     lerRecados: () => lerRecadosDoGerente(RAIZ),
   });
   if (!r.ok) bloquear(r.mensagem);
+  const detalheAut = r.autorizacao
+    ? `e autorização ${r.autorizacao} (de ${r.autorizadoPor})`
+    : 'PR comum (sem caminho de governança)';
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
-      additionalContext: `[guardião BAP] merge do PR #${r.pr} conferido: head = expectedHeadSha, CI do PR verde, squash com "Agente: ${r.agenteDoCommit}" e autorização ${r.autorizacao} (de ${r.autorizadoPor}).`,
+      additionalContext: `[guardião BAP] merge do PR #${r.pr} conferido: head = expectedHeadSha, CI do PR verde, squash com "Agente: ${r.agenteDoCommit}", ${detalheAut}.`,
     },
   }) + '\n');
   process.exit(0);

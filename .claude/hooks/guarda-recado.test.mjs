@@ -341,5 +341,5 @@ test('T-0047 (G2 a): o código de recado citado como autorização num script de
   // continua bloqueado: gravar arquivo com nome de recado do Alexandre, citar alexandre fora do código ou mexer na pasta de recados
   assert.ok(m('python3 x.py > /tmp/R-20261128-000107-alexandre.md', 'catalogo-dados').length > 0);
   assert.ok(m('python3 x.py --de alexandre --autorizacao R-20261128-000107-alexandre', 'catalogo-dados').length > 0);
-  assert.ok(m('python3 x.py --autorizacao R-20261128-000107-alexandre .coord/recados/po/x.md', 'catalogo-dados').length > 0);
+  assert.ok(m('python3 x.py --autorizacao R-20261128-000107-alexandre .coord/recados/gerente-projetos/x.md', 'catalogo-dados').length > 0);
 });

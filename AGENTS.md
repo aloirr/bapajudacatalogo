@@ -40,7 +40,7 @@ Vale para o site (todas as telas, no computador e no celular) e para as páginas
 ### Botões sempre embaixo e juntos
 Pedido do Alexandre, 27/11/2026 (R-20261127-175856-alexandre), literal: "botoes sempre embaixo e juntos. fica feio varios botoes e varios lugares. coloque como regra de marca e design"
 
-É regra de marca e de design. Vale para o site e para os botões e links do PDF digital. Leitura do PO:
+É regra de marca e de design. Vale para o site e para os botões e links do PDF digital. Regras práticas:
 - **Uma barra por bloco:** cada bloco (janela do produto, painel, cartão com ações) tem uma única barra de botões, no rodapé, com os botões juntos.
 - **Ações da página:** ficam numa barra no rodapé da página.
 - **Fora da barra:** só a busca, os filtros de busca e os links de linha (o código do produto, o "ver mais").
@@ -48,21 +48,22 @@ Pedido do Alexandre, 27/11/2026 (R-20261127-175856-alexandre), literal: "botoes 
 - **Revisão:** o `designer-ux` e o `design-de-marca` reprovam a tela com botões espalhados. O `corretor-redundancias` aponta botão repetido em mais de um lugar.
 
 ## Time e quadro
-- **11 agentes** em `.claude/agents/`; como trabalham: `.coord/README.md`.
-  - `po`: o **único** que conversa com o Alexandre. Transforma o pedido em tarefa e colhe o "aprovado".
-  - `gerente-projetos`: divide em passos, chama os agentes, cobra testes e revisão, abre o PR.
+- **10 agentes** em `.claude/agents/`; como trabalham: `.coord/README.md`.
+  - `gerente-projetos`: conversa com o Alexandre, transforma o pedido em tarefa, divide em passos, chama os agentes, cobra testes e revisão, abre o PR, colhe o "aprovado" das simulações e executa o merge.
   - Donos de pasta: `catalogo-dados` (`dados/`), `catalogo-grafico` (`catalogo_grafico/`), `web-site` (`site/` e `scripts/gerar_site.py`), `integracao-placas` (`servicos/placas/` e `servicos/login/`).
   - Conferência: `testes` (gerar_site, buscas, prints 1366 e 390 px), `designer-ux` (especificação e revisão de UX de tela e PDF; dono de `docs/ux/`), `design-de-marca` (guarda a marca BAP no site e nos PDFs; dono de `docs/marca/`), `revisor-codigo` (revisão independente de cada PR) e `corretor-redundancias` (excesso e repetição em todo PR que muda código, site, base ou PDF, antes do fechamento; PR só de documentos passa só pelo `revisor-codigo`, R-20261123-112006-alexandre; achados RD-nnnn em `docs/qualidade/redundancias/`).
   - `designer-ux`, `design-de-marca` e `corretor-redundancias` só leem e apontam: cada um escreve só na sua pasta.
 - **Quadro:** `.coord/quadro.md`, uma tarefa por arquivo em `.coord/tarefas/T-nnnn.md`.
   - Cada tarefa tem o pedido **literal** do Alexandre, a especificação e os critérios de aceite.
 - **Donos:** `.coord/donos.json`. Só o dono mexe na pasta.
-  - `.claude/**`, `.coord/donos.json`, `render.yaml`, `.github/**`, `CLAUDE.md` e `.gitignore` são do **Alexandre**.
-- **Caminho:** pedido → `po` → tarefa → `gerente-projetos` → donos → `testes` → `designer-ux` e `design-de-marca` (em mudança de tela, PDF ou marca) → `revisor-codigo` → `corretor-redundancias` (só em PR que muda código, site, base ou PDF) → PR → `po`.
-  - **Merge (R-20261120-111308-alexandre):** o `po` autoriza todos os merges, inclusive os de governança, depois de conferir o número, o SHA do head, os arquivos, o CI verde e as revisões LIBERADO; cada autorização fica em recado, com o número e o SHA. O `gerente-projetos` executa o merge.
-  - Todo merge é squash, com expectedHeadSha e, no corpo, 'Agente: <dono>' e a tarefa (R-20261120-131230-alexandre).
-  - O guardião confere todo merge (pelo terminal e pela integração do GitHub): o SHA do head (40 caracteres), o CI do PR verde e esse recado do `po` (ou do Alexandre), publicado no `bapajudacatalogo-recados` (T-0016).
-  - As simulações de tela e de PDF continuam indo ao Alexandre.
+  - `.claude/**`, `.coord/donos.json`, `render.yaml`, `.github/**`, `CLAUDE.md`, `AGENTS.md` e `.gitignore` são do **Alexandre**.
+- **Caminho:** pedido → `gerente-projetos` → tarefa → donos → `testes` → `designer-ux` e `design-de-marca` (em mudança de tela, PDF ou marca) → `revisor-codigo` → `corretor-redundancias` (só em PR que muda código, site, base ou PDF) → PR → merge.
+  - **Merge (alinhado em 06/12/2026 ao modelo sem PO separado, igual à BAP Central, ERP e FDV):**
+    - **PR comum (sem caminho de governança):** o `gerente-projetos` executa o merge direto depois de conferir o número, o SHA do head (40 caracteres), o CI verde, `verificar` limpo e as revisões LIBERADO;
+    - **PR de governança:** só com o recado do **Alexandre** publicado no `bapajudacatalogo-recados` (`recados/gerente-projetos`, autor `alexandre@bapajuda.invalid`, sem `via:`) contendo `"autorizo o merge do PR #N no commit <sha de 40>"`.
+  - Todo merge é squash, com `--match-head-commit` / `expectedHeadSha` (40 caracteres) e, no corpo, `Agente: <dono>` e a tarefa `T-nnnn` (R-20261120-131230-alexandre).
+  - O guardião confere todo merge (pelo terminal e pela integração do GitHub): o SHA do head (40 caracteres), o CI do PR verde e, quando houver caminho de governança, o recado do Alexandre publicado no `bapajudacatalogo-recados`.
+  - As simulações de tela, base e PDF continuam indo ao Alexandre.
   - **"autorizo"** libera, só naquela tarefa, o que a regra trava (ex.: a `TRAVA` ou a `FICHA`).
 
 ## Testar antes de entregar
@@ -74,16 +75,15 @@ Pedido do Alexandre, 27/11/2026 (R-20261127-175856-alexandre), literal: "botoes 
 <!-- SESSOES-E-RECADOS (20/11/2026) -->
 ## Sessões e recados (igual à BAP Central)
 - A variável **`BAP_AGENTE`** do ambiente do claude.ai/code define o papel da sessão (hook `SessionStart` `.claude/hooks/papel-da-sessao.mjs`):
-  - **BapAjuda-PO** → `po`: é onde o Alexandre conversa;
-  - **BapAjuda-GP** → `gerente-projetos`: sessão fixa do gerente, que chama os outros agentes como subagentes.
+  - **BapAjuda-GP** → `gerente-projetos`: sessão fixa do gerente, que conversa com o Alexandre e chama os outros agentes como subagentes.
   - Sem a variável, a sessão é **restrita**: os guardiões não deixam alterar nada.
 - **Modelo (pedido do Alexandre, 24/11/2026):** toda sessão nova (`create_session`) é criada com o **Opus 5.5** (`claude-opus-5-5`) e esforço **médio** (`effort: "medium"`).
 - **Recados** ficam no **`aloirr/bapajudacatalogo-recados`**. A sessão abre com **os dois repositórios anexados** (este e o de recados).
   - Leia e grave **só com `node scripts/coord.mjs`** (`caixa`, `pendencias`, `ler`, `fio`, `enviar`, `lido`). Com o clone anexado, ele grava **com git**: `pull --rebase`, commit com o nome do agente (`<agente>@bapajuda.invalid`) e `push origin HEAD:main`, pela integração de GitHub do próprio Claude. Nenhum token entra.
-  - **Ponte do po (R-20261120-150200-alexandre):** só o `po` grava recado do Alexandre, com `node scripts/coord.mjs enviar --de alexandre --ponte …` (cabeçalho "via: po", autor `po@bapajuda.invalid`); esse recado nunca vale como autorização de merge.
+  - **Ponte do gerente-projetos (T-0016d, atualizado 06/12/2026):** só o `gerente-projetos` grava recado de decisão do Alexandre, com `node scripts/coord.mjs enviar --de alexandre --ponte …` (cabeçalho `via: gerente-projetos`, autor `gerente-projetos@bapajuda.invalid`); esse recado nunca vale como autorização de merge.
   - **Nunca grave pela API do GitHub:** o proxy da nuvem bloqueia ("Write access to this GitHub API path is not permitted through this proxy").
   - **Autorizado pelo Alexandre (20/11/2026):** gravar direto no `main` do `bapajudacatalogo-recados`, só em `recados/` e `lidos/`. O código deste repositório continua indo por branch e PR.
-- **Donos:** `.coord/donos.json` (a primeira regra que casa manda). Governança (`.claude`, `donos.json`, `coord*.mjs`, `.github`, `render.yaml`, `CLAUDE.md`, `.gitignore`): merge como em **Merge**, acima.
+- **Donos:** `.coord/donos.json` (a primeira regra que casa manda). Governança (`.claude`, `donos.json`, `coord*.mjs`, `.github`, `render.yaml`, `CLAUDE.md`, `AGENTS.md`, `.gitignore`): merge só com autorização do Alexandre, como em **Merge**, acima.
 - Recado do celular: issue com o formulário **Recado** no `aloirr/bapajudacatalogo-recados` (conta domontecristo).
 <!-- /SESSOES-E-RECADOS -->
 

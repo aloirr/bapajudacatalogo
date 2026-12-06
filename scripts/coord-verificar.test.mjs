@@ -394,10 +394,10 @@ const commitarCom = (dir, msg, agente) => commitar(dir, agente ? `${msg}\n\nAgen
 test('A1: só arquivo do próprio agente → OK, código 0', () => {
   const dir = criarRepoReal();
   escrever(dir, 'packages/ui/src/mobile/puro.ts');
-  const r = rodar(dir, ['verificar', 'po']);
+  const r = rodar(dir, ['verificar', 'designer-ux']);
   assert.equal(r.codigo, 0, r.tudo);
   assert.deepEqual(secao(r.saida, 'OK'), ['A packages/ui/src/mobile/puro.ts']);
-  assert.match(r.saida, /Resultado: OK — 1 arquivo\(s\) alterado\(s\), nenhuma violação para po/);
+  assert.match(r.saida, /Resultado: OK — 1 arquivo\(s\) alterado\(s\), nenhuma violação para designer-ux/);
 });
 
 test('A2: arquivo de outro agente na mesma árvore → "Outros donos", código 0', () => {
@@ -489,7 +489,7 @@ test('A9: sem agente e sem --base (branch sem padrão) → lista por dono, recad
   const r = rodar(dir, ['verificar']);
   assert.equal(r.codigo, 0, r.tudo);
   assert.match(r.saida, /^Alterações por dono — árvore de trabalho × HEAD/);
-  assert.match(r.saida, /po \(1\):\n {2}A packages\/ui\/src\/novo\.ts/);
+  assert.match(r.saida, /designer-ux \(1\):\n {2}A packages\/ui\/src\/novo\.ts/);
   assert.match(r.saida, /catalogo-grafico \(2\):\n {2}M modules\/core\/app\/lib\/cargas\.ts\n {2}A \.coord\/recados\/testes\/R-20261031-070003-catalogo-grafico\.md/);
   assert.match(r.saida, /integracao-placas \(1\):\n {2}M \.coord\/diario\/integracao-placas\.md/);
   assert.doesNotMatch(r.saida, /gerente-projetos|testes \(/);
@@ -572,7 +572,7 @@ test('B2: com --base não existe "outros donos": arquivo de outro dono → VIOLA
   assert.deepEqual(secao(r.saida, 'Outros donos'), []);
   const v = secao(r.saida, 'VIOLAÇÃO');
   assert.equal(v.length, 1);
-  assert.ok(v[0].startsWith('M packages/ui/src/web/ui.tsx → dono: po'), v[0]);
+  assert.ok(v[0].startsWith('M packages/ui/src/web/ui.tsx → dono: designer-ux'), v[0]);
 });
 
 test('B3: o main andou depois do branch (CLAUDE.md) → não aparece (merge-base)', () => {
@@ -626,7 +626,7 @@ test('B6: apagar arquivo de outro dono é VIOLAÇÃO; renomear confere os dois c
   const v = secao(r.saida, 'VIOLAÇÃO');
   assert.equal(v.length, 2, r.saida);
   assert.ok(v.some((l) => l.startsWith('D modules/vendedor/x.ts → dono: integracao-placas')));
-  assert.ok(v.some((l) => l.startsWith('D packages/ui/src/web/ui.tsx → dono: po')));
+  assert.ok(v.some((l) => l.startsWith('D packages/ui/src/web/ui.tsx → dono: designer-ux')));
 });
 
 test('B7: agente explícito vence a inferência do branch', () => {
@@ -1298,7 +1298,7 @@ test('T-0169 design-de-marca: verificar acusa a escrita dele fora de docs/marca/
   assert.equal(r.codigo, 1, r.tudo);
   const v = secao(r.saida, 'VIOLAÇÃO');
   assert.equal(v.length, 1, r.saida);
-  assert.match(v[0], /^M packages\/ui\/src\/web\/ui\.tsx → dono: po — fora dos caminhos de design-de-marca/);
+  assert.match(v[0], /^M packages\/ui\/src\/web\/ui\.tsx → dono: designer-ux — fora dos caminhos de design-de-marca/);
 });
 
 // ───────────────────── ADR 0035 (T-0139): recados no repositório próprio ─────────────────────

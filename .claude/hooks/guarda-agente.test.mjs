@@ -317,16 +317,16 @@ test('hook (T-0169): design-de-marca só escreve em docs/marca/**, no próprio d
   const dir = criarRepo();
   writeFileSync(join(dir, '.coord', 'donos.json'), readFileSync(join(RAIZ_REAL, 'scripts', 'fixtures', 'donos-exemplo.json'), 'utf8'));
   const sub = { entrada: { agent_type: 'design-de-marca', agent_id: 'sub-dm' } };
-  for (const f of ['docs/marca/manual.md', 'docs/marca/propostas/2026-11-12-opcoes.md', '.coord/diario/design-de-marca.md', '.coord/lidos/design-de-marca.txt', '.coord/recados/po/R-20261112-120000-design-de-marca.md']) {
+  for (const f of ['docs/marca/manual.md', 'docs/marca/propostas/2026-11-12-opcoes.md', '.coord/diario/design-de-marca.md', '.coord/lidos/design-de-marca.txt', '.coord/recados/designer-ux/R-20261112-120000-design-de-marca.md']) {
     const r = editar(dir, f, sub);
     assert.equal(r.codigo, 0, `${f}: ${r.erro}`);
   }
-  for (const f of ['packages/ui/src/tema/cores.ts', 'docs/design/componentes.md', 'apps/mobile/app.config.ts', 'docs/produto/07-agentes-e-coordenacao.md', '.coord/quadro.md', '.coord/donos.json', '.claude/agents/design-de-marca.md', '.claude/skills/design-de-marca/SKILL.md', '.coord/diario/po.md', '.coord/recados/po/R-20261112-120000-po.md']) {
+  for (const f of ['packages/ui/src/tema/cores.ts', 'docs/design/componentes.md', 'apps/mobile/app.config.ts', 'docs/produto/07-agentes-e-coordenacao.md', '.coord/quadro.md', '.coord/donos.json', '.claude/agents/design-de-marca.md', '.claude/skills/design-de-marca/SKILL.md', '.coord/diario/designer-ux.md', '.coord/recados/designer-ux/R-20261112-120000-designer-ux.md']) {
     const r = editar(dir, f, sub);
     assert.equal(r.codigo, 2, `${f} deveria ser bloqueado`);
     assert.match(r.erro, /BLOQUEADO/);
   }
-  assert.match(editar(dir, 'packages/ui/src/tema/cores.ts', sub).erro, /pertence a po\. deixe um recado: node scripts\/coord\.mjs enviar --de design-de-marca --para po/);
+  assert.match(editar(dir, 'packages/ui/src/tema/cores.ts', sub).erro, /pertence a designer-ux\. deixe um recado: node scripts\/coord\.mjs enviar --de design-de-marca --para designer-ux/);
   assert.equal(bash(dir, 'echo "# Marca" > docs/marca/manual.md', sub).codigo, 0, 'Bash no próprio caminho');
   assert.equal(bash(dir, 'echo x > packages/ui/a.ts', sub).codigo, 2, 'Bash fora');
   assert.equal(bash(dir, 'cp docs/marca/manual.md docs/design/copia.md', sub).codigo, 2, 'cp para fora');

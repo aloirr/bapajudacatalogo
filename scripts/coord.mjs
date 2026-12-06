@@ -6,8 +6,8 @@
 //        [--responde-a <id>] [--encerra] [--contrato modulo.entidade.fato@1]
 //        --de alexandre só na sessão do Alexandre: BAP_AGENTE=alexandre ou terminal fora do Claude
 //        Code (sem CLAUDECODE); com BAP_AGENTE=<agente>, o --de tem de ser esse agente.
-//        Ponte (T-0016d): só BAP_AGENTE=po roda --de alexandre --ponte (cabeçalho "via: po", autor po@bapajuda.invalid;
-//        nunca vale como autorização de merge).
+//        Ponte (T-0016d, sem PO separado): só BAP_AGENTE=gerente-projetos roda --de alexandre --ponte
+//        (cabeçalho "via: gerente-projetos", autor gerente-projetos@bapajuda.invalid; nunca vale como autorização de merge).
 //        Recados no aloirr/bapajudacatalogo-recados: com o clone dele anexado à sessão (ao lado deste repositório,
 //        na home ou em BAP_RECADOS_CLONE), enviar e lido gravam com git (pull --rebase, commit com o nome do agente,
 //        push origin HEAD:main), pela integração de GitHub da sessão; nenhuma chave entra. caixa, pendencias, ler e
@@ -567,9 +567,9 @@ switch (cmd) {
     // terminal dele, fora do Claude Code (sem CLAUDECODE). O guarda-bash também barra o --de alheio,
     // inclusive de subagente (que herda BAP_AGENTE).
     const naSessao = String(process.env.BAP_AGENTE || '').trim().toLowerCase();
-    // Ponte do po: ver o cabeçalho deste arquivo e o PONTE_DO_ALEXANDRE (coord-lib.mjs).
+    // Ponte do gerente-projetos: ver o cabeçalho deste arquivo e o PONTE_DO_ALEXANDRE (coord-lib.mjs).
     const ponte = Boolean(o.ponte);
-    if (ponte && (naSessao !== PONTE_DO_ALEXANDRE || de !== 'alexandre')) falhar(`--ponte só na sessão do po (BAP_AGENTE=po) e com --de alexandre`);
+    if (ponte && (naSessao !== PONTE_DO_ALEXANDRE || de !== 'alexandre')) falhar(`--ponte só na sessão do ${PONTE_DO_ALEXANDRE} (BAP_AGENTE=${PONTE_DO_ALEXANDRE}) e com --de alexandre`);
     if (ponte && MODO !== 'clone') falhar(`--ponte só com o clone de recados anexado (o commit sai com o autor ${PONTE_DO_ALEXANDRE}@${DOMINIO_AUTOR})`);
     if (de === 'alexandre' && !ponte && (naSessao ? naSessao !== 'alexandre' : Boolean(process.env.CLAUDECODE)))
       falhar('--de alexandre só na sessão do Alexandre (BAP_AGENTE=alexandre ou o terminal dele, fora do Claude Code). Envie com o seu nome: --de <agente>');
