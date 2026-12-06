@@ -157,7 +157,14 @@ FICHA = [
     (r"^(POSICAO_?LADO|LADO_ESQUERDO_/_DIREITO)$", "Posição e lado"),
     (r"^TYPE.*GAS.*OIL", "Tipo (gás ou óleo)"),
     (r"^MECANISMO_DE_DIRECAO$", "Mecanismo de direção"),
-    (r"^(TIPO|TECNOLOGIA|MATERIAL|COR|NATUREZA|VISCOSIDADE|ESPECIFICACAO|ESPECIFICACOES|ESPEC_TECNICA|MEDIDA|TAMANHO|ARO|TAMANHO_ARO|CAMARA|CAMARA_BAP|PNEUS_COMPATIVEIS|DETALHES|EMBALAGEM|AMPERAGEM|GARANTIA|TENSAO_NOMINAL|C20\(AH\)|RESERVA_DE_CAPACIDADE|CCA-18°|CA_\+25C|OFFSET|P\.C\.D\._MM|C\.B\.D\._MM)$", None),
+    (r"^ESPECIFICACAO$", "Especificação"),
+    (r"^ESPECIFICACOES$", "Especificações"),
+    (r"^ESPEC_TECNICA$", "Especificação técnica"),
+    (r"^CAMARA$", "Câmara"),
+    (r"^CAMARA_BAP$", "Câmara BAP"),
+    (r"^PNEUS_COMPATIVEIS$", "Pneus compatíveis"),
+    (r"^TENSAO_NOMINAL$", "Tensão nominal"),
+    (r"^(TIPO|TECNOLOGIA|MATERIAL|COR|NATUREZA|VISCOSIDADE|MEDIDA|TAMANHO|ARO|TAMANHO_ARO|DETALHES|EMBALAGEM|AMPERAGEM|GARANTIA|C20\(AH\)|RESERVA_DE_CAPACIDADE|CCA-18°|CA_\+25C|OFFSET|P\.C\.D\._MM|C\.B\.D\._MM)$", None),
     (r"^MEDIDA_(POLEGADA|EM_MM)$", None),
     (r"^QTD_POR_CAIXA|^QUA\._POR_EMBALAGEM|^MULTIPLO_POR_CAIXA", "Qtd. por caixa"),
     (r"^PESO_LIQ(UIDO)?(_KG)?$", "Peso líquido (kg)"),
@@ -376,17 +383,27 @@ def ler_base(caminho: Path) -> list[dict]:
         if g(r, "NO_CATALOGO_DIGITAL").upper() == "NÃO" or g(r, "STATUS_CADASTRO").upper() == "INATIVO":
             continue
         apl = g(r, "APLICACAO")
+        po = g(r, "POSICAO")
+        la = g(r, "LADO")
         brutos = g(r, "DADOS_ADICIONAIS")
         extras = extras_de(brutos)
         # montadora: lida antes de tirar a chave dos extras
         pares = pares_de(brutos)
         mont = montadora_de(pares, apl)
+        # T-0047 P4/P5 (Decisões 97 e 98, R-20261127-224247): não repetir na ficha
+        # "Posição e lado" quando há POSICAO ou LADO, nem "Modelos" quando há APLICACAO.
+        extras_site = [
+            e for e in extras
+            if sem_acento(e[0]).upper() not in ("CATEGORIA", "MONTADORA")
+            and not (e[0] == "Posição e lado" and (po or la))
+            and not (e[0] == "Modelos" and apl)
+        ]
         produtos.append({
             "c": cod,
             "d": g(r, "DESCRICAO"),
             "a": apl,
             "r": refs_de(g(r, "REFERENCIAS_CRUZADAS"), cod),
-            "x": [e for e in extras if sem_acento(e[0]).upper() not in ("CATEGORIA", "MONTADORA")],
+            "x": extras_site,
             "mo": mont,
             "an": list(anos_de(brutos)) if anos_de(brutos) else [],
             "p": g(r, "PRODUTO"),
@@ -394,8 +411,8 @@ def ler_base(caminho: Path) -> list[dict]:
             "si": g(r, "SISTEMA"),
             "fa": g(r, "FAMILIA"),
             "li": g(r, "LINHA"),
-            "po": g(r, "POSICAO"),
-            "la": g(r, "LADO"),
+            "po": po,
+            "la": la,
             "de": g(r, "DETALHE_CATALOGO"),
             "oj": g(r, "OFERECA_JUNTO"),
         })
