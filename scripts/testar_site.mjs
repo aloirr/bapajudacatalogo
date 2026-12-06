@@ -740,14 +740,13 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
         if (e5[0] !== "AMT7005") falha("palavra2", N_PAL2, "5:KYB 441126", `"KYB 441126": 1º = ${e5[0] || "nada"} (esperado AMT7005, que tem a KYB só como concorrente)`);
         conferirConsole("busca-diretriz-ref");
       }
-      // T-0043 decisão 119 (R-20261128-000107): buscas sem produto com todas as palavras e sem código exato passam a
-      // retornar estado vazio ("Nenhum produto encontrado"); durante a transição antes do merge do PR de web-site, aceita
-      // tanto o estado vazio limpo (sem .proximos) quanto a lista antiga de mais próximos.
+      // T-0043 decisão 119 (R-20261128-000107): buscas sem produto com todas as palavras e sem código exato retornam
+      // estado vazio limpo ("Nenhum produto encontrado", sem .proximos).
       for (const q of ["AMORTECEDOR GOL 2007 MAHLE 33000", "AMORTECEDOR GOL 2015 MAHLE 33000", "MAHLE 33000"]) {
         await abrir("busca-diretriz-mahle", "#/busca?q=" + encodeURIComponent(q));
         const r = await listaTodos();
         const vazioLimpo = !r.itens.length && /Nenhum produto encontrado/.test(r.vazio) && !r.proximos;
-        if (!r.itens.length && !vazioLimpo) falha("palavra2", N_PAL2, "literal:" + q, `"${q}": lista vazia sem estado vazio limpo`);
+        if (!vazioLimpo) falha("palavra2", N_PAL2, "literal:" + q, `"${q}": esperado estado vazio limpo (Decisão 119); trouxe ${r.itens.length} item(ns), proximos=${Boolean(r.proximos)}`);
         conferirConsole("busca-diretriz-mahle");
       }
       // aviso de tipo sem peça no ano (T-0033, decisão do Alexandre): a busca digitada com tipo + modelo + ano em que
@@ -787,7 +786,40 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
         conferirConsole("busca-exato");
       }
       detalhe("palavra2", N_PAL2, `"AMORTECEDOR GOL 1990 KYB 441126" → AMT7005 em 1º, lista estrita; outra ordem e minúsculas iguais; ` +
-        `2015 → AMT7005 como o mais próximo; "KYB 441126" → AMT7005; Mahle 33000 literal não vazio; "CL14" → CL14; EAN ${ean || "?"} → TER551011`);
+        `2015 → AMT7005 como o mais próximo; "KYB 441126" → AMT7005; Mahle 33000 literal → estado vazio limpo (Decisão 119); "CL14" → CL14; EAN ${ean || "?"} → TER551011`);
+
+      // ---- T-0043 (R-20261128-000107, decisões 118 e 119): hífen/espaço e todas as palavras ----
+      const N_T43 = "busca hífen/espaço e todas as palavras (T-0043)";
+      const grupos118 = [
+        ["C-40", "C40", "C 40"],
+        ["F-4000", "F4000", "F 4000"],
+        ["Pick-Up", "PICKUP", "Pick Up"],
+        ["rolamento f-4000", "rolamento f4000", "rolamento f 4000"],
+      ];
+      const res118 = [];
+      for (const grp of grupos118) {
+        let baseSet = null;
+        for (const q of grp) {
+          await abrir("busca-t0043", "#/busca?q=" + encodeURIComponent(q));
+          const r = await listaTodos();
+          const cods = r.itens.map((i) => i.c).sort();
+          if (!cods.length) falha("t0043", N_T43, "118:" + q, `"${q}" não trouxe produtos (esperado igual a "${grp[0]}")`);
+          if (r.proximos) falha("t0043", N_T43, "118:prox:" + q, `"${q}" mostrou aviso .proximos indevido`);
+          if (baseSet === null) baseSet = cods.join(",");
+          else if (cods.join(",") !== baseSet) falha("t0043", N_T43, "118:eq:" + q, `"${q}" (${cods.length}) divergiu de "${grp[0]}" (${baseSet ? baseSet.split(",").length : 0})`);
+          conferirConsole("busca-t0043");
+        }
+        res118.push(`${grp.join(" = ")} (${baseSet ? baseSet.split(",").length : 0})`);
+      }
+      {
+        const qVazia = "rolamento f4000 palavraimpossivelxyz";
+        await abrir("busca-t0043", "#/busca?q=" + encodeURIComponent(qVazia));
+        const r = await listaTodos();
+        const vazioLimpo = !r.itens.length && /Nenhum produto encontrado/.test(r.vazio) && !r.proximos;
+        if (!vazioLimpo) falha("t0043", N_T43, "119:vazia", `"${qVazia}": esperado estado vazio limpo (Decisão 119); trouxe ${r.itens.length} item(ns), proximos=${Boolean(r.proximos)}`);
+        conferirConsole("busca-t0043");
+      }
+      detalhe("t0043", N_T43, `${res118.join("; ")}; palavra inexistente → estado vazio limpo`);
 
       // ---- busca geral ----
       const N_GER = "busca geral";
