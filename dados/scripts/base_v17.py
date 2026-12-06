@@ -66,7 +66,7 @@ MODELOS_TXT = """
 FIAT | LEVE: Uno, Mille, Palio Weekend, Palio, Grand Siena, Siena, Strada, Fiorino, Doblo, Idea, Punto, Linea, Stilo, Bravo, Brava, Marea Weekend, Marea, Tempra, Tipo*, Elba, Premio, Oggi, 147*, Panorama, Duna, Mobi, Argo, Cronos, Toro, Pulse, Fastback, Ducato, 500*, 500L*, 500X*, Freemont, Weekend, Titano, Spazio, Coupe*
 CHEVROLET | LEVE: Corsa Classic, Corsa, Celta, Prisma, Classic, Onix Plus, Onix, Cobalt, Spin, Montana, Meriva, Zafira, Agile, Sonic, Cruze, Tracker, Equinox, Captiva, S10, Blazer, Trailblazer, Silverado, D20, D10, D40, C10, C20, A10, A20, Veraneio, Bonanza, Ipanema, Kadett, Marajo, Chevy 500, Chevette, Caravan, Tigra, Calibra, Suprema, Astra, Vectra, Omega, Monza, Opala, Camaro, Malibu, Joy*, Chevy*
 FORD | LEVE: Ka, Fiesta, Escort, Focus, Fusion, EcoSport, Ranger, Courier, Belina, Corcel, Del Rey, Pampa, Verona, Versailles, Royale, Mondeo, Edge, Explorer, F-100, F-1000, F-250, F-350, Transit, Maverick, Territory, Bronco, Galaxie, Landau, Ka+
-FORD | PESADA: F-4000, F-600, F-11000, F-12000, F-14000, F-22000, Cargo, C-1215
+FORD | PESADA: F-4000, F-600, F-11000, F-12000, F-14000, F-22000, Cargo*, C-1215
 VOLKSWAGEN | LEVE: Gol, Parati, Saveiro, Voyage, CrossFox, SpaceFox, Space Cross, Fox, Polo Sedan, Polo, Golf, Jetta, Bora, Passat, Santana, Quantum, Fusca, Brasilia, Variant, TL*, Kombi, Up*, Virtus, Nivus, T-Cross, Tiguan, Amarok, Logus, Pointer, Apollo, Beetle, New Beetle, Taos, Touareg, Saveiro Cross, Gol Cross, Golf Variant, Jetta Variant, Polo Track, Kombi Carat
 VOLKSWAGEN | PESADA: Titan*, Constellation, Worker, Delivery, Titan Tractor
 AUDI | LEVE: A1, A3, A4, A5, A6, A7, A8, Q3, Q5, Q7, Q8, TT, S3, S4, RS3, RS4, RS6
