@@ -2,7 +2,7 @@
 // Funções puras + acesso ao gh e aos recados injetável (testes: guarda-merge-mcp.test.mjs e guarda-recado.test.mjs).
 // Sem dependências externas.
 //
-// Regras (R-20261120-111308-alexandre e R-20261120-131230-alexandre):
+// Regras (alinhado ao modelo sem PO separado, 06/12/2026; igual à BAP Central, ERP e FDV):
 //  a) só o gerente-projetos, na sessão principal, executa `gh pr merge` (subagente nunca; identidade
 //     só por fonte confiável: BAP_AGENTE=gerente-projetos ou sessão local com agent_type);
 //  b) o comando é exatamente `gh pr merge <N> -R aloirr/bapajudacatalogo --squash --match-head-commit <sha de 40>
@@ -10,13 +10,13 @@
 //     merge por comando; --admin, --auto, --merge, --rebase e qualquer outra opção são bloqueados;
 //  c) o hook consulta `gh pr view N -R aloirr/bapajudacatalogo --json files,headRefOid,changedFiles,state,statusCheckRollup`
 //     (PR aberto e CI do PR verde, T-0016 B3):
-//     TODO merge (com ou sem caminho de governança, R-20261120-111308-alexandre; T-0016) exige um recado do po
-//     ou do Alexandre na caixa do gerente-projetos (recados/gerente-projetos do aloirr/bapajudacatalogo-recados;
-//     nome R-...-po.md ou R-...-alexandre.md, `de:` igual ao remetente do nome e `id` igual ao nome) com o texto
-//     "autorizo o merge do PR #N no commit <sha de 40>", SHA igual ao --match-head-commit e ao headRefOid atual;
+//     - PR COMUM (sem caminho de governança): o gerente-projetos faz o merge direto, sem precisar de recado;
+//     - PR DE GOVERNANÇA: exige recado do Alexandre na caixa do gerente-projetos (recados/gerente-projetos do
+//       aloirr/bapajudacatalogo-recados; nome R-...-alexandre.md, `de: alexandre`, sem `via:` e `id` igual ao nome)
+//       com o texto "autorizo o merge do PR #N no commit <sha de 40>", SHA igual ao --match-head-commit e ao headRefOid atual;
 //  d) os recados vêm do que está PUBLICADO no main do repositório de recados (clone anexado: origin do clone =
 //     github.com/aloirr/bapajudacatalogo-recados, git fetch e leitura de origin/main, nunca da árvore de trabalho, e o
-//     commit que trouxe o recado tem o autor <remetente>@bapajuda.invalid; sem clone, a API do GitHub). Não deu para
+//     commit que trouxe o recado tem o autor alexandre@bapajuda.invalid; sem clone, a API do GitHub). Não deu para
 //     ler = nenhuma autorização.
 //  gh fora do ar, sem login, resposta inválida ou lista de arquivos incompleta → BLOQUEADO
 //  (falha fechada).
@@ -41,18 +41,18 @@ export const AGENTE_DO_MERGE = 'gerente-projetos';
 /** Origens da identificação (identificarAgente) que confirmam o gerente na sessão principal. */
 export const ORIGENS_CONFIAVEIS = ['variável BAP_AGENTE', 'sessão local (agent_type)'];
 export const PASTA_AUTORIZACOES = 'recados/gerente-projetos';
-/** Quem autoriza merge por recado (R-20261120-111308-alexandre): o po e o Alexandre. */
-export const AUTORIZADORES = ['po', 'alexandre'];
+/** Quem autoriza merge de governança por recado (06/12/2026, sem PO separado): apenas o Alexandre. */
+export const AUTORIZADORES = ['alexandre'];
 /** SHA do head: sempre os 40 caracteres (T-0016, B2: um SHA curto pode casar com outro commit). */
 export const SHA_VALIDO = /^[0-9a-f]{40}$/i;
 /** "autorizo o merge do PR #N no commit <sha de 40>" (maiúsculas/minúsculas e espaços livres; sha entre crases aceito). */
 export const RE_AUTORIZACAO = /(?<!n[aã]o\s{1,3})(?<![a-z])autorizo\s+o\s+merge\s+do\s+PR\s+#(\d+)\s+no\s+commit\s+`?([0-9a-f]{40})`?(?![0-9a-z])/gi;
 /** Regra do merge, uma vez só, para o rodapé das mensagens (RD-0028). */
 export const REGRA_MERGE =
-  'Todo merge: recado do po (ou do Alexandre) em recados/gerente-projetos do aloirr/bapajudacatalogo-recados com ' +
-  '"autorizo o merge do PR #N no commit <sha de 40>" (R-20261120-111308-alexandre); squash com a tarefa (T-nnnn) e ' +
-  '"Agente: <dono>" no corpo (R-20261120-131230-alexandre). Mande ao po o resumo (número, SHA do head, arquivos, CI e ' +
-  'revisões LIBERADO) e espere a autorização dele; aprovação genérica não vale.';
+  'PR comum: o gerente-projetos executa o merge direto com CI verde, verificar limpo, revisões LIBERADO, squash com ' +
+  'a tarefa (T-nnnn) e "Agente: <dono>" no corpo (R-20261120-131230-alexandre). PR de governança: exige recado do ' +
+  'Alexandre em recados/gerente-projetos do aloirr/bapajudacatalogo-recados com "autorizo o merge do PR #N no commit ' +
+  '<sha de 40>"; aprovação genérica não vale.';
 
 const CABECALHO = '[guardião BAP] BLOQUEADO (gh pr merge):';
 const MODELO = `gh pr merge <N> -R ${REPO_OFICIAL} --squash --match-head-commit <sha de 40> [--subject "<título do squash>"] --body "<resumo> (T-nnnn)\n\nAgente: <dono da tarefa>"`;
@@ -488,9 +488,9 @@ export function lerCabecalho(texto) {
 }
 
 /**
- * Autorizações de merge válidas nos recados (função pura; T-0016, R-20261120-111308-alexandre).
- * Vale só recado com nome R-...-<remetente>.md, `de: <remetente>` igual, `id` igual ao nome do arquivo e remetente
- * na lista (padrão: po e alexandre).
+ * Autorizações de merge de governança válidas nos recados (função pura).
+ * Vale só recado com nome R-...-alexandre.md, `de: alexandre` igual, sem `via:` (ponte nunca autoriza),
+ * `id` igual ao nome do arquivo e remetente na lista (padrão: alexandre).
  * @param {{nome: string, texto: string}[]} recados
  * @param {{remetentes?: string[]}} [o]
  * @returns {{pr: number, sha: string, id: string, de: string}[]}
@@ -504,7 +504,7 @@ export function autorizacoesDeMerge(recados, { remetentes = AUTORIZADORES } = {}
     if (!r || String(r.meta.de || '').trim().toLowerCase() !== de) continue;
     const id = nome.replace(/\.md$/i, '');
     if (r.meta.id !== id) continue;
-    if (String(r.meta.via || '').trim()) continue; // T-0016d: recado da ponte ("via: po") nunca autoriza merge
+    if (String(r.meta.via || '').trim()) continue; // T-0016d: recado da ponte ("via: ...") nunca autoriza merge
     for (const m of `${r.corpo}`.matchAll(RE_AUTORIZACAO)) res.push({ pr: Number(m[1]), sha: m[2].toLowerCase(), id, de });
   }
   return res;
@@ -512,8 +512,10 @@ export function autorizacoesDeMerge(recados, { remetentes = AUTORIZADORES } = {}
 
 /**
  * Decide o merge (função pura, regras c e d) a partir da resposta do gh e das autorizações.
- * @param {{pr: number, sha: string, consulta: {ok: boolean, erro?: string, headRefOid?: string, arquivos?: string[], total?: number}, autorizacoes: {pr: number, sha: string, id: string}[]}} p
- * @returns {{ok: boolean, erros: string[], governanca: string[], autorizacao?: string}}
+ * PR comum (sem caminho de governança): passa direto sem exigir recado de autorização.
+ * PR com caminho de governança: exige recado do Alexandre com número do PR e SHA de 40 caracteres do head atual.
+ * @param {{pr: number, sha: string, consulta: {ok: boolean, erro?: string, headRefOid?: string, arquivos?: string[], total?: number}, autorizacoes: {pr: number, sha: string, id: string, de?: string}[]}} p
+ * @returns {{ok: boolean, erros: string[], governanca: string[], autorizacao?: string, autorizadoPor?: string}}
  */
 export function decidirMerge({ pr, sha, consulta, autorizacoes }) {
   if (!consulta?.ok)
@@ -527,23 +529,24 @@ export function decidirMerge({ pr, sha, consulta, autorizacoes }) {
   if (!shaCompativel(sha, head))
     erros.push(`o head do PR #${pr} é ${head} e o --match-head-commit é ${sha}: o PR mudou depois da conferência. Confira de novo (CI do PR e do main) antes do merge`);
   const governanca = mudancasDeGovernanca(arquivos.map((caminho) => ({ status: 'M', caminho }))).map((m) => m.caminho);
-  // T-0016 (R-20261120-111308-alexandre): todo merge, de governança ou não, precisa da autorização do po (ou do
-  // Alexandre) em recado, com o número do PR e o SHA do head atual.
   let autorizacao;
-  const doPr = (autorizacoes || []).filter((a) => a.pr === pr);
-  const valida = doPr.find((a) => shaCompativel(a.sha, head) && shaCompativel(sha, head));
-  if (valida) autorizacao = valida.id;
-  else {
-    const lista = governanca.length
-      ? `\n   O PR altera caminho(s) de governança (${CAMINHOS_DE_GOVERNANCA.join(', ')}):\n` +
-        governanca.slice(0, 10).map((c) => `   · ${c}`).join('\n') + (governanca.length > 10 ? `\n   · ... e mais ${governanca.length - 10}` : '')
-      : '';
-    const motivo = doPr.length
-      ? `há autorização para o PR #${pr}, mas no commit ${doPr.map((a) => a.sha).join(', ')}, que não é o head atual (${head}): o PR mudou depois da aprovação. NÃO faça o merge; avise o po`
-      : `não há autorização para o PR #${pr} no commit ${head}`;
-    erros.push(`${motivo}${lista}`);
+  let autorizadoPor;
+  if (governanca.length) {
+    const doPr = (autorizacoes || []).filter((a) => a.pr === pr);
+    const valida = doPr.find((a) => shaCompativel(a.sha, head) && shaCompativel(sha, head));
+    if (valida) {
+      autorizacao = valida.id;
+      autorizadoPor = valida.de || 'alexandre';
+    } else {
+      const lista = `\n   O PR altera caminho(s) de governança (${CAMINHOS_DE_GOVERNANCA.join(', ')}):\n` +
+        governanca.slice(0, 10).map((c) => `   · ${c}`).join('\n') + (governanca.length > 10 ? `\n   · ... e mais ${governanca.length - 10}` : '');
+      const motivo = doPr.length
+        ? `há autorização do Alexandre para o PR #${pr}, mas no commit ${doPr.map((a) => a.sha).join(', ')}, que não é o head atual (${head}): o PR mudou depois da aprovação. NÃO faça o merge; avise o Alexandre`
+        : `não há autorização do Alexandre para o PR #${pr} no commit ${head}`;
+      erros.push(`${motivo}${lista}`);
+    }
   }
-  return { ok: !erros.length, erros, governanca, ...(autorizacao ? { autorizacao, autorizadoPor: valida.de } : {}) };
+  return { ok: !erros.length, erros, governanca, ...(autorizacao ? { autorizacao, autorizadoPor } : {}) };
 }
 
 // ───────────────────────────── acesso real (gh e recados) ─────────────────────────────
@@ -761,13 +764,13 @@ export function autoresDosRecados(saida) {
 }
 
 /**
- * Recados do po e do Alexandre PUBLICADOS no main do repositório de recados, pelo clone anexado (T-0016):
+ * Recados do Alexandre PUBLICADOS no main do repositório de recados, pelo clone anexado (T-0016):
  *  1. o origin do clone é o GitHub do aloirr/bapajudacatalogo-recados (motivoOriginDoClone);
  *  2. `git fetch` (força origin/main = o main do GitHub, desfazendo ref adulterada) e leitura de origin/main, nunca da
  *     árvore de trabalho nem do main local (que um agente poderia alterar sem publicar);
- *  3. só vale o recado cujo commit de chegada ao main tem o autor <remetente>@bapajuda.invalid (o coord.mjs grava com
- *     o nome do agente). O autor do git é texto livre: o que impede outro agente de forjá-lo são os guardiões (Write e
- *     Bash no clone, "po@bapajuda.invalid" e "de: po" no comando e no conteúdo).
+ *  3. só vale o recado cujo commit de chegada ao main tem o autor alexandre@bapajuda.invalid (o coord.mjs grava com
+ *     o nome do remetente). O autor do git é texto livre: o que impede outro agente de forjá-lo são os guardiões (Write e
+ *     Bash no clone, "alexandre@bapajuda.invalid" e "de: alexandre" no comando e no conteúdo).
  * Origin errado, fetch que falha ou prazo estourado = exceção (quem chama devolve nenhum recado: falha fechada).
  */
 export function recadosPublicadosNoClone(clone, { git = gitDoClone(clone), prazo = 30000, agora = () => Date.now(), env = process.env } = {}) {
@@ -794,17 +797,12 @@ export function recadosPublicadosNoClone(clone, { git = gitDoClone(clone), prazo
 }
 
 /**
- * Recados da caixa do gerente (nome + texto) que podem autorizar merge (do po e do Alexandre); ilegível = nenhum.
- *  1. clone do repositório de recados anexado à sessão (cloneDosRecados): o que está publicado no main (acima);
+ * Recados da caixa do gerente (nome + texto) que podem autorizar merge de governança (do Alexandre); ilegível = nenhum.
+ *  1. clone do repositório de recados anexado à sessão (cloneDosRecados): o que está publicado no main (acima, com conferência do autor alexandre@bapajuda.invalid);
  *  2. modo GitHub: direto do main pela API, nunca do cache local;
  *  3. modo local (testes e plano de volta): .coord/recados/gerente-projetos.
- *  Nos modos 2 e 3 o autor do commit não é conferido: lá só vale o recado do po; o do Alexandre só autoriza pelo clone,
- *  com o autor alexandre@bapajuda.invalid (R-20261120-141900-alexandre e R-20261120-150200-alexandre).
- * Sem fonte: nenhum (sem autorização, o merge não passa).
+ * Sem fonte: nenhum (sem autorização, o merge de governança não passa).
  */
-/** Único remetente que vale como autorização sem a conferência do autor do commit (modos GitHub e local). */
-const SEM_CONFERIR_AUTOR = 'po';
-
 export function lerRecadosDoGerente(raiz, {
   env = process.env, conexao = () => conexaoDeRecados({ env }), clone = cloneDosRecados({ env, raiz }), lerClone = recadosPublicadosNoClone,
 } = {}) {
@@ -813,12 +811,12 @@ export function lerRecadosDoGerente(raiz, {
   }
   if (modoDosRecados({ raiz, env }) === 'github') {
     try {
-      return recadosDaPastaNoGitHub({ ...conexao(), pasta: AGENTE_DO_MERGE, filtro: (nome) => remetenteDoRecado(nome) === SEM_CONFERIR_AUTOR });
+      return recadosDaPastaNoGitHub({ ...conexao(), pasta: AGENTE_DO_MERGE, filtro: (nome) => AUTORIZADORES.includes(remetenteDoRecado(nome)) });
     } catch { return []; }
   }
   const pasta = join(raiz, '.coord', ...PASTA_AUTORIZACOES.split('/'));
   let nomes = [];
-  try { nomes = readdirSync(pasta).filter((n) => /\.md$/i.test(n) && remetenteDoRecado(n) === SEM_CONFERIR_AUTOR); } catch { return []; }
+  try { nomes = readdirSync(pasta).filter((n) => /\.md$/i.test(n) && AUTORIZADORES.includes(remetenteDoRecado(n))); } catch { return []; }
   const res = [];
   for (const nome of nomes) {
     try { res.push({ nome, texto: readFileSync(join(pasta, nome), 'utf8') }); } catch { /* ilegível: não autoriza */ }
@@ -892,7 +890,7 @@ export function mensagemMerge(erros) {
     `${CABECALHO}\n${erros.map((e) => ` - ${e}`).join('\n')}\n` +
     `Comando aceito (só o gerente-projetos, na sessão principal): ${MODELO}\n` +
     `${REGRA_MERGE}\n` +
-    'Não contorne o bloqueio (gh api, alias, script, outro comando): se a regra impede o merge, avise o po por recado.'
+    'Não contorne o bloqueio (gh api, alias, script, outro comando): se a regra impede o merge, avise o Alexandre por recado.'
   );
 }
 
@@ -1104,7 +1102,6 @@ const RE_RECADOS = /recados/i;
 const RE_ALEXANDRE = /alexandre/i;
 /** Código de recado citado como referência (ex.: R-20261128-000107-alexandre). */
 const RE_ID_DE_RECADO = /(?<![\w./\\-])R-\d{8}-\d{6}-[a-z][a-z-]*(?![\w.\/\\-])/gi;
-const RE_PO = /(^|[^a-z0-9_])po([^a-z0-9_@]|$)/i;
 
 /**
  * Escritas do comando inteiro (comandos simples, $(...), bash -c e eval literais, cd acompanhado).
@@ -1165,7 +1162,7 @@ export function escritasDoComando(comando, cwdInicial = '', nivel = 0) {
 
 /**
  * Bloqueia o agente que tenta criar recado em nome de outro — sobretudo `de: alexandre`, que vale
- * como autorização de merge. Só a sessão do Alexandre (BAP_AGENTE=alexandre; terminal dele, sem
+ * como autorização de merge de governança. Só a sessão do Alexandre (BAP_AGENTE=alexandre; terminal dele, sem
  * o Claude) envia como alexandre (regra do guardião v4). Função pura.
  *  - node scripts/coord.mjs enviar --de X: X tem de ser o próprio agente (por extenso);
  *  - comando que GRAVA (escrita ou opaco) com "de: alexandre" no texto (here-doc, printf, node -e...);
@@ -1187,13 +1184,13 @@ export function motivosRecadoFalso({ comando, agente, cwd = '' }) {
     if (i < 0 || args[i].incerto || nomeBase(args[i].valor) !== 'coord.mjs' || args[i + 1]?.valor !== 'enviar') return;
     // Ponte: ver PONTE_DO_ALEXANDRE (coord-lib.mjs).
     const comPonte = args.slice(i + 2).some((a) => a.valor === '--ponte');
-    if (comPonte && agente !== PONTE_DO_ALEXANDRE) motivos.push(`--ponte é só do po (ponte do Alexandre, R-20261120-150200-alexandre); ${agente} envia com --de ${agente}`);
+    if (comPonte && agente !== PONTE_DO_ALEXANDRE) motivos.push(`--ponte é só do ${PONTE_DO_ALEXANDRE} (ponte do Alexandre); ${agente} envia com --de ${agente}`);
     for (let k = i + 2; k < args.length; k++) {
       if (args[k].valor !== '--de' && !args[k].valor.startsWith('--de=')) continue;
       const de = args[k].valor.startsWith('--de=') ? { valor: args[k].valor.slice(5), incerto: args[k].incerto } : (args[k + 1] || { valor: '', incerto: true });
       const v = String(de.valor).trim().toLowerCase();
       if (de.incerto) motivos.push(`o remetente do recado tem de estar por extenso: --de ${agente} (veio --de ${de.valor})`);
-      else if (v === 'alexandre' && comPonte && agente === PONTE_DO_ALEXANDRE) continue; // a ponte (via: po)
+      else if (v === 'alexandre' && comPonte && agente === PONTE_DO_ALEXANDRE) continue; // a ponte (via: gerente-projetos)
       else if (v === 'alexandre') motivos.push(`recado como alexandre (--de alexandre) só sai da sessão do Alexandre (BAP_AGENTE=alexandre ou o terminal dele); ${agente} envia com --de ${agente}`);
       else if (v !== agente) motivos.push(`o recado sai com o seu nome: --de ${agente} (veio --de ${de.valor})`);
     }
@@ -1204,7 +1201,7 @@ export function motivosRecadoFalso({ comando, agente, cwd = '' }) {
   const grava = escritas.length > 0 || opacos.length > 0 || coord;
   // T-0016 (B1), antes da liberação da leitura (git commit e git -c contam como leitura no v6):
   //  - GIT_DIR/GIT_WORK_TREE/GIT_CONFIG_*/GIT_*_EMAIL levam o git a outro repositório (o clone de recados) ou trocam o autor;
-  //  - o autor <po|alexandre>@bapajuda.invalid num comando que grava ou faz commit (--author, user.email) é forja.
+  //  - o autor alexandre@bapajuda.invalid num comando que grava ou faz commit (--author, user.email) é forja.
   if (agente !== 'alexandre' && /(^|[\s;&|(])(GIT_DIR|GIT_WORK_TREE|GIT_CONFIG[A-Z_]*|GIT_AUTHOR_EMAIL|GIT_COMMITTER_EMAIL)=/.test(String(comando)) && /\bgit\b/.test(t)) {
     motivos.push(`GIT_DIR, GIT_WORK_TREE, GIT_CONFIG_* e GIT_AUTHOR/COMMITTER_EMAIL no comando não são aceitos (podem levar o git ao clone de recados ou trocar o autor): use git -C <pasta por extenso>; recado só com node scripts/coord.mjs enviar --de ${agente}`);
     return motivos;
@@ -1229,17 +1226,16 @@ export function motivosRecadoFalso({ comando, agente, cwd = '' }) {
     motivos.push(`"de: ${deAlheio}" no comando: ${agente} não cria recado em nome de ${deAlheio} (a autorização de merge vale pelo remetente); use node scripts/coord.mjs enviar --de ${agente}`);
     return motivos;
   }
-  // Remetentes que autorizam merge (alexandre e, desde a T-0016, po): o comando que grava e cita o remetente não cria,
+  // Remetentes que autorizam merge de governança (alexandre): o comando que grava e cita o remetente não cria,
   // altera, move nem apaga recado dele.
   const remetentes = [
     { quem: 'alexandre', nome: 'o Alexandre', cita: citaAlexandre, re: RE_ALEXANDRE, arquivo: /alexandre[^/\\]*\.md$/i },
-    { quem: 'po', nome: 'o po', cita: RE_PO.test(t), re: RE_PO, arquivo: /-po(\.[^/\\]*)?\.md$/i },
   ].filter((r) => r.quem !== agente && r.cita);
   for (const r of remetentes) {
     const opaco = opacos.find((o) => r.re.test(textoNormalizado(o.texto)) || citaRecados || pastaSuspeita(o.cwd));
     if (opaco)
       motivos.push(`script (bash -c, node -e, eval...) ou comando opaco (${opaco.motivo}) que pode gravar arquivo e cita ${r.quem}${citaRecados ? ' e recados' : ''}: ${agente} não cria recado em nome d${r.nome}; use node scripts/coord.mjs enviar --de ${agente} (para só ler, use ls/cat/grep/git show sem gravar)`);
-    // alvo: incerto, na pasta de recados, com nome de recado do remetente (*alexandre*.md, *-po.md: link simbólico
+    // alvo: incerto, na pasta de recados, com nome de recado do remetente (*alexandre*.md: link simbólico
     // para a pasta de recados) ou gravado numa pasta incerta/de recados (cd)
     const escrita = escritas.find(({ alvo, cwd: c }) => alvo.incerto || RE_RECADOS.test(alvo.valor) || r.arquivo.test(barras(alvo.valor).split('/').pop()) || pastaSuspeita(c));
     if (escrita)
@@ -1249,8 +1245,8 @@ export function motivosRecadoFalso({ comando, agente, cwd = '' }) {
 }
 
 /**
- * Conteúdo de Write/Edit/MultiEdit/NotebookEdit que forja recado ou commit do po ou do Alexandre (T-0016, B1): cabeçalho
- * "de: po"/"de: alexandre" ou o autor po@bapajuda.invalid/alexandre@bapajuda.invalid, escrito por outro agente, em
+ * Conteúdo de Write/Edit/MultiEdit/NotebookEdit que forja recado ou commit do Alexandre (T-0016, B1): cabeçalho
+ * "de: alexandre" ou o autor alexandre@bapajuda.invalid, escrito por outro agente, em
  * qualquer pasta (um script em /tmp ou na pasta do agente rodaria o git no clone de recados). Função pura.
  * @returns {string|null} motivo do bloqueio
  */
@@ -1368,15 +1364,16 @@ export function mensagemRecadoFalso(agente, motivos) {
   return (
     `[guardião BAP] BLOQUEADO (recado): ${agente} não envia recado em nome de outro:\n` +
     `${motivos.map((m) => ` - ${m}`).join('\n')}\n` +
-    'Recado do Alexandre ou do po (sobretudo "autorizo o merge do PR #N no commit <sha>") só o próprio remetente escreve. Não contorne o bloqueio.'
+    'Recado do Alexandre (sobretudo "autorizo o merge do PR #N no commit <sha>") só o próprio Alexandre escreve. Não contorne o bloqueio.'
   );
 }
 
 // ───────────────────────────── merge pela ferramenta MCP do GitHub (T-0016) ─────────────────────────────
 //
 // Hook PreToolUse .claude/hooks/guarda-merge-mcp.mjs (matcher das ferramentas MCP com "merge" no nome; casos em
-// guarda-merge-mcp.test.mjs). Regra R-20261120-111308-alexandre: o po autoriza todos os merges, inclusive os de
-// governança; o gerente-projetos executa pela integração do GitHub (mcp__github__merge_pull_request).
+// guarda-merge-mcp.test.mjs). Modelo sem PO separado (06/12/2026):
+//  - PR comum (sem caminho de governança): o gerente-projetos executa direto pela integração do GitHub;
+//  - PR com caminho de governança: exige recado do Alexandre com número do PR e SHA de 40 caracteres do head atual.
 //  a) só o gerente-projetos, na sessão principal (subagente nunca), com identidade confiável (BAP_AGENTE ou sessão
 //     local com agent_type); vale também na nuvem;
 //  b) aloirr/bapajudacatalogo, merge_method "squash" e expectedHeadSha de 40 caracteres (o próprio GitHub recusa o
@@ -1386,8 +1383,8 @@ export function mensagemRecadoFalso(agente, motivos) {
 //  c) o hook consulta o GitHub pela API REST (gh api, só leitura): PR aberto, head = expectedHeadSha e CI do head do
 //     PR verde (todos os check-runs concluídos com success; neutral e skipped barram, T-0016c). O CI do main não é conferido: o
 //     ci.yml só roda em pull_request, e o main não tem check-run;
-//  d) recado do po (ou do Alexandre) "autorizo o merge do PR #N no commit <sha>" publicado no main do repositório de
-//     recados (lerRecadosDoGerente), com o mesmo N e o SHA do head.
+//  d) quando o PR altera caminho de governança: recado do Alexandre "autorizo o merge do PR #N no commit <sha>"
+//     publicado no main do repositório de recados (lerRecadosDoGerente), com o mesmo N e o SHA do head.
 //  gh ausente, sem rede, sem login, resposta inválida, lista de arquivos ou de checks incompleta, prazo estourado
 //  → BLOQUEADO (falha fechada).
 
@@ -1468,7 +1465,7 @@ export function validarEntradaMergeMcp(entrada) {
   if (titulo !== undefined && /[\r\n]/.test(String(titulo))) erros.push('commit_title com quebra de linha não é aceito');
   const campo = pegar('sha');
   let sha = null;
-  if (campo === undefined) erros.push('falta o expectedHeadSha (SHA de 40 caracteres do head do PR que o po autorizou)');
+  if (campo === undefined) erros.push('falta o expectedHeadSha (SHA de 40 caracteres do head do PR conferido)');
   else {
     const valor = String(campo).trim().toLowerCase();
     const naMensagem = [...String(mensagem ?? '').matchAll(RE_HEAD_SHA)].map((m) => m[1].toLowerCase());
@@ -1562,7 +1559,7 @@ export function conferirMergeMcp({ ferramenta, entrada, agente, origem = '', sub
   const erros = [];
   const ident = motivoIdentidade({ agente, origem, subagente, acao: 'faz o merge pela integração do GitHub' });
   if (ident) erros.push(ident);
-  if (tipo === 'auto-merge') erros.push('merge automático (auto-merge) é proibido: o merge é na hora, com o head, o CI e a autorização do po conferidos');
+  if (tipo === 'auto-merge') erros.push('merge automático (auto-merge) é proibido: o merge é na hora, com o head e o CI conferidos');
   if (tipo === 'outro-merge') erros.push(`${ferramenta} não é merge de PR: merge de branch sem PR (sem CI do PR) é proibido`);
   let pr;
   let governanca = [];
@@ -1590,6 +1587,6 @@ export function mensagemMergeMcp(erros) {
     'pullNumber N, merge_method "squash", expectedHeadSha <sha de 40 caracteres> e commit_message "<resumo> (T-nnnn)\\n\\nAgente: <dono>"; ' +
     'PR aberto, head = expectedHeadSha e CI do PR verde.\n' +
     `${REGRA_MERGE}\n` +
-    'Não contorne o bloqueio (gh api, outra ferramenta, script): se a regra impede o merge, avise o po por recado.'
+    'Não contorne o bloqueio (gh api, outra ferramenta, script): se a regra impede o merge, avise o Alexandre por recado.'
   );
 }

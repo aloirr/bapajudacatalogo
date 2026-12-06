@@ -1,5 +1,5 @@
 // SessionStart: diz à sessão principal QUEM ela é, pela variável BAP_AGENTE do ambiente do claude.ai/code.
-//   Ambiente "BapAjuda-GP" → BAP_AGENTE=gerente-projetos · ambiente "BapAjuda-PO" → BAP_AGENTE=po.
+//   Ambiente "BapAjuda-GP" → BAP_AGENTE=gerente-projetos (conversa com o Alexandre e comanda o time).
 // O texto impresso entra no contexto da sessão (hook SessionStart). Sem a variável, a sessão fica sem papel e os
 // guardiões a tratam como restrita (não altera nada no repositório). Subagentes não passam por aqui.
 import { readFileSync, existsSync } from 'node:fs';
@@ -12,7 +12,7 @@ if (!agente) {
   linhas.push(
     'PAPEL DA SESSÃO: nenhum (a variável BAP_AGENTE não está definida neste ambiente).',
     'Os guardiões tratam esta sessão como restrita: ela não altera arquivos do repositório nem envia recado.',
-    'Se você é o Alexandre: abra a sessão no ambiente "BapAjuda-PO" (para falar com o PO) ou "BapAjuda-GP" (gerente).',
+    'Se você é o Alexandre: abra a sessão no ambiente "BapAjuda-GP" (gerente-projetos) ou defina BAP_AGENTE=alexandre.',
   );
 } else if (agente === 'alexandre') {
   linhas.push('PAPEL DA SESSÃO: alexandre (dono do produto, sessão manual). Sem papel de agente; o guardião libera governança.');

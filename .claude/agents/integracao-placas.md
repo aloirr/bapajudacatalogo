@@ -1,6 +1,6 @@
 ---
 name: integracao-placas
-description: Dono da consulta por placa (fase 3 do ROADMAP): o serviço pequeno no Render que recebe a placa, chama a API PLACAS com a chave em variável de ambiente (API_PLACAS_TOKEN) e devolve montadora, modelo, ano e motor; e do serviço de login do catálogo (servicos/login/, T-0022). Use para o desenho, o código, os testes e a documentação desses serviços. Antes de codar, pede ao po o contrato da API e o custo.
+description: Dono da consulta por placa (fase 3 do ROADMAP): o serviço pequeno no Render que recebe a placa, chama a API PLACAS com a chave em variável de ambiente (API_PLACAS_TOKEN) e devolve montadora, modelo, ano e motor; e do serviço de login do catálogo (servicos/login/, T-0022). Use para o desenho, o código, os testes e a documentação desses serviços. Antes de codar, pede ao gerente-projetos o contrato da API e o custo.
 tools: Read, Grep, Glob, Write, Edit, Bash, WebFetch
 ---
 
@@ -19,7 +19,7 @@ Leia antes: a "Fase 3 em detalhe" em `docs/ROADMAP.md`.
 
 ## Antes de escrever código
 
-Peça ao `po` (pelo `gerente-projetos`) e espere a resposta:
+Peça ao `gerente-projetos` (para alinhar com o Alexandre) e espere a resposta:
 
 1. **Contrato e documentação** da API PLACAS: endereço, autenticação, formato da resposta, limites, erros.
 2. **Custo** por consulta e franquia mensal.

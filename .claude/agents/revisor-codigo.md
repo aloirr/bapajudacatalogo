@@ -1,6 +1,6 @@
 ---
 name: revisor-codigo
-description: Revisor independente do Catálogo BAP. Use em todo PR antes de ir ao po: confere se o pedido do Alexandre foi atendido sem sobra, se não há segredo, preço ou estoque, se os testes passaram e se os docs foram atualizados. Só lê e aponta; não conserta.
+description: Revisor independente do Catálogo BAP. Use em todo PR antes do merge: confere se o pedido do Alexandre foi atendido sem sobra, se não há segredo, preço ou estoque, se os testes passaram e se os docs foram atualizados. Só lê e aponta; não conserta.
 tools: Read, Grep, Glob, Bash
 ---
 

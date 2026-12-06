@@ -22,7 +22,7 @@
 //    (mesmas regras) e o resto do clone (.git, .github, README) é bloqueado.
 //  - T-0016 (B1): sem junção, o clone ANEXADO à sessão (cloneDosRecados, na nuvem ao lado do repositório) é bloqueado
 //    inteiro para os agentes: recado só pelo node scripts/coord.mjs. E, em qualquer pasta, o texto gravado por outro
-//    agente não leva "de: po"/"de: alexandre" nem o autor po@/alexandre@bapajuda.invalid (motivoConteudoForjado).
+//    agente não leva "de: alexandre" nem o autor alexandre@bapajuda.invalid (motivoConteudoForjado).
 //  - sessão manual local (sem agente) → liberado. Desligar tudo: variável BAP_GUARDA=off.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -48,7 +48,7 @@ const alvo = ti.file_path || ti.notebook_path || ti.path;
 if (!agente) process.exit(0); // sessão manual, sem agente
 if (!alvo) process.exit(0);
 
-// T-0016 (B1): texto que forja recado ou commit do po/Alexandre, em qualquer pasta (dentro ou fora do repositório).
+// T-0016 (B1): texto que forja recado ou commit do Alexandre, em qualquer pasta (dentro ou fora do repositório).
 const textos = [ti.content, ti.new_string, ti.new_source, ...(Array.isArray(ti.edits) ? ti.edits.map((e) => e?.new_string) : [])];
 const forjado = motivoConteudoForjado({ agente, textos });
 if (forjado) bloquear(forjado);
@@ -58,7 +58,7 @@ if (rel === null) {
   // ADR 0035: escrita direta no clone de recados (por fora da junção) segue as regras de .coord/recados.
   const juncoes = juncoesComClone(RAIZ);
   const j = relativoPorJuncao(resolve(RAIZ, alvo), juncoes);
-  // T-0016c: anexo (recados/anexos/**) do clone, pelo po ou pelo gerente-projetos (podeGravarAnexo, com o realpath).
+  // T-0016c: anexo (recados/anexos/**) do clone, pelo gerente-projetos (podeGravarAnexo, com o realpath).
   if (j?.clone && podeGravarAnexo({ agente, abs: resolve(RAIZ, alvo), clone: juncoes.clone })) process.exit(0);
   if (j?.clone) bloquear(`"${alvo}": ${MOTIVO_CLONE_DE_RECADOS}.`);
   if (j?.rel) rel = j.rel;
