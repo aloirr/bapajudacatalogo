@@ -1,6 +1,6 @@
 # Quadro do time · Catálogo BAP
 
-Atualizado em 04/12/2026 04:05 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
+Atualizado em 06/12/2026 01:06 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
 
 | ID | Tarefa | Dono | Ajudantes | Situação | PR |
 |---|---|---|---|---|---|
@@ -46,22 +46,21 @@ Atualizado em 04/12/2026 04:05 (Manaus). Como usar: `.coord/README.md`. Uma linh
 | [T-0040](tarefas/T-0040.md) | Ano inicial e final em 100% das aplicações: Fraga (v29), pesquisa (v30) e site sem veículo sem ano | catalogo-dados | web-site, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA (no ar em 27/11 ~14:20) | #228, #230, #229, #231, #232, #233, #235; pareceres #236, #237, #238 |
 | [T-0041](tarefas/T-0041.md) | Recados novos com id e criado_em no fuso de Manaus (-04:00) | alexandre | gerente-projetos, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (13535e6) | #234 |
 | [T-0042](tarefas/T-0042.md) | Correções pontuais da base (v31) | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (v31 + JSON no #245) | #244, #245 |
-| [T-0043](tarefas/T-0043.md) | Linhas repetidas na tabela de aplicação do site (RD-0738) e busca com hífen / todas as palavras (decisões 118 e 119) | web-site | catalogo-dados, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | TABELA SEM REPETIDAS CONCLUÍDA (#245); busca decisões 118 e 119 (R-20261128-000107) na fila | #245 |
+| [T-0043](tarefas/T-0043.md) | Linhas repetidas na tabela de aplicação do site (RD-0738) e busca com hífen / todas as palavras (decisões 118 e 119) | web-site | catalogo-dados, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA (tabela sem repetidas #245; busca decisões 118 e 119 #269 e #270; fechamento de testes #277) | #245, #269, #270, #277 |
 | [T-0045](tarefas/T-0045.md) | MENOS É MAIS e botões sempre embaixo e juntos | alexandre (regra); web-site e catalogo-grafico (simulações) | designer-ux, design-de-marca, corretor-redundancias, revisor-codigo, testes | CONCLUÍDA (regra #240, tela #247/#250, PDFs Base v32 #258; sobras de docs `docs/ux/` e `docs/marca/` na fila) | #240, #247, #250, #258 |
 | [T-0046](tarefas/T-0046.md) | Nova pesquisa de anos (o que ficou da T-0040) | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | ABERTA (aguarda CSV da sessão local da Fraga) | — |
 | [T-0047](tarefas/T-0047.md) | Base v32: BIE20014, TER552120, VEL7520, ROL84888 e BIE20062 Tucson 2005–2015 | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (Base v32 no #252, site no #257) | #252, #257 |
-| [T-0048](tarefas/T-0048.md) | 287 produtos com o veículo só no texto da aplicação, em lotes | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | NA FILA (simulação por lote) | — |
+| [T-0048](tarefas/T-0048.md) | 287 produtos com o veículo só no texto da aplicação, em lotes | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | EM ANDAMENTO (Lote 1A concluído na Base v34 `#271/#272`; demais lotes na fila) | #271, #272 |
 | T-0055 | Página "Óleo por veículo" com atalho na inicial e regra de marca MC-OLEO-06 | web-site | design-de-marca, testes | CONCLUÍDA (no ar; 4 itens "Conferir" aguardam validação manual do Alexandre) | #256, #257 |
-| CAT-SIM | Histórico de compras por CNPJ (vindo da BAP Central) e orçamento em PDF sem preço/estoque | integracao-placas | web-site, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA no `main` (`#264` servidor + `#267` site; aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central) | #264, #267 |
+| CAT-SIM | Histórico de compras por CNPJ (vindo da BAP Central) e orçamento em PDF sem preço/estoque | integracao-placas | web-site, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA no `main` (`#264` servidor + `#267` site; CAT-COMPROU `#273/#274`; aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central) | #264, #267, #273, #274 |
 
 ## Fila
-Main `d44a288` (`#267`, 04/12/2026). Base unificada em produção: **v33** (`#265`, `#266`). Também concluídos no `main`: botão `Limpar filtros` unificado (`#259`, `#260`), roadmap RM1 (`#255`), governança de recado (`#253`) e `AGENTS.md`/skills Codex (`#248`).
+Main `678c3e3` (`#276`, 04/12/2026). Base unificada em produção: **v35** (`#275`, `#276` — faixas de ano abertas fechadas para `AAAA–2026`). Também concluídos no `main`: T-0043 decisões 118 e 119 da busca (`#269`, `#270`), Base v34 com T-0053/T-0054/T-0048 Lote 1A (`#271`, `#272`), CAT-COMPROU (`#273`, `#274`), botão `Limpar filtros` unificado (`#259`, `#260`), roadmap RM1 (`#255`), governança de recado (`#253`) e `AGENTS.md`/skills Codex (`#248`).
 
-- **Prioridade RM1 (30/11/2026):** ERP e FDV seguem como prioridade; novos itens do catálogo avançam quando o Alexandre pedir ou já têm aprovação literal (ex.: decisões 118 e 119 da busca em R-20261128-000107).
+- **Prioridade RM1 (30/11/2026):** ERP e FDV seguem como prioridade; novos itens do catálogo avançam quando o Alexandre pedir ou já têm aprovação literal.
 - **Na fila (sem data até priorização):**
-  - T-0043 (decisões 118 e 119 aprovadas em R-20261128-000107): busca juntando hífen/espaço e exigindo todas as palavras;
   - T-0032 Onda 3 (5 sistemas restantes dos treinamentos: Motor, Elétrica, Filtração, Rodagem, Acessórios) + limpeza RD-0560..0574;
-  - T-0048 (287 produtos com veículo só no texto, em lotes com simulação), T-0053 (`BIE20062` posição) e T-0054 (`HR-V`/`CR-V` em 4 produtos);
+  - T-0048 demais lotes (Lote 1A entregue na Base v34 `#271/#272` junto com T-0053 e T-0054);
   - T-0046 (nova pesquisa de anos — depende do CSV da sessão local da Fraga);
   - T-0045 docs (`docs/ux/` tamanhos padrão e `docs/marca/manual.md` regra dos botões).
 
