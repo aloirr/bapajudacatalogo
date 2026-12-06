@@ -1,6 +1,6 @@
 # Quadro do time · Catálogo BAP
 
-Atualizado em 06/12/2026 12:30 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
+Atualizado em 06/12/2026 13:35 (Manaus). Como usar: `.coord/README.md`. Uma linha por tarefa; o detalhe fica em `.coord/tarefas/`.
 
 | ID | Tarefa | Dono | Ajudantes | Situação | PR |
 |---|---|---|---|---|---|
@@ -49,28 +49,26 @@ Atualizado em 06/12/2026 12:30 (Manaus). Como usar: `.coord/README.md`. Uma linh
 | [T-0043](tarefas/T-0043.md) | Linhas repetidas na tabela de aplicação do site (RD-0738) e busca com hífen / todas as palavras (decisões 118 e 119) | web-site | catalogo-dados, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA (tabela sem repetidas #245; busca decisões 118 e 119 #269 e #270; fechamento de testes #277) | #245, #269, #270, #277 |
 | [T-0045](tarefas/T-0045.md) | MENOS É MAIS e botões sempre embaixo e juntos | alexandre (regra); web-site e catalogo-grafico (simulações) | designer-ux, design-de-marca, corretor-redundancias, revisor-codigo, testes | CONCLUÍDA (regra #240, tela #247/#250, PDFs Base v32 #258; sobras de docs `docs/ux/` e `docs/marca/` na fila) | #240, #247, #250, #258 |
 | [T-0046](tarefas/T-0046.md) | Nova pesquisa de anos (o que ficou da T-0040) | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | ABERTA (aguarda CSV da sessão local da Fraga) | — |
-| [T-0047](tarefas/T-0047.md) | Base v32: BIE20014, TER552120, VEL7520, ROL84888 e BIE20062 Tucson 2005–2015 | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (Base v32 no #252, site no #257) | #252, #257 |
-| [T-0048](tarefas/T-0048.md) | 287 produtos com o veículo só no texto da aplicação, em lotes | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | EM ANDAMENTO (Lote 1A concluído na Base v34 `#271/#272`; demais lotes na fila) | #271, #272 |
+| [T-0047](tarefas/T-0047.md) | Base v32: BIE20014, TER552120, VEL7520, ROL84888 e BIE20062 Tucson 2005–2015 | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | CONCLUÍDA (Base v32 no `#252`, site no `#257`, ficha técnica P4–P6 decisões 97–99 no `#286` `d996369`) | #252, #257, #286 |
+| [T-0048](tarefas/T-0048.md) | 287 produtos com o veículo só no texto da aplicação, em lotes | catalogo-dados | web-site, testes, revisor-codigo, corretor-redundancias | EM ANDAMENTO (Lote 1A na Base v34 `#271/#272`; Base v37 `#287` `3931ff4` + `#288` `54df5c6` com `vo = 0`, `FORD Cargo` `PRECISA_MARCA=SIM` e taxonomia `BAR15035`; demais lotes na fila) | #271, #272, #287, #288 |
 | T-0055 | Página "Óleo por veículo" com atalho na inicial e regra de marca MC-OLEO-06 | web-site | design-de-marca, testes | CONCLUÍDA (no ar; 4 itens "Conferir" aguardam validação manual do Alexandre) | #256, #257 |
 | CAT-SIM | Histórico de compras por CNPJ (vindo da BAP Central) e orçamento em PDF sem preço/estoque | integracao-placas | web-site, testes, designer-ux, design-de-marca, revisor-codigo, corretor-redundancias | CONCLUÍDA no `main` (`#264` servidor + `#267` site; CAT-COMPROU `#273/#274`; aguarda configurar `CHAVE_INTERNA` no Render e variáveis no robô da BAP Central) | #264, #267, #273, #274 |
 
 ## Fila
-Main `7febd19` (`#282`, 06/12/2026). Base unificada em produção: **v36** (`#279`, `#280`, `#281` — saneamento de aplicações e anos, reduzindo produtos com veículo oculto `vo` para **8**). Em `#282`, +6 fotos reais capturadas do portal PMZ elevaram o catálogo para **1.419 produtos com foto** (de 4.419 ativos no site; 3.000 restantes). Também concluídos no `main`: Base v35 (`#275`, `#276` — faixas `AAAA+` fechadas para `AAAA–2026`), T-0043 decisões 118 e 119 da busca (`#269`, `#270`, fechamento de testes `#277`), Base v34 com T-0053/T-0054/T-0048 Lote 1A (`#271`, `#272`), CAT-COMPROU (`#273`, `#274`), botão `Limpar filtros` unificado (`#259`, `#260`), roadmap RM1 (`#255`), governança de recado (`#253`) e `AGENTS.md`/skills Codex (`#248`).
+Main `54df5c6` (`#288`, 06/12/2026). Base unificada em produção: **v37** (`#287` `3931ff4`, `#288` `54df5c6` — causa-raiz `FORD | Cargo` com `PRECISA_MARCA=SIM` + `Cargo*` em `base_v17.py`, remoção de falsos positivos `PAF1582`/`BIE20042`, ajuste de `LINHA` `PAF1582`→`LEVE` e `TER55539`→`PESADA`, preenchimento das 12 linhas finais de ano zerando produtos com veículo oculto **`vo = 0`** em 4.419 produtos / 4.070 com `ve` / 35.518 veículos / 33.590 com ano, e correção de taxonomia de `BAR15035` para `Bieletas / SUSPENSÃO / BARRA ESTABILIZADORA`, preservando `BAR15035`/`CXD13200` sem inventar aplicação). Também entregues no `main`: T-0047 P4–P6 na ficha técnica (`#286` `d996369`), governança sem PO separado (`#285` `a105128`), baixa de redundâncias RD-0535/0631/0738 (`#284` `a4e2afc`), +6 fotos reais PMZ (`#282` — **1.419 produtos com foto** de 4.419 ativos; 3.000 restantes), Base v36 (`#279`, `#280`, `#281`), Base v35 (`#275`, `#276`), T-0043 decisões 118 e 119 (`#269`, `#270`, `#277`), Base v34 (`#271`, `#272`), CAT-COMPROU (`#273`, `#274`), botão `Limpar filtros` unificado (`#259`, `#260`), roadmap RM1 (`#255`), governança de recado (`#253`) e `AGENTS.md`/skills Codex (`#248`).
 
 - **Prioridade RM1 (30/11/2026):** ERP e FDV seguem como prioridade; novos itens do catálogo avançam quando o Alexandre pedir ou já têm aprovação literal.
 - **Na fila (sem data até priorização):**
-  - T-0047 P4–P6 na ficha do site (Decisões 97, 98 e 99 — já aprovadas em `R-20261127-224247`);
-  - Simulação Base v37 (`FORD Cargo` espúrio em `PAF1582`/`BIE20042` + 8 itens restantes com `vo` + `BAR15035`/`CXD13200`, para aprovação do Alexandre);
   - T-0032 Onda 3 (5 sistemas restantes dos treinamentos: Motor, Elétrica, Filtração, Rodagem, Acessórios) + limpeza RD-0560..0574;
-  - T-0048 demais lotes (Lote 1A entregue na Base v34 `#271/#272` junto com T-0053 e T-0054);
+  - T-0048 demais lotes (Lote 1A entregue na Base v34 `#271/#272`; Base v37 `vo = 0` entregue em `#287/#288`);
   - T-0045 docs (`docs/ux/` tamanhos padrão e `docs/marca/manual.md` regra dos botões).
 
 ## Backlog do Alexandre (manual)
 Conforme decisão do Alexandre em 28/11/2026 (`R-20261128-001543-alexandre`: *"todos os que deveria fazer manual mande pro backlog"*), os passos manuais abaixo ficam registrados aqui e fora das cobranças de ronda:
 - **CAT-COMPROU em produção:** configurar a variável `CHAVE_INTERNA` no serviço de login do Render e as variáveis correspondentes no robô da BAP Central para ativar o histórico de compras por CNPJ em produção (`#264`, `#267`, `#273`, `#274`).
 - **Domínio próprio (`T-0003`):** escolher o domínio, configurar DNS e apontamento no Render (`docs/PUBLICAR_RENDER.md`).
-- **Conferência física de peças e fotos:** conferir fisicamente `BIE20062` (aplicação Tucson), `cover_40` (etiqueta das Cintas) e `cover_11` (coifa do Kit Reparo), conforme `R-20261127-225349-alexandre`.
-- **CSV da Fraga (`T-0046`):** rodar a pesquisa de anos na sessão local da Fraga no PC usando `recados/anexos/T-0046/lista/lista_trabalho_T0046.csv`.
+- **Conferência física de peças e fotos:** conferir fisicamente `BIE20062` (aplicação Tucson), `cover_40` (etiqueta das Cintas) e `cover_11` (coifa do Kit Reparo), conforme `R-20261127-225349-alexandre`; e conferir etiqueta/ERP de `BAR15035` e `CXD13200` (sem aplicação nem referência cruzada na Base v37 `#287`).
+- **CSV da Fraga (`T-0046`):** rodar a pesquisa de anos na sessão local da Fraga no PC usando `recados/anexos/T-0046/lista/lista_trabalho_T-0046.csv`.
 - **Captação externa de fotos:** captar fotos reais para os **3.000 produtos restantes** sem foto (1.419 de 4.419 já possuem foto após `#282`).
 
 1. **Fora da fila, para decidir depois** (parada, decisão 3 do R-20261122-223000-alexandre):

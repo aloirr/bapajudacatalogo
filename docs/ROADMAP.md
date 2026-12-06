@@ -3,7 +3,7 @@
 ## Plano até o fim (revisto em 30/11/2026; atualizado em 06/12/2026)
 > Revisão RM1 (Alexandre, 30/11/2026, ~15h10: "RM1 sim"). A prioridade do time é o ERP e o FDV; por isso os marcos do catálogo ficam **sem data** e avançam quando o Alexandre pedir. Previsões marcadas como **[estimativa do gerente, 30/11]**.
 
-**Em produção:** site com login (T-0022), **base unificada v36** (`#279`, `#280`, `#281` — saneamento de aplicações/anos reduzindo `vo` para 8 itens), **1.419 produtos com foto real** (`#282`, +6 fotos PMZ; 4.419 produtos ativos no site), faixas de ano fechadas para `AAAA–2026` (v35, `#275`, `#276`), busca com hífen/espaço e todas as palavras (T-0043 decisões 118–119, `#269`, `#270`, `#277`), busca por medida (T-0006 Fases 2–3, `#263`), página Óleo por veículo (T-0055, `#256`, `#257`), treinamentos Onda 2 em `/admin/pdfs` (`#254`, `#261`, `#262`) e histórico por CNPJ + orçamento em PDF + CAT-COMPROU (`#264`, `#267`, `#273`, `#274`).
+**Em produção:** site com login (T-0022), **base unificada v37** (`#287` `3931ff4`, `#288` `54df5c6` — causa-raiz `FORD Cargo` com `PRECISA_MARCA=SIM`, `PAF1582`/`BIE20042` saneados, `vo = 0` em 4.419 produtos / 35.518 veículos e taxonomia `BAR15035`), ficha técnica P4–P6 (T-0047 decisões 97–99, `#286` `d996369`), **1.419 produtos com foto real** (`#282`, +6 fotos PMZ; 4.419 produtos ativos no site), faixas de ano fechadas para `AAAA–2026` (v35, `#275`, `#276`), busca com hífen/espaço e todas as palavras (T-0043 decisões 118–119, `#269`, `#270`, `#277`), busca por medida (T-0006 Fases 2–3, `#263`), página Óleo por veículo (T-0055, `#256`, `#257`), treinamentos Onda 2 em `/admin/pdfs` (`#254`, `#261`, `#262`) e histórico por CNPJ + orçamento em PDF + CAT-COMPROU (`#264`, `#267`, `#273`, `#274`).
 
 ### Entregues no `main` após RM1 (30/11 a 06/12)
 - **T-0047 base v32** (`#252`, `#257`): BIE20014, TER552120, VEL7520, ROL84888 e BIE20062 Tucson 2005–2015.
@@ -19,6 +19,8 @@
 - **Base v35** (`#275`, `#276`): fechamento de todas as faixas de ano abertas (`AAAA+`) para `AAAA–2026` na base e no site.
 - **Base v36** (`#279`, `#280`, `#281`): saneamento de aplicações e anos reduzindo produtos com veículo oculto (`vo`) para **8** e fixtures de testes atualizadas.
 - **Fotos reais PMZ** (`#282`): +6 fotos reais da BAP elevando para **1.419 produtos com foto** (3.000 restantes no Backlog do Alexandre).
+- **T-0047 P4–P6 ficha técnica** (`#286` `d996369`): decisões 97, 98 e 99 aplicadas na ficha técnica do site (sem `Posição e lado`/`Modelos` redundantes e rótulos acentuados).
+- **Base v37** (`#287` `3931ff4`, `#288` `54df5c6`): causa-raiz `FORD | Cargo` (`PRECISA_MARCA = SIM` + `Cargo*` em `base_v17.py`), remoção dos falsos positivos `PAF1582`/`BIE20042`, ajuste de `LINHA` (`PAF1582` → `LEVE`, `TER55539` → `PESADA`), preenchimento das 12 linhas finais de ano zerando **`vo = 0`** (8 → 0; 4.070 produtos com `ve`, 35.518 veículos, 33.590 com ano) e correção de taxonomia de `BAR15035` (`Bieletas / SUSPENSÃO / BARRA ESTABILIZADORA`), preservando `BAR15035`/`CXD13200` sem inventar aplicação.
 
 ### Marcos em aberto
 | Marco | Conteúdo | Previsão | Dependência |
