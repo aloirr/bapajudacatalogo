@@ -2472,7 +2472,14 @@
     if (p.po) ficha.push(["Posição", titulo(p.po)]);
     if (p.la) ficha.push(["Lado", titulo(p.la)]);
     if (p.de) ficha.push(["Detalhe", p.de]);
-    (p.x || []).forEach(([k, v]) => ficha.push([ROTULO_FICHA.get(normCod(k)) || k, v]));
+    // T-0047 P4/P5 (Decisões 97 e 98, R-20261127-224247): não repetir na ficha
+    // "Posição e lado" quando já há Posição/Lado nem "Modelos" quando já há Aplicação.
+    (p.x || []).forEach(([k, v]) => {
+      const rot = ROTULO_FICHA.get(normCod(k)) || k;
+      if (rot === "Posição e lado" && (p.po || p.la)) return;
+      if (rot === "Modelos" && p.a) return;
+      ficha.push([rot, v]);
+    });
     const junto = servemNoVeiculo(doSistema(listaCodigos(p.oj), p), VEI_LEVE, p);
     const link = location.origin + location.pathname + "#/produto/" + encodeURIComponent(p.c);
     // com o campo "ve": a aplicação vira tabela (R-20261120-130900), com o que o texto tem a mais (T-0033: juntarNaTabela);
