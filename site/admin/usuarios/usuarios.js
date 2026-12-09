@@ -31,11 +31,20 @@
     ? `<span class="conta-logo"><img src="${urlLogo(u)}" alt="Logo da ${esc(u.empresa || u.nome)}" onerror="this.onerror=null;this.src='${LOGO_BAP}';this.alt='${semLogo(u)}'"></span>`
     : `<span class="conta-logo"><img src="${LOGO_BAP}" alt="${semLogo(u)}"></span>`);
 
-  // senha inicial gerada aqui: 10 caracteres, sem as letras e os números que confundem (l, I, 1, O, 0, o)
+  // senha inicial gerada aqui: 10 caracteres sem ambíguos (l, I, 1, O, 0, o), sempre com letras e caractere especial
   function gerarSenha() {
-    const ab = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const n = crypto.getRandomValues(new Uint32Array(10));
-    return Array.from(n, (x) => ab[x % ab.length]).join("");
+    const letras = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+    const especiais = "!@#$%&*-_";
+    const ab = letras + "23456789";
+    const n = crypto.getRandomValues(new Uint32Array(11));
+    const chars = Array.from(n.slice(0, 8), (x) => ab[x % ab.length]);
+    chars.push(letras[n[8] % letras.length]);
+    chars.push(especiais[n[9] % especiais.length]);
+    const pos = n[10] % chars.length;
+    const ultimo = chars[chars.length - 1];
+    chars[chars.length - 1] = chars[pos];
+    chars[pos] = ultimo;
+    return chars.join("");
   }
 
   // ---------- lista ----------

@@ -10,8 +10,10 @@
   const { esc, api, LOGO_BAP } = window.BAP;
   const ic = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="${d}"/></svg>`;
   const IC = { erro: ic("M12 7v6M12 16.5v.5"), info: ic("M12 7v1M12 11v6"), relogio: ic("M12 7v5l3 2") };
-  const MIN_SENHA = 8; // só o tamanho, sem regra de símbolo (desenho do serviço); quem confere de verdade é o servidor
-  const DICA_MIN = `Pelo menos ${MIN_SENHA} caracteres.`;
+  const MIN_SENHA = 8; // regra global (08/12/2026): mínimo 8 caracteres, com letras e caractere especial; o servidor confere de novo
+  const RE_SENHA_LETRA = /\p{L}/u;
+  const RE_SENHA_ESPECIAL = /[^\p{L}0-9\s]/u;
+  const DICA_MIN = `Pelo menos ${MIN_SENHA} caracteres, com letras e caractere especial.`;
   const FALHA_REDE = "Não foi possível falar com o catálogo agora. Tente de novo em instantes.";
 
   // ---------- ajudantes (também do admin) ----------
@@ -69,7 +71,10 @@
   const focarErro = (raiz) => { const i = raiz.querySelector('[aria-invalid="true"]'); if (i) i.focus(); return !!i; };
   // o mínimo da senha nova (o servidor confere de novo)
   function conferirSenha(i) {
-    if (i.value.length < MIN_SENHA) erroCampo(i, `Use pelo menos ${MIN_SENHA} caracteres.`);
+    const v = i.value || "";
+    if ([...v].length < MIN_SENHA || !RE_SENHA_LETRA.test(v) || !RE_SENHA_ESPECIAL.test(v)) {
+      erroCampo(i, `Use pelo menos ${MIN_SENHA} caracteres, com letras e caractere especial.`);
+    }
   }
 
   window.BAPForm = { erroDe, quando, IC, DICA_MIN, FALHA_REDE, frase, caixa, erroCampo, limparErros, mostrar, ligarMostrar, focarErro, conferirSenha };
