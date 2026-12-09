@@ -202,8 +202,11 @@ const VENDEDOR_INICIAL = 'bap.vendedor';
 export const podeVerEstoque = (nome, u) => Boolean(u) && (u.admin === true
   || (typeof u.estoque === 'boolean' ? u.estoque : nome === VENDEDOR_INICIAL));
 export const podeBuscarQualquerCnpj = (nome, u) => podeVerEstoque(nome, u);
-const senhaValida = (s) => typeof s === 'string' && [...s].length >= SENHA_MIN && s.length <= SENHA_MAX;
-const MSG_SENHA = `A senha precisa ter pelo menos ${SENHA_MIN} caracteres (e no máximo ${SENHA_MAX}).`;
+const RE_SENHA_LETRA = /\p{L}/u;
+const RE_SENHA_ESPECIAL = /[^\p{L}0-9\s]/u;
+const senhaValida = (s) => typeof s === 'string' && [...s].length >= SENHA_MIN && s.length <= SENHA_MAX
+  && RE_SENHA_LETRA.test(s) && RE_SENHA_ESPECIAL.test(s);
+const MSG_SENHA = `A senha precisa ter pelo menos ${SENHA_MIN} caracteres, com letras e caractere especial (e no máximo ${SENHA_MAX}).`;
 
 // ---------- usuarios.json (gravação segura: .tmp + fsync + rename, uma por vez) ----------
 const NADA = Symbol('nada');

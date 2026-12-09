@@ -298,9 +298,11 @@ test('login do admin: troca obrigatória no 1º acesso, cookie seguro', async ()
   ]);
 
   // Regras da senha nova.
-  const curta = await s.pedir('/api/trocar-senha', { metodo: 'POST', cookie: a.cookie, corpo: { senhaNova: 'x'.repeat(7) } });
-  assert.equal(curta.status, 400);
-  assert.match(curta.json.erro, /pelo menos 8/);
+  for (const invalida of ['x'.repeat(7), 'abcdefgh', '1234567!']) {
+    const inv = await s.pedir('/api/trocar-senha', { metodo: 'POST', cookie: a.cookie, corpo: { senhaNova: invalida } });
+    assert.equal(inv.status, 400);
+    assert.match(inv.json.erro, /pelo menos 8.*letras e caractere especial/i);
+  }
   const igual = await s.pedir('/api/trocar-senha', { metodo: 'POST', cookie: a.cookie, corpo: { senhaNova: SENHA_INICIAL } });
   assert.equal(igual.status, 400);
 
