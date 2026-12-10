@@ -8,12 +8,13 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { lerXlsx, normalizar, textoData } from './estoque.mjs';
-import { gravarAtomico, limparTexto, normCnpj, validarPayloadHistorico } from './historico.mjs';
+import { gravarAtomico, limparTexto, normCnpj, temCampoProibido, validarPayloadHistorico } from './historico.mjs';
 
 export const UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 export const BASES_UPLOAD = new Set(['estoque', 'historico', 'produtos']);
 
 const MARCAS_PROPRIAS = new Set(['BAP', 'BAP PN_2', 'BAPTA PN']);
+const FORNECEDORES = ['SUNRISE'];
 const FORNECEDORES_RE = /S[\W_]{0,3}U[\W_]{0,3}N[\W_]{0,3}R[\W_]{0,3}I[\W_]{0,3}S[\W_]{0,3}E/i;
 const CONCORRENTE_RE = /A[\W_]{0,3}U[\W_]{0,3}T[\W_]{0,3}O[\W_]{0,3}I[\W_]{0,3}M[\W_]{0,3}P[\W_]{0,3}A[\W_]{0,3}C[\W_]{0,3}T/i;
 const TRAVA = new RegExp(
@@ -22,6 +23,7 @@ const TRAVA = new RegExp(
   'i',
 );
 
+// Lista branca fechada FICHA — espelho exato de scripts/gerar_site.py:153-179 (Regra 1).
 const FICHA = [
   [/^(?:CODIGO_?(?:DE_?)?BARRAS?|COD\.?_?BARRAS|EAN)(?:_?BAP)?$/, 'Código de barras'],
   [/^MODELOS?$/, 'Modelos'],
@@ -38,8 +40,30 @@ const FICHA = [
   [/^TENSAO_NOMINAL$/, 'Tensão nominal'],
   [/^(?:TIPO|TECNOLOGIA|MATERIAL|COR|NATUREZA|VISCOSIDADE|MEDIDA|TAMANHO|ARO|TAMANHO_ARO|DETALHES|EMBALAGEM|AMPERAGEM|GARANTIA|C20\(AH\)|RESERVA_DE_CAPACIDADE|CCA-18°|CA_\+25C|OFFSET|P\.C\.D\._MM|C\.B\.D\._MM)$/, null],
   [/^MEDIDA_(?:POLEGADA|EM_MM)$/, null],
-  [/^(?:ALTURA|LARGURA|COMPRIMENTO|ESPESSURA|DIAMETRO|PESO|ROSCA|FUROS|DENTES|PINOS|VOLTAGEM|POTENCIA|CAPACIDADE|VOLUME|PRESSAO|TEMPERATURA|CLASSE|NORMA|API|SAE|ACEA|JASO|ISO|NLGI|BASE|APLICACAO_TECNICA)/, null],
+  [/^(?:QTD_POR_CAIXA|QUA\._POR_EMBALAGEM|MULTIPLO_POR_CAIXA)/, 'Qtd. por caixa'],
+  [/^PESO_LIQ(?:UIDO)?(?:_KG)?$/, 'Peso líquido (kg)'],
+  [/^PESO_BRUTO(?:_KG)?$/, 'Peso bruto (kg)'],
+  [/^TAMANHO_BATERIA/, 'Dimensões'],
+  [/^(?:ALT|ALTURA)_CM$/, 'Altura (cm)'],
+  [/^(?:COMPR|COMPRIMENTO)_CM$/, 'Comprimento (cm)'],
+  [/^(?:LARG|LARGURA)_CM$/, 'Largura (cm)'],
+  [/^ESPESSURA_DO_DISCO/, 'Espessura do disco (mm)'],
+  [/^NUMERO_DE_FUROS/, 'Número de furos'],
+  [/^CAPACIDADE_DE_CARGA/, 'Capacidade de carga'],
 ];
+
+// Lista branca fechada de chaves aceitas em produtos.json (topo e por item) — espelho de scripts/gerar_site.py.
+const CHAVES_TOPO_PRODUTOS = new Set(['gerado_em', 'fonte', 'total', 'sc', 'produtos']);
+const CHAVES_ITEM_PRODUTO = new Set([
+  'c', 'd', 'a', 'r', 'x', 'mo', 'an', 'p', 'ca', 'si', 'fa', 'li', 'po', 'la', 'de', 'oj', 'ss', 've', 'vo', 'i',
+]);
+
+const PREFIXO_SRC = '(?:(?:CROSS\\s+)?REFER[ÊE]NC(?:IA|E)S?(?:\\s+CRUZADAS?)?\\s*-|REFER[ÊE]NC(?:IA|E)S?\\s+CROSS\\b|REF\\.?\\s+CRUZADAS?\\s*-)\\s*';
+const PREFIXO_E_PN = new RegExp(`^${PREFIXO_SRC}|\\s+PN$`, 'i');
+const SPLIT_REFS_RE = new RegExp(
+  `\\s*[;,]\\s*(?=(?:${PREFIXO_SRC})?[A-ZÀ-Ú0-9 .&/\\-]{2,30}:)|\\s+/\\s+(?=[A-ZÀ-Úa-z][\\w .&-]{1,30}\\s+\\S)`,
+  'i',
+);
 
 const MONTADORAS = {
   GM: 'CHEVROLET', 'GENERAL MOTORS': 'CHEVROLET', 'CHEVROLET/GM': 'CHEVROLET', 'GM/CHEVROLET': 'CHEVROLET',
@@ -60,7 +84,8 @@ function soCodigo(s) {
 }
 
 function ehFornecedor(marca) {
-  return FORNECEDORES_RE.test(marca || '');
+  const rot = soCodigo(marca);
+  return FORNECEDORES.some((f) => rot.includes(f)) || FORNECEDORES_RE.test(marca || '');
 }
 
 function ehConcorrente(marca) {
@@ -68,28 +93,53 @@ function ehConcorrente(marca) {
 }
 
 function rotuloFicha(k) {
-  const limpo = String(k || '').replace(/_/g, ' ').trim();
-  return limpo ? limpo[0].toUpperCase() + limpo.slice(1).toLowerCase() : '';
+  const limpo = String(k || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!limpo) return '';
+  return (limpo === limpo.toUpperCase() || limpo === limpo.toLowerCase())
+    ? limpo[0].toUpperCase() + limpo.slice(1).toLowerCase()
+    : limpo;
 }
 
+function numeroCurto(v) {
+  if (!/^-?\d+\.\d{7,}$/.test(v)) return v;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return v;
+  const s = n.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+  return (s === '-0' || s === '') ? '0' : s;
+}
+
+function parseNumeroBr(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+  const s = String(v ?? '').trim();
+  if (!s) return NaN;
+  if (s.includes('.') && s.includes(',')) return Number(s.replace(/\./g, '').replace(',', '.'));
+  if (s.includes(',')) return Number(s.replace(',', '.'));
+  return Number(s);
+}
+
+// Espelho fiel de scripts/gerar_site.py:108-148.
 function refsDe(texto, codigoBap) {
   if (!texto) return [];
   const proprio = soCodigo(codigoBap);
+  let t = String(texto).replace(/^\s*REFER[ÊE]NCIAS?\s+CRUZADAS?\s*[-:]\s*/i, '');
+  t = t.split(/\s*;\s*/).map((x) => x.split(' | ')[0]).join('; ');
+  t = t.replace(/\s*[\r\n]+\s*/g, ', ');
+
   const saida = [];
-  for (const parteBruta of texto.split('|')) {
-    const parte = parteBruta.trim();
+  for (const parteBruta of t.split(SPLIT_REFS_RE)) {
+    const parte = parteBruta.replace(/^[\s;,]+|[\s;,]+$/g, '');
     if (!parte) continue;
-    const up = parte.toUpperCase();
-    if (up.startsWith('ANTERIOR') || up.startsWith('BAP BOX')) continue;
-    const idx = parte.indexOf(':');
-    if (idx >= 0) {
-      const marca = parte.slice(0, idx).trim();
-      const resto = parte.slice(idx + 1).trim();
-      if (MARCAS_PROPRIAS.has(marca.toUpperCase()) || ehFornecedor(marca)) continue;
-      for (const codBruto of resto.split(/[;,/]/)) {
-        const cod = codBruto.replace(/\s*BAP\s+BOX\b.*$/i, '').trim();
-        if (!cod) continue;
-        saida.push({ m: ehConcorrente(marca) ? soCodigo(marca) : marca, c: cod });
+    const m = /^([^:]{1,40}):\s*(.+)$/.exec(parte);
+    if (m) {
+      const cod = m[2].replace(/\s*BAP\s+BOX\b.*$/i, '').trim();
+      const codUp = cod.toUpperCase();
+      if (cod && !['-', '0', '--', 'N/A', '#N/A'].includes(codUp)) {
+        const bruta = m[1].trim();
+        const marca = bruta.replace(PREFIXO_E_PN, '').trim();
+        const ehPropria = [bruta, marca].some((x) => MARCAS_PROPRIAS.has(x.toUpperCase().replace(/\s+/g, ' ')));
+        if (!ehPropria && !ehFornecedor(bruta)) {
+          saida.push({ m: ehConcorrente(marca) ? soCodigo(marca) : marca, c: cod });
+        }
       }
     } else {
       saida.push({ m: '', c: parte });
@@ -98,8 +148,9 @@ function refsDe(texto, codigoBap) {
   const vistos = new Set();
   const unicas = [];
   for (const x of saida) {
-    const k = `${normalizar(x.m).toUpperCase().replace(/\W/g, '')}|${soCodigo(x.c)}`;
-    if (!vistos.has(k) && !(proprio && soCodigo(x.c) === proprio)) {
+    const codNorm = soCodigo(x.c);
+    const k = `${normalizar(x.m).toUpperCase().replace(/\W/g, '')}|${codNorm}`;
+    if (!vistos.has(k) && !(proprio && codNorm === proprio)) {
       vistos.add(k);
       unicas.push(x);
     }
@@ -116,7 +167,7 @@ function extrasDe(texto) {
     const idx = parte.indexOf(':');
     if (idx < 0) continue;
     const k = parte.slice(0, idx).trim();
-    const v = parte.slice(idx + 1).trim();
+    const v = numeroCurto(parte.slice(idx + 1).trim());
     const low = v.toLowerCase();
     if (!v || low.startsWith('http') || low === 'nan' || low === 'none' || low === '-' || low === '0') continue;
     const chave = normalizar(k).toUpperCase().replace(/\s+/g, '_');
@@ -159,6 +210,47 @@ function conferirTravaProdutos(produtos) {
     if (m) return { codigo: p.c || 'sem código', termo: m[0] };
   }
   return null;
+}
+
+// 2ª passada completa no JSON final (espelho de scripts/gerar_site.py:572) + bloqueio de chaves proibidas/fora da lista branca.
+function validarJsonProdutosSeguro(dados) {
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
+    return { ok: false, erro: 'Arquivo de produtos inválido.' };
+  }
+  if (!Array.isArray(dados.produtos) || dados.produtos.length === 0) {
+    return { ok: false, erro: 'Arquivo de produtos sem lista válida.' };
+  }
+  if (temCampoProibido(dados)) {
+    return { ok: false, erro: 'Base de Produtos bloqueada: campo interno ou proibido detectado.' };
+  }
+  for (const k of Object.keys(dados)) {
+    if (!CHAVES_TOPO_PRODUTOS.has(k)) {
+      return { ok: false, erro: `Base de Produtos bloqueada: chave não permitida na raiz (${k}).` };
+    }
+  }
+  for (const p of dados.produtos) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.c !== 'string' || !p.c.trim()) {
+      return { ok: false, erro: 'Base de Produtos bloqueada: produto inválido na lista.' };
+    }
+    for (const k of Object.keys(p)) {
+      if (!CHAVES_ITEM_PRODUTO.has(k)) {
+        return { ok: false, erro: `Base de Produtos bloqueada: campo não permitido (${k}) no código ${p.c}.` };
+      }
+    }
+  }
+  const viol = conferirTravaProdutos(dados.produtos);
+  if (viol) {
+    return { ok: false, erro: `Base de Produtos bloqueada: termo interno proibido encontrado no código ${viol.codigo}.` };
+  }
+  const textoFinal = JSON.stringify({
+    ...dados,
+    produtos: dados.produtos.map(semMarcaConcorrente),
+  });
+  const mGlobal = TRAVA.exec(textoFinal);
+  if (mGlobal) {
+    return { ok: false, erro: 'Base de Produtos bloqueada: termo interno proibido detectado no arquivo final.' };
+  }
+  return { ok: true, dados };
 }
 
 function dataIsoDe(v) {
@@ -250,7 +342,7 @@ export function processarHistoricoUpload(buf, limites = {}) {
     if (!l) continue;
     const cnpj = normCnpj(l[iCnpj]);
     const codigo = limparTexto(String(l[iCod] ?? ''), 40).toUpperCase();
-    const qtdBruta = typeof l[iQtd] === 'number' ? l[iQtd] : Number(String(l[iQtd] ?? '').replace(',', '.'));
+    const qtdBruta = parseNumeroBr(l[iQtd]);
     if (!cnpj || !codigo || !Number.isFinite(qtdBruta) || qtdBruta <= 0) continue;
     const desc = iDesc >= 0 ? limparTexto(String(l[iDesc] ?? ''), 160) : '';
     const dt = iData >= 0 ? dataIsoDe(l[iData]) : null;
@@ -295,14 +387,16 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
   if (pareceJson(buf)) {
     let parsed;
     try { parsed = JSON.parse(buf.toString('utf8')); } catch { return { ok: false, erro: 'Arquivo JSON inválido.' }; }
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.produtos) || parsed.produtos.length === 0) {
-      return { ok: false, erro: 'Arquivo de produtos sem lista válida.' };
-    }
-    const viol = conferirTravaProdutos(parsed.produtos);
-    if (viol) {
-      return { ok: false, erro: `Base de Produtos bloqueada: termo interno proibido encontrado no código ${viol.codigo}.` };
-    }
-    return { ok: true, dados: { ...parsed, total: parsed.produtos.length, gerado_em: new Date().toISOString() } };
+    const verif = validarJsonProdutosSeguro(parsed);
+    if (!verif.ok) return verif;
+    const sanitizado = {
+      gerado_em: new Date().toISOString(),
+      fonte: typeof parsed.fonte === 'string' && parsed.fonte.trim() ? parsed.fonte.trim() : 'upload-admin',
+      total: parsed.produtos.length,
+      ...(parsed.sc && typeof parsed.sc === 'object' ? { sc: parsed.sc } : (baseAtual?.sc ? { sc: baseAtual.sc } : {})),
+      produtos: parsed.produtos,
+    };
+    return validarJsonProdutosSeguro(sanitizado);
   }
 
   let tabela;
@@ -349,9 +443,18 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     vistos.add(codigo);
     const prev = existentes.get(codigo) || null;
     const aplic = cel(l, 'APLICACAO');
+    const po = cel(l, 'POSICAO');
+    const la = cel(l, 'LADO');
     const refs = refsDe(cel(l, 'REFERENCIAS_CRUZADAS'), codigo);
     const dadosAd = cel(l, 'DADOS_ADICIONAIS');
-    const extras = extrasDe(dadosAd);
+    // Cortes T-0047 P4/P5 idênticos a gerar_site.py:395-400
+    const extras = extrasDe(dadosAd).filter(([rot]) => {
+      const up = normalizar(rot).toUpperCase();
+      if (up === 'CATEGORIA' || up === 'MONTADORA') return false;
+      if (rot === 'Posição e lado' && (po || la)) return false;
+      if (rot === 'Modelos' && aplic) return false;
+      return true;
+    });
     const mo = montadoraDe(dadosAd) || (prev?.mo || '');
 
     const item = { c: codigo, d: desc };
@@ -361,17 +464,17 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     if (mo) item.mo = mo;
     const mapCampos = [
       ['p', 'PRODUTO'], ['ca', 'CATEGORIA'], ['si', 'SISTEMA'], ['fa', 'FAMILIA'], ['li', 'LINHA'],
-      ['po', 'POSICAO'], ['la', 'LADO'], ['de', 'DETALHE_CATALOGO'], ['di', 'DIFERENCIAL'],
-      ['ip', 'ITEM_PARECIDO'], ['oj', 'OFERECA_JUNTO'],
+      ['po', 'POSICAO'], ['la', 'LADO'], ['de', 'DETALHE_CATALOGO'], ['oj', 'OFERECA_JUNTO'],
     ];
     for (const [k, col] of mapCampos) {
       const v = cel(l, col);
       if (v) item[k] = v;
     }
-    // Preserva indexação de veículos e metadados de compatibilidade quando a aplicação não mudou
+    // Preserva foto real (campo `i`), veículos (`ve` e `vo`), sistemas (`ss`) e anos (`an`) do produto existente
     if (prev) {
+      if (prev.i && typeof prev.i === 'string') item.i = prev.i;
       if (Array.isArray(prev.ve) && prev.ve.length && (!aplic || prev.a === aplic)) item.ve = prev.ve;
-      if (prev.f && !item.f) item.f = prev.f;
+      if (prev.vo && (!aplic || prev.a === aplic)) item.vo = prev.vo;
       if (Array.isArray(prev.ss) && prev.ss.length) item.ss = prev.ss;
       if (Array.isArray(prev.an) && prev.an.length) item.an = prev.an;
     }
@@ -382,11 +485,6 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     return { ok: false, erro: 'Nenhum produto ativo encontrado na aba PRODUTOS.' };
   }
 
-  const viol = conferirTravaProdutos(produtos);
-  if (viol) {
-    return { ok: false, erro: `Base de Produtos bloqueada: termo interno proibido encontrado no código ${viol.codigo}.` };
-  }
-
   const dados = {
     gerado_em: new Date().toISOString(),
     fonte: 'upload-admin',
@@ -394,7 +492,7 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     ...(baseAtual?.sc ? { sc: baseAtual.sc } : {}),
     produtos,
   };
-  return { ok: true, dados };
+  return validarJsonProdutosSeguro(dados);
 }
 
 async function gravarBinarioAtomico(arq, buf) {
@@ -415,6 +513,11 @@ async function gravarBinarioAtomico(arq, buf) {
     await fsp.rm(tmp, { force: true }).catch(() => {});
     throw err;
   }
+}
+
+async function copiarBackupAtomico(origem, destino) {
+  const buf = await fsp.readFile(origem);
+  await gravarBinarioAtomico(destino, buf);
 }
 
 export function criarGestorUploads({
@@ -524,9 +627,10 @@ export function criarGestorUploads({
       const antesEm = meta.estoque.atualizado_em || (antesPos?.data && antesPos?.hora ? `${antesPos.data} ${antesPos.hora}` : null);
       const antesResp = meta.estoque.responsavel || responsavel;
 
-      let aplicado;
+      const t0 = agora();
+      let baseValidada;
       try {
-        aplicado = estoque.aplicarBuffer(buf);
+        baseValidada = estoque.validarBuffer ? estoque.validarBuffer(buf) : null;
       } catch (e) {
         if (e.message === 'colunas' && Array.isArray(e.faltam) && e.faltam.length) {
           return {
@@ -544,13 +648,17 @@ export function criarGestorUploads({
         return { ok: false, status: 400, erro: 'Estoque e Preços bloqueado: arquivo .xlsx inválido.' };
       }
 
+      // Grava em disco (backup 0600 atômico + nova planilha 0600 atômica) ANTES de trocar a memória
       await garantirPasta();
       if (fs.existsSync(arqEstoque)) {
-        await fsp.copyFile(arqEstoque, arqEstoqueAnt);
+        await copiarBackupAtomico(arqEstoque, arqEstoqueAnt);
         meta.estoque.anterior_salva_em = antesEm;
         meta.estoque.anterior_responsavel = antesResp;
       }
       await gravarBinarioAtomico(arqEstoque, buf);
+      const aplicado = baseValidada && estoque.aplicarBase
+        ? estoque.aplicarBase(baseValidada, t0)
+        : estoque.aplicarBuffer(buf);
       meta.estoque.atualizado_em = new Date(agora()).toISOString();
       meta.estoque.responsavel = responsavel;
       await salvarMeta();
@@ -566,7 +674,7 @@ export function criarGestorUploads({
       const histAntes = lojaHistorico.metadados();
       await garantirPasta();
       if (fs.existsSync(arqHistorico)) {
-        await fsp.copyFile(arqHistorico, arqHistoricoAnt);
+        await copiarBackupAtomico(arqHistorico, arqHistoricoAnt);
         meta.historico.anterior_salva_em = meta.historico.atualizado_em || histAntes.atualizado_em || new Date(agora()).toISOString();
         meta.historico.anterior_responsavel = meta.historico.responsavel || responsavel;
       }
@@ -588,7 +696,7 @@ export function criarGestorUploads({
       await garantirPasta();
       const origemAnt = arquivoProdutosAtivo();
       if (origemAnt && fs.existsSync(origemAnt)) {
-        await fsp.copyFile(origemAnt, arqProdutosAnt);
+        await copiarBackupAtomico(origemAnt, arqProdutosAnt);
         meta.produtos.anterior_salva_em = meta.produtos.atualizado_em || atual?.gerado_em || new Date(agora()).toISOString();
         meta.produtos.anterior_responsavel = meta.produtos.responsavel || responsavel;
       }
@@ -608,8 +716,12 @@ export function criarGestorUploads({
       if (base === 'estoque') {
         if (!fs.existsSync(arqEstoqueAnt)) return { ok: false, status: 404, erro: 'Nenhuma versão anterior de Estoque e Preços.' };
         const bufAnt = await fsp.readFile(arqEstoqueAnt);
-        const aplicado = estoque.aplicarBuffer(bufAnt);
+        const t0 = agora();
+        const baseValidada = estoque.validarBuffer ? estoque.validarBuffer(bufAnt) : null;
         await gravarBinarioAtomico(arqEstoque, bufAnt);
+        const aplicado = baseValidada && estoque.aplicarBase
+          ? estoque.aplicarBase(baseValidada, t0)
+          : estoque.aplicarBuffer(bufAnt);
         await fsp.rm(arqEstoqueAnt, { force: true });
         meta.estoque.atualizado_em = new Date(agora()).toISOString();
         meta.estoque.responsavel = responsavel;
@@ -621,8 +733,11 @@ export function criarGestorUploads({
       }
       if (base === 'historico') {
         if (!fs.existsSync(arqHistoricoAnt)) return { ok: false, status: 404, erro: 'Nenhuma versão anterior de Histórico de clientes.' };
-        const bruto = JSON.parse(await fsp.readFile(arqHistoricoAnt, 'utf8'));
-        await lojaHistorico.substituir(bruto);
+        let bruto;
+        try { bruto = JSON.parse(await fsp.readFile(arqHistoricoAnt, 'utf8')); } catch { return { ok: false, status: 400, erro: 'Versão anterior de Histórico inválida.' }; }
+        const verif = validarPayloadHistorico(bruto);
+        if (!verif.ok) return { ok: false, status: 400, erro: `Restauração bloqueada: ${verif.erro}` };
+        await lojaHistorico.substituir(verif.dados);
         await fsp.rm(arqHistoricoAnt, { force: true });
         meta.historico.atualizado_em = new Date(agora()).toISOString();
         meta.historico.responsavel = responsavel;
@@ -634,8 +749,11 @@ export function criarGestorUploads({
       }
       if (base === 'produtos') {
         if (!fs.existsSync(arqProdutosAnt)) return { ok: false, status: 404, erro: 'Nenhuma versão anterior de Base de Produtos.' };
-        const txt = await fsp.readFile(arqProdutosAnt, 'utf8');
-        await gravarAtomico(arqProdutos, txt);
+        let parsed;
+        try { parsed = JSON.parse(await fsp.readFile(arqProdutosAnt, 'utf8')); } catch { return { ok: false, status: 400, erro: 'Versão anterior de Base de Produtos inválida.' }; }
+        const verif = validarJsonProdutosSeguro(parsed);
+        if (!verif.ok) return { ok: false, status: 400, erro: verif.erro };
+        await gravarAtomico(arqProdutos, JSON.stringify(verif.dados));
         await fsp.rm(arqProdutosAnt, { force: true });
         meta.produtos.atualizado_em = new Date(agora()).toISOString();
         meta.produtos.responsavel = responsavel;

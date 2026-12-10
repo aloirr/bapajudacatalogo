@@ -356,13 +356,19 @@ export function criarEstoque({ url = FONTE_ESTOQUE, arquivoLocal = null, log = (
       log('estoque indisponivel');
     }
   }
-  function aplicarBuffer(buf) {
-    const t0 = agora();
-    const nova = montarBase(lerXlsx(buf, limites));
+  function validarBuffer(buf) {
+    return montarBase(lerXlsx(buf, limites));
+  }
+  function aplicarBase(nova, t0 = agora()) {
     base = nova;
     estado = 'ok';
     log(`estoque ok ${base.linhas.length} linhas ${agora() - t0}ms`);
     return { total: nova.linhas.length, posicao: { ...nova.posicao } };
+  }
+  function aplicarBuffer(buf) {
+    const t0 = agora();
+    const nova = validarBuffer(buf);
+    return aplicarBase(nova, t0);
   }
   // Uma carga por vez: quem chamar durante uma carga recebe a mesma promessa.
   const recarregar = () => emCurso ?? (emCurso = carregar().finally(() => { emCurso = null; }));
@@ -403,6 +409,8 @@ export function criarEstoque({ url = FONTE_ESTOQUE, arquivoLocal = null, log = (
   return {
     pronto,
     recarregar,
+    validarBuffer,
+    aplicarBase,
     aplicarBuffer,
     consultar,
     estado: () => estado,

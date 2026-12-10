@@ -41,7 +41,7 @@ async function subir(pastaDados, extra = {}) {
     gerado_em: '2026-12-01T10:00:00Z',
     fonte: 'padrao',
     total: 1,
-    produtos: [{ c: 'P001', d: 'PECA INICIAL', a: 'Gol 1.0', ve: [['VOLKSWAGEN', 'Gol']] }],
+    produtos: [{ c: 'P001', d: 'PECA INICIAL', a: 'Gol 1.0', i: 'P001.jpg', ve: [['VOLKSWAGEN', 'Gol']], vo: 1 }],
   }));
   const srv = await criarServico({
     env: {
@@ -199,7 +199,7 @@ test('T-0057: Upload de dados (/api/admin/dados) — acesso, estoque, histórico
     const xlsxHist = xlsxComAba('HIST_DETALHADO',
       ['CNPJ', 'NOME CLIENTE', 'COD PRODUTO', 'DESCRICAO PRODUTO', 'QTD', 'DT COMPRA', 'VALOR TABELA', 'VALOR TOTAL', 'TELEFONE'],
       [
-        { CNPJ: '11.222.333/0001-81', 'NOME CLIENTE': 'AUTO PECAS TESTE', 'COD PRODUTO': 'P001', 'DESCRICAO PRODUTO': 'PECA INICIAL', QTD: 4, 'DT COMPRA': '09/12/2026', 'VALOR TABELA': 99.9, 'VALOR TOTAL': 399.6, TELEFONE: '92999990000' },
+        { CNPJ: '11.222.333/0001-81', 'NOME CLIENTE': 'AUTO PECAS TESTE', 'COD PRODUTO': 'P001', 'DESCRICAO PRODUTO': 'PECA INICIAL', QTD: '1.200,50', 'DT COMPRA': '09/12/2026', 'VALOR TABELA': 99.9, 'VALOR TOTAL': 399.6, TELEFONE: '92999990000' },
       ],
     );
     r = await req(app.base, '/api/admin/dados/historico', {
@@ -215,10 +215,10 @@ test('T-0057: Upload de dados (/api/admin/dados) — acesso, estoque, histórico
     assert.equal(meuHist.status, 200);
     assert.equal(meuHist.dados.encontrado, true);
     assert.equal(meuHist.dados.itens[0].codigo, 'P001');
-    assert.equal(meuHist.dados.itens[0].qtd_total, 4);
+    assert.equal(meuHist.dados.itens[0].qtd_total, 1200.5);
     assert.equal(/valor|preco|telefone/i.test(JSON.stringify(meuHist.dados)), false);
 
-    // 4. Upload de Base de Produtos: trava dura bloqueia preço/R$/estoque/fornecedor e aceita base limpa
+    // 4. Upload de Base de Produtos: trava dura bloqueia preço/R$/estoque/fornecedor e chaves proibidas em JSON
     const xlsxProdVazando = xlsxComAba('PRODUTOS',
       ['CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
       [{ CODIGO_BAP: 'P999', DESCRICAO: 'PECA TESTE R$ 50,00', APLICACAO: 'Universal', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' }],
@@ -232,11 +232,38 @@ test('T-0057: Upload de dados (/api/admin/dados) — acesso, estoque, histórico
     assert.equal(r.status, 400);
     assert.match(r.dados.erro, /P999/);
 
+    // JSON com chave proibida na raiz ou no item é recusado pela trava
+    for (const payloadRuim of [
+      { preco: 10, produtos: [{ c: 'P001', d: 'OK' }] },
+      { produtos: [{ c: 'P001', d: 'OK', custo: 5 }] },
+      { produtos: [{ c: 'P001', d: 'OK', extra_desconhecido: 1 }] },
+    ]) {
+      r = await req(app.base, '/api/admin/dados/produtos', {
+        method: 'POST',
+        cookie: ckAdmin,
+        tipo: 'application/octet-stream',
+        body: Buffer.from(JSON.stringify(payloadRuim)),
+      });
+      assert.equal(r.status, 400);
+    }
+
     const xlsxProdOk = xlsxComAba('PRODUTOS',
-      ['CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'CATEGORIA', 'SISTEMA', 'FAMILIA', 'LINHA', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
+      ['CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'REFERENCIAS_CRUZADAS', 'DADOS_ADICIONAIS', 'CATEGORIA', 'SISTEMA', 'FAMILIA', 'LINHA', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
       [
-        { CODIGO_BAP: 'P001', DESCRICAO: 'PECA ATUALIZADA', APLICACAO: 'Gol 1.0', CATEGORIA: 'PEÇAS', SISTEMA: 'MOTOR', FAMILIA: 'FILTROS', LINHA: 'LEVE', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
-        { CODIGO_BAP: 'P002', DESCRICAO: 'PECA NOVA', APLICACAO: 'Uno 1.0', CATEGORIA: 'PEÇAS', SISTEMA: 'FREIO', FAMILIA: 'PASTILHAS', LINHA: 'LEVE', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
+        {
+          CODIGO_BAP: 'P001',
+          DESCRICAO: 'PECA ATUALIZADA',
+          APLICACAO: 'Gol 1.0',
+          REFERENCIAS_CRUZADAS: 'REFERENCIAS CRUZADAS - AMPRI PN: 24125, SUNRISE PN: 999, Auto-Impact PN: 555',
+          DADOS_ADICIONAIS: 'QTD_POR_CAIXA: 10 | CUSTO_IMPORTACAO: 12.50 | PESO_LIQ_KG: 0.12000000000000001 | MODELOS: Gol',
+          CATEGORIA: 'PEÇAS',
+          SISTEMA: 'MOTOR',
+          FAMILIA: 'FILTROS',
+          LINHA: 'LEVE',
+          NO_CATALOGO_DIGITAL: 'SIM',
+          STATUS_CADASTRO: 'ATIVO',
+        },
+        { CODIGO_BAP: 'P002', DESCRICAO: 'PECA NOVA', APLICACAO: 'Uno 1.0', REFERENCIAS_CRUZADAS: '', DADOS_ADICIONAIS: '', CATEGORIA: 'PEÇAS', SISTEMA: 'FREIO', FAMILIA: 'PASTILHAS', LINHA: 'LEVE', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
       ],
     );
     r = await req(app.base, '/api/admin/dados/produtos', {
@@ -251,8 +278,18 @@ test('T-0057: Upload de dados (/api/admin/dados) — acesso, estoque, histórico
     const prodSite = await req(app.base, '/data/produtos.json', { cookie: ckAdmin });
     assert.equal(prodSite.status, 200);
     assert.equal(prodSite.dados.total, 2);
-    // Preserva indexação de veículos (ve) do P001 cuja aplicação não mudou
-    assert.deepEqual(prodSite.dados.produtos[0].ve, [['VOLKSWAGEN', 'Gol']]);
+    const p1 = prodSite.dados.produtos[0];
+    // Preserva foto real (`i`), veículos (`ve`) e `vo` do P001 cuja aplicação não mudou
+    assert.equal(p1.i, 'P001.jpg');
+    assert.deepEqual(p1.ve, [['VOLKSWAGEN', 'Gol']]);
+    assert.equal(p1.vo, 1);
+    // Fornecedor SUNRISE filtrado, Auto-Impact normalizado por último, ficha estrita sem CUSTO e sem Modelos duplicado
+    assert.deepEqual(p1.r, [{ m: 'AMPRI', c: '24125' }, { m: 'AUTOIMPACT', c: '555' }]);
+    assert.deepEqual(p1.x, [['Qtd. por caixa', '10'], ['Peso líquido (kg)', '0.12']]);
+
+    // Backup .anterior de produtos deve ter permissão estrita 0600
+    const modeAnt = fs.statSync(path.join(dir, 'uploads', 'produtos.json.anterior')).mode & 0o777;
+    assert.equal(modeAnt, 0o600);
 
     // Restaurar Base de Produtos volta ao catálogo inicial (1 item)
     r = await req(app.base, '/api/admin/dados/produtos/restaurar', { method: 'POST', cookie: ckAdmin });
