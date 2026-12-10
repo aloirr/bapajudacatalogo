@@ -167,7 +167,15 @@ export function criarLojaHistorico(pasta) {
   }
 
   function metadados() {
-    return { referencia: estado.referencia, atualizado_em: estado.atualizado_em };
+    const cnpjs = Object.keys(estado.porCnpj);
+    let totalItens = 0;
+    for (const k of cnpjs) totalItens += Array.isArray(estado.porCnpj[k]?.itens) ? estado.porCnpj[k].itens.length : 0;
+    return {
+      referencia: estado.referencia,
+      atualizado_em: estado.atualizado_em,
+      total_clientes: cnpjs.length,
+      total_itens: totalItens,
+    };
   }
 
   function resumoCnpj(cnpj14) {

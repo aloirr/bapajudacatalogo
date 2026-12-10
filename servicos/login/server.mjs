@@ -24,6 +24,7 @@ import {
   validarNovoOrcamento,
   verificarLinkPdfOrcamento,
 } from './orcamentos.mjs';
+import { BASES_UPLOAD, criarGestorUploads, UPLOAD_MAX_BYTES } from './upload-dados.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..');
@@ -84,6 +85,7 @@ const PAGINAS = {
   '/trocar-senha': '/trocar-senha/index.html',
   '/admin/usuarios': '/admin/usuarios/index.html',
   '/admin/pdfs': '/admin/pdfs/index.html',
+  '/admin/dados': '/admin/dados/index.html',
   '/estoque': '/estoque/index.html',
 };
 // Só as extensões que o site/ usa (git ls-files site). Extensão nova no site: entra aqui.
@@ -476,12 +478,29 @@ export async function criarServico(opcoes = {}) {
     }
   }
 
-  // Aba Estoque (T-0034): baixa a fonte no início, só para a memória. Falhou: só a aba dá 503.
-  // opcoes.estoqueUrl troca a fonte nos testes (null = sem fonte); nunca vem de variável nem do pedido.
-  const estoque = criarEstoque({ url: opcoes.estoqueUrl === undefined ? FONTE_ESTOQUE : opcoes.estoqueUrl, log, agora });
-  // Recarga diária às 06:00 de Manaus, sem reiniciar (T-0036). opcoes.agendar: só os testes trocam o setTimeout.
+  // Aba Estoque (T-0034) e Upload de dados (T-0057): prioriza planilha enviada pelo admin no disco persistente;
+  // sem upload local, baixa a fonte na partida e recarrega todo dia às 06:00 de Manaus (T-0036).
+  const arqEstoqueLocal = env.PASTA_DADOS ? path.join(env.PASTA_DADOS, 'uploads', 'ESTOQUE_BAP.xlsx') : null;
+  const estoque = criarEstoque({
+    url: opcoes.estoqueUrl === undefined ? FONTE_ESTOQUE : opcoes.estoqueUrl,
+    arquivoLocal: arqEstoqueLocal,
+    log,
+    agora,
+  });
   const recarga = agendarRecarga({ recarregar: estoque.recarregar, falhou: () => estoque.estado() === 'falhou',
     depoisDe: estoque.pronto, agora, ...(opcoes.agendar ? { agendar: opcoes.agendar } : {}) });
+  let produtosCache = null;
+  const gestorUploads = (!fechado && env.PASTA_DADOS && lojaHistorico)
+    ? criarGestorUploads({
+        pastaDados: env.PASTA_DADOS,
+        estoque,
+        lojaHistorico,
+        arquivoProdutosPadrao: path.join(siteReal, 'data', 'produtos.json'),
+        onProdutosMudou: () => { produtosCache = null; },
+        agora,
+        log,
+      })
+    : null;
 
   // ---------- sessão: cookie assinado (HMAC-SHA256) ----------
   const assinar = (corpo) => crypto.createHmac('sha256', segredo).update(corpo).digest('base64url');
@@ -611,11 +630,10 @@ export async function criarServico(opcoes = {}) {
   }
 
   // ---------- códigos para a placa e descrições para o histórico (cache único) ----------
-  let produtosCache = null;
   async function carregarProdutosCache() {
-    const arq = path.join(siteReal, 'data', 'produtos.json');
+    const arq = gestorUploads ? gestorUploads.arquivoProdutosAtivo() : path.join(siteReal, 'data', 'produtos.json');
     const st = await fsp.stat(arq);
-    const k = `${st.size}|${st.mtimeMs}`;
+    const k = `${arq}|${st.size}|${st.mtimeMs}`;
     if (produtosCache && produtosCache.k === k) return produtosCache;
     const j = JSON.parse(await fsp.readFile(arq, 'utf8'));
     const lista = [];
@@ -1135,6 +1153,35 @@ export async function criarServico(opcoes = {}) {
         if (!s.u.admin) return json(res, 404, { erro: MSG.naoEncontrado });
         return apiPdfs(req, res);
       }
+      const md = /^\/api\/admin\/dados(?:\/(estoque|historico|produtos)(?:\/(restaurar))?)?$/.exec(rota);
+      if (md) {
+        p.nome = 'admin-dados';
+        if (!s.u.admin) { req.resume(); return json(res, 404, { erro: MSG.naoEncontrado }); }
+        if (!gestorUploads) { req.resume(); return json(res, 503, { erro: MSG.indisponivel }); }
+        const base = md[1] ?? null;
+        const acao = md[2] ?? null;
+        if (!base) {
+          req.resume();
+          if (req.method !== 'GET') return metodoErrado(res, 'GET');
+          return json(res, 200, await gestorUploads.status(), { 'Cache-Control': 'no-store' });
+        }
+        if (req.method !== 'POST') { req.resume(); return metodoErrado(res, 'POST'); }
+        const responsavel = s.u.nome || s.nome || 'Administrador';
+        if (acao === 'restaurar') {
+          req.resume();
+          const r = await gestorUploads.restaurar(base, { responsavel });
+          return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
+        }
+        const corpo = await lerCorpo(req, UPLOAD_MAX_BYTES);
+        if (corpo.grande) return json(res, 413, { erro: 'Arquivo acima do limite de 50 MB.' });
+        if (!corpo.buf || corpo.buf.length === 0) return json(res, 400, { erro: 'Selecione um arquivo para enviar.' });
+        let r;
+        if (base === 'estoque') r = await gestorUploads.enviarEstoque(corpo.buf, { responsavel });
+        else if (base === 'historico') r = await gestorUploads.enviarHistorico(corpo.buf, { responsavel });
+        else if (base === 'produtos') r = await gestorUploads.enviarProdutos(corpo.buf, { responsavel });
+        else return json(res, 404, { erro: MSG.naoEncontrado });
+        return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
+      }
       if (rota === '/api/meu-historico') {
         p.nome = 'meu-historico';
         req.resume();
@@ -1185,6 +1232,13 @@ export async function criarServico(opcoes = {}) {
     const minusc = logico.toLowerCase();
     const ehEstoque = minusc === '/estoque' || minusc.startsWith('/estoque/');
     if (ehEstoque && !podeVerEstoque(s.nome, s.u)) return erro(req, res, 404, MSG.naoEncontrado);
+    if (minusc === '/data/produtos.json' && gestorUploads) {
+      const ativo = gestorUploads.arquivoProdutosAtivo();
+      try {
+        const st = await fsp.stat(ativo);
+        if (st.isFile()) return servirArquivo(req, res, { arquivo: ativo, st, ext: '.json' }, false);
+      } catch { /* fallback para site/data/produtos.json */ }
+    }
     const a = await acharNoSite(logico);
     if (!a) return erro(req, res, 404, MSG.naoEncontrado);
     return servirArquivo(req, res, a, ehEstoque);

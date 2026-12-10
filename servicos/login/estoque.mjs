@@ -2,6 +2,8 @@
 // A fonte é o ESTOQUE_BAP.xlsx da BAP Central (repositório público, leitura sem chave), baixado na partida e
 // de novo todo dia (T-0036, recarga.mjs) e guardado SÓ na memória. Nada daqui vai para o disco, para o site/ nem para o log.
 // O corte das colunas é feito aqui, no servidor, por lista branca: o vendedor nunca recebe custo, preço nem markup.
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import zlib from 'node:zlib';
 
 export const FONTE_ESTOQUE = 'https://raw.githubusercontent.com/aloirr/bapcentral/main/RELATORIOS/ESTOQUE_BAP.xlsx';
@@ -153,15 +155,25 @@ function indiceColuna(ref) {
   return n - 1;
 }
 
-// Lê a 1ª aba do xlsx: devolve as linhas como arrays (texto, número, booleano ou null).
+// Lê uma aba do xlsx (1ª aba por padrão, ou a aba cujo nome case com nomeAba): devolve as linhas como arrays.
 // Planilha grande demais (descompressão total, linhas ou colunas): erro, nunca derruba o serviço.
-export function lerXlsx(buf, { descompactadoMax = DESCOMPACTADO_MAX, linhasMax = LINHAS_MAX } = {}) {
+export function lerXlsx(buf, { descompactadoMax = DESCOMPACTADO_MAX, linhasMax = LINHAS_MAX, nomeAba = null } = {}) {
   const ler = lerZip(buf, { resta: descompactadoMax });
   let alvo = 'xl/worksheets/sheet1.xml';
   const wb = ler('xl/workbook.xml');
   const rels = ler('xl/_rels/workbook.xml.rels');
   if (wb && rels) {
-    const sheet = primeiro(wb, 'sheet');
+    let sheet = null;
+    if (nomeAba) {
+      const alvoNorm = normalizar(nomeAba).trim();
+      for (const s of elementos(wb, 'sheet')) {
+        const nm = atributo(s[0], 'name');
+        if (nm && normalizar(nm).trim() === alvoNorm) { sheet = s; break; }
+      }
+      if (!sheet) throw new Error('aba');
+    } else {
+      sheet = primeiro(wb, 'sheet');
+    }
     const rid = sheet ? atributo(sheet[0], 'r:id') : null;
     for (const [attrs] of elementos(rels, 'Relationship')) {
       if (rid && atributo(attrs, 'Id') === rid) {
@@ -206,7 +218,7 @@ export function lerXlsx(buf, { descompactadoMax = DESCOMPACTADO_MAX, linhasMax =
 
 // Data e hora da posição: texto ("01/01/2000", "08:00") ou número de série do Excel.
 const dois = (n) => String(n).padStart(2, '0');
-function textoData(v) {
+export function textoData(v) {
   if (typeof v === 'number' && Number.isFinite(v)) {
     const d = new Date(Math.round((v - 25569) * 86400000));
     return `${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
@@ -232,7 +244,11 @@ export function montarBase(tabela) {
   const cab = (tabela[0] || []).map((h) => (h == null ? '' : String(h).trim().toUpperCase()));
   const pos = Object.fromEntries(cab.map((h, i) => [h, i]).filter(([h]) => h));
   const faltam = OBRIGATORIAS.filter((c) => !(c in pos));
-  if (faltam.length) throw new Error('colunas');
+  if (faltam.length) {
+    const e = new Error('colunas');
+    e.faltam = faltam;
+    throw e;
+  }
   const linhas = [];
   const indice = [];
   const classes = [];                       // por linha: [categoria, sistema, família] normalizados (T-0035)
@@ -316,15 +332,21 @@ async function baixar(url, max = DOWNLOAD_MAX) {
 // limites: só os testes trocam ({ downloadMax, descompactadoMax, linhasMax }).
 // Recarga diária (T-0036, agendada por recarga.mjs): a base nova é montada à parte e entra numa única atribuição;
 // se falhar, a anterior fica (consultar() é síncrono: nunca vê um estado pela metade).
-export function criarEstoque({ url = FONTE_ESTOQUE, log = () => {}, agora = Date.now, limites = {} } = {}) {
+export function criarEstoque({ url = FONTE_ESTOQUE, arquivoLocal = null, log = () => {}, agora = Date.now, limites = {} } = {}) {
   let base = null;
   let estado = 'carregando';
   let emCurso = null;
   async function carregar() {
     const t0 = agora();
     try {
-      if (!url) throw new Error('sem fonte');
-      const nova = montarBase(lerXlsx(await baixar(url, limites.downloadMax), limites));
+      let buf = null;
+      if (arquivoLocal && fs.existsSync(arquivoLocal)) {
+        buf = await fsp.readFile(arquivoLocal);
+      } else {
+        if (!url) throw new Error('sem fonte');
+        buf = await baixar(url, limites.downloadMax);
+      }
+      const nova = montarBase(lerXlsx(buf, limites));
       base = nova;
       estado = 'ok';
       log(`estoque ok ${base.linhas.length} linhas ${agora() - t0}ms`);
@@ -333,6 +355,14 @@ export function criarEstoque({ url = FONTE_ESTOQUE, log = () => {}, agora = Date
       estado = 'falhou';
       log('estoque indisponivel');
     }
+  }
+  function aplicarBuffer(buf) {
+    const t0 = agora();
+    const nova = montarBase(lerXlsx(buf, limites));
+    base = nova;
+    estado = 'ok';
+    log(`estoque ok ${base.linhas.length} linhas ${agora() - t0}ms`);
+    return { total: nova.linhas.length, posicao: { ...nova.posicao } };
   }
   // Uma carga por vez: quem chamar durante uma carga recebe a mesma promessa.
   const recarregar = () => emCurso ?? (emCurso = carregar().finally(() => { emCurso = null; }));
@@ -370,5 +400,13 @@ export function criarEstoque({ url = FONTE_ESTOQUE, log = () => {}, agora = Date
       opcoes,
     };
   }
-  return { pronto, recarregar, consultar, estado: () => estado, tamanho: () => (base ? base.linhas.length : 0) };
+  return {
+    pronto,
+    recarregar,
+    aplicarBuffer,
+    consultar,
+    estado: () => estado,
+    tamanho: () => (base ? base.linhas.length : 0),
+    posicao: () => (base ? { ...base.posicao } : null),
+  };
 }
