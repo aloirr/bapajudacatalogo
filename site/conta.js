@@ -14,6 +14,7 @@
   const IC = {
     usuarios: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/>'),
     pdf: svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15l3 3 3-3"/>'),
+    upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'),
     estoque: svg('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'),
     historico: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     chave: svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),
@@ -82,6 +83,7 @@
           ${eu.estoque === true ? item("/estoque", IC.estoque, "Estoque") : ""}
           ${(itemHist || eu.estoque === true) ? '<li class="sep" role="separator"></li>' : ""}
           ${eu.admin ? `<li class="rot-grupo" aria-hidden="true">Administração</li>
+          ${item("/admin/dados", IC.upload, "Upload de dados")}
           ${item("/admin/usuarios", IC.usuarios, "Criar usuários")}
           ${item("/admin/pdfs", IC.pdf, "Catálogos, materiais e treinamentos")}
           <li class="sep" role="separator"></li>` : ""}
@@ -91,11 +93,16 @@
       </div>`;
     caixa.hidden = false;
     document.body.classList.add("logado");
-    // "Estoque" no menu de cima, antes do "Sobre a BAP" (o CSS tira no celular)
+    // "Estoque" e (para admin) "Upload de dados" no menu de cima, antes do "Sobre a BAP"
     const nav = document.querySelector(".topo .menu");
     if (eu.estoque === true && nav && !nav.querySelector(".menu-estoque")) {
       const a = Object.assign(document.createElement("a"), { href: "/estoque", className: "menu-estoque", textContent: "Estoque" });
       if (aqui === "/estoque") a.setAttribute("aria-current", "page");
+      nav.insertBefore(a, nav.lastElementChild);
+    }
+    if (eu.admin === true && nav && !nav.querySelector(".menu-dados")) {
+      const a = Object.assign(document.createElement("a"), { href: "/admin/dados", className: "menu-dados", textContent: "Upload de dados" });
+      if (aqui === "/admin/dados") a.setAttribute("aria-current", "page");
       nav.insertBefore(a, nav.lastElementChild);
     }
 

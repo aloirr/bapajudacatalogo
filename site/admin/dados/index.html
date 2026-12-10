@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload de dados · Catálogo online BAP AUTOPARTS</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/logo_escuro.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/entrar/entrar.css">
+<link rel="stylesheet" href="/admin/admin.css">
+<link rel="stylesheet" href="/admin/dados/dados.css">
+</head>
+<body class="pg-conta pg-dados">
+<header class="topo">
+  <div class="topo-in">
+    <a href="/#/" class="marca" aria-label="Catálogo online BAP AUTOPARTS: início"><img src="/assets/logo_branco.png" alt="bap componentes de qualidade"><span>Catálogo <br class="so-cel">online</span></a>
+    <div class="topo-dir">
+      <nav class="menu" aria-label="Menu">
+        <a href="/#/">Início</a>
+        <a href="/#/busca">Produtos</a>
+        <a href="/#/sobre">Sobre a BAP</a>
+      </nav>
+      <div class="conta" id="conta" hidden></div>
+    </div>
+  </div>
+</header>
+<main id="app" tabindex="-1">
+<div class="pg-cab"><div class="pg-cab-in">
+  <p class="trilha"><a href="/#/">Catálogo</a><span>›</span><span>Administração</span><span>›</span><span>Upload de dados</span></p>
+  <h1>Upload de dados</h1>
+</div></div>
+<div class="pg pg-larga dados-pg">
+  <div class="dados-alerta" id="dados-alerta" role="status" aria-live="polite" hidden></div>
+
+  <section class="dados-grade" aria-label="Bases disponíveis para atualização">
+    <article class="dados-cartao" id="card-estoque">
+      <div class="dados-topo">
+        <h2>Estoque e Preços</h2>
+        <span class="dados-selo dados-selo-neutro" id="selo-estoque">Carregando</span>
+      </div>
+      <div class="dados-meta">
+        <div class="dados-meta-item">
+          <span class="dados-rot">Posição</span>
+          <span class="dados-val" id="pos-estoque">—</span>
+        </div>
+        <div class="dados-meta-item">
+          <span class="dados-rot">Linhas</span>
+          <span class="dados-val" id="qtd-estoque">—</span>
+        </div>
+      </div>
+      <div class="dados-drop-wrap">
+        <label class="dados-drop" id="dz-estoque">
+          <input type="file" accept=".xlsx" class="vh" id="in-estoque" data-base="estoque">
+          <div class="dados-drop-topo">
+            <span class="dados-drop-tit" id="tit-estoque">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>ESTOQUE_BAP.xlsx</span>
+            </span>
+            <span class="dados-ext">.XLSX · 50 MB</span>
+          </div>
+          <p class="dados-sub" id="sub-estoque">Arraste ou clique para selecionar</p>
+        </label>
+        <div class="dados-drop-rod" id="rod-estoque" hidden>
+          <button type="button" class="dados-remover" data-remover="estoque">Remover</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="dados-cartao" id="card-historico">
+      <div class="dados-topo">
+        <h2>Histórico de clientes</h2>
+        <span class="dados-selo dados-selo-neutro" id="selo-historico">Carregando</span>
+      </div>
+      <div class="dados-meta">
+        <div class="dados-meta-item">
+          <span class="dados-rot">Atualizado em</span>
+          <span class="dados-val" id="pos-historico">—</span>
+        </div>
+        <div class="dados-meta-item">
+          <span class="dados-rot">Clientes (CNPJs)</span>
+          <span class="dados-val" id="qtd-historico">—</span>
+        </div>
+      </div>
+      <div class="dados-drop-wrap">
+        <label class="dados-drop" id="dz-historico">
+          <input type="file" accept=".xlsx" class="vh" id="in-historico" data-base="historico">
+          <div class="dados-drop-topo">
+            <span class="dados-drop-tit" id="tit-historico">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>BASE_CLIENTE.xlsx</span>
+            </span>
+            <span class="dados-ext">.XLSX</span>
+          </div>
+          <p class="dados-sub" id="sub-historico">Arraste ou clique para selecionar</p>
+        </label>
+        <div class="dados-drop-rod" id="rod-historico" hidden>
+          <button type="button" class="dados-remover" data-remover="historico">Remover</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="dados-cartao" id="card-produtos">
+      <div class="dados-topo">
+        <h2>Base de Produtos</h2>
+        <span class="dados-selo dados-selo-neutro" id="selo-produtos">Carregando</span>
+      </div>
+      <div class="dados-meta">
+        <div class="dados-meta-item">
+          <span class="dados-rot">Atualizado em</span>
+          <span class="dados-val" id="pos-produtos">—</span>
+        </div>
+        <div class="dados-meta-item">
+          <span class="dados-rot">Produtos</span>
+          <span class="dados-val" id="qtd-produtos">—</span>
+        </div>
+      </div>
+      <div class="dados-drop-wrap">
+        <label class="dados-drop" id="dz-produtos">
+          <input type="file" accept=".xlsx" class="vh" id="in-produtos" data-base="produtos">
+          <div class="dados-drop-topo">
+            <span class="dados-drop-tit" id="tit-produtos">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>BASE_BAP_UNIFICADA_PRODUTOS_BAP.xlsx</span>
+            </span>
+            <span class="dados-ext">.XLSX</span>
+          </div>
+          <p class="dados-sub" id="sub-produtos">Arraste ou clique para selecionar</p>
+        </label>
+        <div class="dados-drop-rod" id="rod-produtos" hidden>
+          <button type="button" class="dados-remover" data-remover="produtos">Remover</button>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="dados-bloco" aria-label="Versões anteriores para restauração">
+    <div class="dados-bloco-cab">
+      <h2>Versões anteriores</h2>
+      <span>Horário de Manaus</span>
+    </div>
+    <div class="dados-tab-wrap">
+      <table class="dados-hist">
+        <thead>
+          <tr>
+            <th>Base</th>
+            <th>Salva em</th>
+            <th>Responsável</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="dados-hist-tbody">
+          <tr>
+            <td data-rot="Base"><b>Estoque e Preços</b></td>
+            <td data-rot="Salva em" class="dados-num">—</td>
+            <td data-rot="Responsável">—</td>
+            <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
+          </tr>
+          <tr>
+            <td data-rot="Base"><b>Base de Produtos</b></td>
+            <td data-rot="Salva em" class="dados-num">—</td>
+            <td data-rot="Responsável">—</td>
+            <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
+          </tr>
+          <tr>
+            <td data-rot="Base"><b>Histórico de clientes</b></td>
+            <td data-rot="Salva em" class="dados-num">—</td>
+            <td data-rot="Responsável">—</td>
+            <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+</main>
+
+<div class="dados-barra-rodape" role="region" aria-label="Ações da página">
+  <div class="dados-barra-in">
+    <div class="dados-barra-esq">
+      <button type="button" class="bt" id="bt-aplicar" disabled>Validar e aplicar</button>
+    </div>
+    <div class="dados-barra-dir">
+      <button type="button" class="bt bt-neutro" id="bt-limpar" disabled>Limpar seleção</button>
+    </div>
+  </div>
+</div>
+
+<dialog class="janela dlg dlg-curta" id="dlg-restaurar" aria-labelledby="dlg-restaurar-tit">
+  <div class="janela-barra">
+    <h2 id="dlg-restaurar-tit">Restaurar versão anterior</h2>
+  </div>
+  <div class="janela-corpo">
+    <p id="dlg-restaurar-txt"></p>
+    <div class="dados-modal-acoes">
+      <button type="button" class="bt" id="bt-confirmar-restaurar">Restaurar agora</button>
+      <button type="button" class="bt bt-neutro" id="bt-cancelar-restaurar">Cancelar</button>
+    </div>
+  </div>
+</dialog>
+
+<footer class="rodape">
+  <div class="rodape-in">
+    <div class="rodape-txt">
+      <p class="rodape-copy">© 2026 - BAP AUTOPARTS - Componentes de qualidade - Todos os direitos reservados.</p>
+    </div>
+    <button type="button" class="rodape-topo" aria-label="Voltar ao topo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </div>
+</footer>
+<script src="/entrar/comum.js"></script>
+<script src="/conta.js"></script>
+<script src="/entrar/entrar.js"></script>
+<script src="/admin/dados/dados.js"></script>
+</body>
+</html>
