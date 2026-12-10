@@ -16,6 +16,9 @@
   const LIMITE_BYTES = 50 * 1024 * 1024;
 
   const alerta = document.getElementById("dados-alerta");
+  const grade = document.querySelector(".dados-grade");
+  const blocoHist = document.getElementById("dados-bloco-hist");
+  const barraRodape = document.getElementById("dados-barra-rodape");
   const btAplicar = document.getElementById("bt-aplicar");
   const btLimpar = document.getElementById("bt-limpar");
   const tbody = document.getElementById("dados-hist-tbody");
@@ -23,10 +26,13 @@
   const dlgTxt = document.getElementById("dlg-restaurar-txt");
   const btConfRestaurar = document.getElementById("bt-confirmar-restaurar");
   const btCancRestaurar = document.getElementById("bt-cancelar-restaurar");
+  const btFecharRestaurar = document.getElementById("bt-fechar-restaurar");
 
   const selecionados = { estoque: null, historico: null, produtos: null };
-  const erros = { estoque: false, historico: false, produtos: false };
+  const errosMsg = { estoque: "", historico: "", produtos: "" };
   let enviando = false;
+  let restaurando = false;
+  let bloqueadoAcesso = false;
   let alvoRestaurar = null;
   let gatilhoRestaurar = null;
 
@@ -58,11 +64,33 @@
       alerta.hidden = true;
       alerta.textContent = "";
       alerta.className = "dados-alerta";
+      alerta.setAttribute("role", "status");
+      alerta.setAttribute("aria-live", "polite");
       return;
     }
     alerta.className = `dados-alerta ${tipo}`;
+    alerta.setAttribute("role", tipo === "erro" ? "alert" : "status");
+    alerta.setAttribute("aria-live", tipo === "erro" ? "assertive" : "polite");
     alerta.textContent = msg;
     alerta.hidden = false;
+  }
+
+  function atualizarAlertaDeErrosLocais() {
+    const pendentes = BASES.map((b) => errosMsg[b]).filter(Boolean);
+    if (pendentes.length) mostrarAlerta("erro", pendentes.join(" "));
+    else mostrarAlerta("", "");
+  }
+
+  function bloquearSemPermissao(msg) {
+    bloqueadoAcesso = true;
+    if (grade) grade.hidden = true;
+    if (blocoHist) blocoHist.hidden = true;
+    if (barraRodape) barraRodape.hidden = true;
+    for (const b of BASES) {
+      const inp = document.getElementById("in-" + b);
+      if (inp) inp.disabled = true;
+    }
+    mostrarAlerta("erro", msg || "Acesso restrito a administradores.");
   }
 
   function estoqueDesatualizado(pos) {
@@ -89,7 +117,7 @@
     } else {
       posEst.textContent = "—";
       qtdEst.textContent = "0";
-      seloEst.className = "dados-selo dados-selo-alerta";
+      seloEst.className = "dados-selo dados-selo-neutro";
       seloEst.textContent = "Sem carga";
     }
 
@@ -107,9 +135,8 @@
     seloProd.className = `dados-selo ${st.produtos && st.produtos.disponivel ? "dados-selo-ok" : "dados-selo-neutro"}`;
     seloProd.textContent = st.produtos && st.produtos.disponivel ? "Ativo" : "Sem carga";
 
-    // Tabela Versões anteriores
-    const ordem = ["estoque", "produtos", "historico"];
-    tbody.innerHTML = ordem.map((b) => {
+    // Tabela Versões anteriores (mesma ordem dos cartões)
+    tbody.innerHTML = BASES.map((b) => {
       const ant = st[b] && st[b].anterior;
       const salva = ant ? fmtManaus(ant.salva_em) : "—";
       const resp = ant && ant.responsavel ? ant.responsavel : "—";
@@ -144,7 +171,7 @@
         algum = true;
         tit.textContent = arq.name;
         rod.hidden = false;
-        if (erros[b]) {
+        if (errosMsg[b]) {
           dz.classList.add("invalido");
           sub.className = "dados-sub erro-txt";
           sub.textContent = fmtTam(arq.size);
@@ -156,26 +183,23 @@
         }
       }
     }
-    btAplicar.disabled = enviando || validos === 0;
+    btAplicar.disabled = enviando || bloqueadoAcesso || validos === 0;
     btAplicar.textContent = enviando
       ? "Aplicando…"
       : validos > 0 ? `Validar e aplicar (${validos})` : "Validar e aplicar";
-    btLimpar.disabled = enviando || !algum;
+    btLimpar.disabled = enviando || bloqueadoAcesso || !algum;
   }
 
   function escolherArquivo(base, file) {
-    if (!file) return;
-    erros[base] = false;
+    if (!file || bloqueadoAcesso) return;
+    errosMsg[base] = "";
     selecionados[base] = file;
     if (!/\.xlsx$/i.test(file.name)) {
-      erros[base] = true;
-      mostrarAlerta("erro", `${NOMES[base]} bloqueado: selecione uma planilha .xlsx válida.`);
+      errosMsg[base] = `${NOMES[base]} bloqueado: selecione uma planilha .xlsx válida.`;
     } else if (file.size > LIMITE_BYTES) {
-      erros[base] = true;
-      mostrarAlerta("erro", `${NOMES[base]} bloqueado: arquivo acima do limite de 50 MB.`);
-    } else {
-      mostrarAlerta("", "");
+      errosMsg[base] = `${NOMES[base]} bloqueado: arquivo acima do limite de 50 MB.`;
     }
+    atualizarAlertaDeErrosLocais();
     renderSelecao();
   }
 
@@ -183,20 +207,26 @@
     const r = await api("GET", "/api/admin/dados");
     if (r.status === 200 && r.dados) {
       renderStatus(r.dados);
+    } else if (r.status === 403 || r.status === 404) {
+      bloquearSemPermissao("Acesso restrito a administradores.");
     } else if (r.status !== 401) {
       mostrarAlerta("erro", (r.dados && r.dados.erro) || "Não foi possível carregar o status das bases.");
     }
   }
 
+  function juntarNomes(lista) {
+    return lista.length > 1 ? `${lista.slice(0, -1).join(", ")} e ${lista.at(-1)}` : lista[0];
+  }
+
   async function aplicarSelecionados() {
-    const fila = BASES.filter((b) => selecionados[b] && !erros[b]);
-    if (!fila.length || enviando) return;
+    const fila = BASES.filter((b) => selecionados[b] && !errosMsg[b]);
+    if (!fila.length || enviando || bloqueadoAcesso) return;
     enviando = true;
     mostrarAlerta("", "");
     renderSelecao();
 
     const atualizados = [];
-    let erroMsg = "";
+    const falhas = [];
 
     for (const b of fila) {
       try {
@@ -215,15 +245,17 @@
         if (resp.ok) {
           atualizados.push(NOMES[b]);
           selecionados[b] = null;
-          erros[b] = false;
+          errosMsg[b] = "";
           document.getElementById("in-" + b).value = "";
         } else {
-          erros[b] = true;
-          erroMsg = (dados && dados.erro) || `Não foi possível atualizar ${NOMES[b]}.`;
+          const msg = (dados && dados.erro) || `Não foi possível atualizar ${NOMES[b]}.`;
+          errosMsg[b] = msg;
+          falhas.push(`${NOMES[b]}: ${msg}`);
         }
       } catch {
-        erros[b] = true;
-        erroMsg = `Falha de conexão ao enviar ${NOMES[b]}. Tente novamente.`;
+        const msg = `Falha de conexão ao enviar ${NOMES[b]}. Tente novamente.`;
+        errosMsg[b] = msg;
+        falhas.push(msg);
       }
     }
 
@@ -231,12 +263,12 @@
     await carregar();
     renderSelecao();
 
-    if (erroMsg) {
-      mostrarAlerta("erro", erroMsg);
+    if (falhas.length && atualizados.length) {
+      mostrarAlerta("erro", `Atualizado: ${juntarNomes(atualizados)}. Falha em ${falhas.join(" | ")}`);
+    } else if (falhas.length) {
+      mostrarAlerta("erro", falhas.join(" | "));
     } else if (atualizados.length) {
-      const lista = atualizados.length > 1
-        ? `${atualizados.slice(0, -1).join(", ")} e ${atualizados.at(-1)}`
-        : atualizados[0];
+      const lista = juntarNomes(atualizados);
       mostrarAlerta("ok", `${lista} ${atualizados.length > 1 ? "atualizados" : "atualizado"}.`);
     }
   }
@@ -244,7 +276,7 @@
   function limparSelecao() {
     for (const b of BASES) {
       selecionados[b] = null;
-      erros[b] = false;
+      errosMsg[b] = "";
       document.getElementById("in-" + b).value = "";
     }
     mostrarAlerta("", "");
@@ -258,11 +290,12 @@
     inp.addEventListener("change", () => {
       if (inp.files && inp.files[0]) escolherArquivo(b, inp.files[0]);
     });
-    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("arrastando"); });
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); if (!bloqueadoAcesso) dz.classList.add("arrastando"); });
     dz.addEventListener("dragleave", () => dz.classList.remove("arrastando"));
     dz.addEventListener("drop", (e) => {
       e.preventDefault();
       dz.classList.remove("arrastando");
+      if (bloqueadoAcesso) return;
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f) escolherArquivo(b, f);
     });
@@ -273,14 +306,14 @@
     if (rem) {
       const b = rem.getAttribute("data-remover");
       selecionados[b] = null;
-      erros[b] = false;
+      errosMsg[b] = "";
       document.getElementById("in-" + b).value = "";
-      mostrarAlerta("", "");
+      atualizarAlertaDeErrosLocais();
       renderSelecao();
       return;
     }
     const rest = e.target.closest("[data-restaurar]");
-    if (rest) {
+    if (rest && !bloqueadoAcesso) {
       alvoRestaurar = rest.getAttribute("data-restaurar");
       gatilhoRestaurar = rest;
       const quando = rest.getAttribute("data-quando") || "";
@@ -292,16 +325,27 @@
   btAplicar.addEventListener("click", aplicarSelecionados);
   btLimpar.addEventListener("click", limparSelecao);
 
-  btCancRestaurar.addEventListener("click", () => dlg.close());
+  const fecharDialogo = () => { if (!restaurando) dlg.close(); };
+  btCancRestaurar.addEventListener("click", fecharDialogo);
+  if (btFecharRestaurar) btFecharRestaurar.addEventListener("click", fecharDialogo);
+  dlg.addEventListener("cancel", (e) => { if (restaurando) e.preventDefault(); });
   dlg.addEventListener("close", () => {
     if (gatilhoRestaurar && typeof gatilhoRestaurar.focus === "function") gatilhoRestaurar.focus();
   });
   btConfRestaurar.addEventListener("click", async () => {
-    if (!alvoRestaurar) return;
+    if (!alvoRestaurar || restaurando) return;
+    restaurando = true;
     btConfRestaurar.disabled = true;
+    btCancRestaurar.disabled = true;
+    if (btFecharRestaurar) btFecharRestaurar.disabled = true;
+    btConfRestaurar.textContent = "Restaurando…";
     const base = alvoRestaurar;
     const r = await api("POST", `/api/admin/dados/${base}/restaurar`);
+    restaurando = false;
     btConfRestaurar.disabled = false;
+    btCancRestaurar.disabled = false;
+    if (btFecharRestaurar) btFecharRestaurar.disabled = false;
+    btConfRestaurar.textContent = "Restaurar agora";
     dlg.close();
     if (r.status === 200) {
       await carregar();

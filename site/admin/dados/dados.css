@@ -1,6 +1,7 @@
 /* T-0057 · Aba Upload de dados (/admin/dados). Usa exclusivamente os tokens de /styles.css. */
-body.pg-dados { display: flex; flex-direction: column; min-height: 100vh; }
+body.pg-dados { display: flex; flex-direction: column; min-height: 100vh; scroll-padding-bottom: 92px; }
 body.pg-dados main { flex: 1; display: flex; flex-direction: column; }
+body.pg-dados .rodape { margin-top: 0; }
 body.pg-dados .pg-cab-in { max-width: var(--largura); padding: 10px 16px 22px; }
 body.pg-dados .pg-cab .trilha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 body.pg-dados .pg-cab :focus-visible { outline-color: var(--branco); }
@@ -33,7 +34,7 @@ body.pg-dados .pg-cab :focus-visible { outline-color: var(--branco); }
 
 .dados-selo {
   display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; white-space: nowrap; flex: none;
+  font-size: var(--fs-rot); font-weight: 600; white-space: nowrap; flex: none;
 }
 .dados-selo-ok { background: var(--verde-claro); color: var(--verde-txt); }
 .dados-selo-alerta { background: var(--erro-claro); color: var(--erro); }
@@ -41,11 +42,11 @@ body.pg-dados .pg-cab :focus-visible { outline-color: var(--branco); }
 
 .dados-meta {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px;
-  padding: 10px 12px; border-radius: 8px; background: var(--fundo); font-size: 13px;
+  padding: 10px 12px; border-radius: 8px; background: var(--fundo); font-size: var(--fs-tab);
 }
 .dados-meta-item { min-width: 0; }
 .dados-rot {
-  display: block; font-size: 11px; font-weight: 600; text-transform: uppercase;
+  display: block; font-size: var(--fs-rot); font-weight: 600; text-transform: uppercase;
   letter-spacing: .04em; color: var(--texto-2);
 }
 .dados-val {
@@ -70,16 +71,16 @@ body.pg-dados .pg-cab :focus-visible { outline-color: var(--branco); }
 }
 .dados-drop-tit svg { flex: none; }
 .dados-ext {
-  font-size: 12px; font-weight: 600; color: var(--verde-txt); background: var(--branco);
+  font-size: var(--fs-rot); font-weight: 600; color: var(--verde-txt); background: var(--branco);
   border: 1px solid var(--linha); padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex: none;
 }
-.dados-sub { font-size: 12.5px; color: var(--texto-2); margin: 0; overflow-wrap: anywhere; }
-.dados-sub.pronto-txt { font-size: 13px; font-weight: 600; color: var(--verde-txt); }
-.dados-sub.erro-txt { font-size: 13px; font-weight: 600; color: var(--erro); }
+.dados-sub { font-size: var(--fs-tab); color: var(--texto-2); margin: 0; overflow-wrap: anywhere; }
+.dados-sub.pronto-txt { font-size: var(--fs-tab); font-weight: 600; color: var(--verde-txt); }
+.dados-sub.erro-txt { font-size: var(--fs-tab); font-weight: 600; color: var(--erro); }
 .dados-drop-rod { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 44px; }
 .dados-drop-rod[hidden] { display: none; }
 .dados-remover {
-  border: none; background: transparent; color: var(--erro); font-size: 13px; font-weight: 600;
+  border: none; background: transparent; color: var(--erro); font-size: var(--fs-tab); font-weight: 600;
   text-decoration: underline; cursor: pointer; min-height: 44px; padding: 0 6px;
   display: inline-flex; align-items: center;
 }
@@ -94,12 +95,12 @@ body.pg-dados .pg-cab :focus-visible { outline-color: var(--branco); }
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
 .dados-bloco-cab h2 { margin: 0; font-size: 16px; color: var(--escuro); font-weight: 700; }
-.dados-bloco-cab span { font-size: 13px; color: var(--texto-2); }
+.dados-bloco-cab span { font-size: var(--fs-tab); color: var(--texto-2); }
 .dados-tab-wrap { overflow-x: auto; }
 table.dados-hist { width: 100%; border-collapse: collapse; font-size: var(--fs-tab); }
 table.dados-hist th {
   text-align: left; padding: 10px 16px; background: var(--fundo-filtros); color: var(--texto-2);
-  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  font-size: var(--fs-rot); font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
   border-bottom: 1px solid var(--linha); white-space: nowrap;
 }
 table.dados-hist td { padding: 6px 16px; border-bottom: 1px solid var(--linha); color: var(--texto); vertical-align: middle; }
@@ -107,12 +108,12 @@ table.dados-hist tbody tr:last-child td { border-bottom: none; }
 table.dados-hist tbody tr:hover td { background: var(--verde-claro); }
 .dados-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dados-link {
-  border: none; background: none; color: var(--verde-txt); font-weight: 600; font-size: 13px;
+  border: none; background: none; color: var(--verde-txt); font-weight: 600; font-size: var(--fs-tab);
   cursor: pointer; min-height: 44px; padding: 0 4px; text-decoration: underline; white-space: nowrap;
   display: inline-flex; align-items: center;
 }
 .dados-link:hover { color: var(--escuro); }
-.dados-sem-acao { color: var(--texto-2); font-size: 13px; display: inline-flex; align-items: center; min-height: 44px; }
+.dados-sem-acao { color: var(--texto-2); font-size: var(--fs-tab); display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Barra única fixa no rodapé da página */
 .dados-barra-rodape {
@@ -129,8 +130,6 @@ table.dados-hist tbody tr:hover td { background: var(--verde-claro); }
 .dados-barra-rodape .bt:disabled, .dados-modal-acoes .bt:disabled {
   background: var(--fundo-filtros); border-color: var(--borda-campo); color: var(--texto-2); opacity: 1; cursor: not-allowed;
 }
-.bt-neutro { background: var(--branco); color: var(--texto); border-color: var(--borda-campo); }
-.bt-neutro:hover:not(:disabled) { background: var(--fundo); color: var(--escuro); border-color: var(--borda-campo); }
 
 .dados-modal-acoes {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;

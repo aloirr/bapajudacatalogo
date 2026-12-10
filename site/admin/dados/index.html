@@ -60,7 +60,7 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <span>ESTOQUE_BAP.xlsx</span>
             </span>
-            <span class="dados-ext">.XLSX · 50 MB</span>
+            <span class="dados-ext">Até 50 MB</span>
           </div>
           <p class="dados-sub" id="sub-estoque">Arraste ou clique para selecionar</p>
         </label>
@@ -93,7 +93,7 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <span>BASE_CLIENTE.xlsx</span>
             </span>
-            <span class="dados-ext">.XLSX</span>
+            <span class="dados-ext">Até 50 MB</span>
           </div>
           <p class="dados-sub" id="sub-historico">Arraste ou clique para selecionar</p>
         </label>
@@ -126,7 +126,7 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <span>BASE_BAP_UNIFICADA_PRODUTOS_BAP.xlsx</span>
             </span>
-            <span class="dados-ext">.XLSX</span>
+            <span class="dados-ext">Até 50 MB</span>
           </div>
           <p class="dados-sub" id="sub-produtos">Arraste ou clique para selecionar</p>
         </label>
@@ -137,7 +137,7 @@
     </article>
   </section>
 
-  <section class="dados-bloco" aria-label="Versões anteriores para restauração">
+  <section class="dados-bloco" id="dados-bloco-hist" aria-label="Versões anteriores para restauração">
     <div class="dados-bloco-cab">
       <h2>Versões anteriores</h2>
       <span>Horário de Manaus</span>
@@ -160,13 +160,13 @@
             <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
           </tr>
           <tr>
-            <td data-rot="Base"><b>Base de Produtos</b></td>
+            <td data-rot="Base"><b>Histórico de clientes</b></td>
             <td data-rot="Salva em" class="dados-num">—</td>
             <td data-rot="Responsável">—</td>
             <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
           </tr>
           <tr>
-            <td data-rot="Base"><b>Histórico de clientes</b></td>
+            <td data-rot="Base"><b>Base de Produtos</b></td>
             <td data-rot="Salva em" class="dados-num">—</td>
             <td data-rot="Responsável">—</td>
             <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
@@ -178,7 +178,7 @@
 </div>
 </main>
 
-<div class="dados-barra-rodape" role="region" aria-label="Ações da página">
+<div class="dados-barra-rodape" id="dados-barra-rodape" role="region" aria-label="Ações da página">
   <div class="dados-barra-in">
     <div class="dados-barra-esq">
       <button type="button" class="bt" id="bt-aplicar" disabled>Validar e aplicar</button>
@@ -192,6 +192,7 @@
 <dialog class="janela dlg dlg-curta" id="dlg-restaurar" aria-labelledby="dlg-restaurar-tit">
   <div class="janela-barra">
     <h2 id="dlg-restaurar-tit">Restaurar versão anterior</h2>
+    <button type="button" class="janela-x" id="bt-fechar-restaurar" aria-label="Fechar">✕</button>
   </div>
   <div class="janela-corpo">
     <p id="dlg-restaurar-txt"></p>
@@ -212,7 +213,6 @@
 </footer>
 <script src="/entrar/comum.js"></script>
 <script src="/conta.js"></script>
-<script src="/entrar/entrar.js"></script>
 <script src="/admin/dados/dados.js"></script>
 </body>
 </html>
