@@ -735,7 +735,15 @@ export function criarGestorUploads({
         if (!fs.existsSync(arqHistoricoAnt)) return { ok: false, status: 404, erro: 'Nenhuma versão anterior de Histórico de clientes.' };
         let bruto;
         try { bruto = JSON.parse(await fsp.readFile(arqHistoricoAnt, 'utf8')); } catch { return { ok: false, status: 400, erro: 'Versão anterior de Histórico inválida.' }; }
-        const verif = validarPayloadHistorico(bruto);
+        if (!bruto || typeof bruto !== 'object' || temCampoProibido(bruto)) {
+          return { ok: false, status: 400, erro: 'Restauração bloqueada: versão anterior de Histórico contém dados proibidos.' };
+        }
+        const payload = Array.isArray(bruto.clientes)
+          ? bruto
+          : (bruto.porCnpj && typeof bruto.porCnpj === 'object'
+            ? { referencia: bruto.referencia ?? null, gerado_em: bruto.gerado_em ?? null, clientes: Object.values(bruto.porCnpj) }
+            : null);
+        const verif = validarPayloadHistorico(payload);
         if (!verif.ok) return { ok: false, status: 400, erro: `Restauração bloqueada: ${verif.erro}` };
         await lojaHistorico.substituir(verif.dados);
         await fsp.rm(arqHistoricoAnt, { force: true });

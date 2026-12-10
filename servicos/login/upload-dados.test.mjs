@@ -218,6 +218,23 @@ test('T-0057: Upload de dados (/api/admin/dados) — acesso, estoque, histórico
     assert.equal(meuHist.dados.itens[0].qtd_total, 1200.5);
     assert.equal(/valor|preco|telefone/i.test(JSON.stringify(meuHist.dados)), false);
 
+    // 2º upload + restauração de Histórico de clientes (formato porCnpj gravado em disco)
+    const xlsxHist2 = xlsxComAba('HIST_DETALHADO',
+      ['CNPJ', 'NOME CLIENTE', 'COD PRODUTO', 'DESCRICAO PRODUTO', 'QTD', 'DT COMPRA'],
+      [{ CNPJ: '11.222.333/0001-81', 'NOME CLIENTE': 'AUTO PECAS TESTE', 'COD PRODUTO': 'P001', 'DESCRICAO PRODUTO': 'PECA INICIAL', QTD: 9, 'DT COMPRA': '10/12/2026' }],
+    );
+    r = await req(app.base, '/api/admin/dados/historico', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      body: xlsxHist2,
+    });
+    assert.equal(r.status, 200);
+    assert.equal((await req(app.base, '/api/meu-historico', { cookie: ckVend })).dados.itens[0].qtd_total, 9);
+    r = await req(app.base, '/api/admin/dados/historico/restaurar', { method: 'POST', cookie: ckAdmin });
+    assert.equal(r.status, 200);
+    assert.equal((await req(app.base, '/api/meu-historico', { cookie: ckVend })).dados.itens[0].qtd_total, 1200.5);
+
     // 4. Upload de Base de Produtos: trava dura bloqueia preço/R$/estoque/fornecedor e chaves proibidas em JSON
     const xlsxProdVazando = xlsxComAba('PRODUTOS',
       ['CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
