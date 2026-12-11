@@ -24,7 +24,7 @@ import {
   validarNovoOrcamento,
   verificarLinkPdfOrcamento,
 } from './orcamentos.mjs';
-import { BASES_UPLOAD, criarGestorUploads, UPLOAD_MAX_BYTES } from './upload-dados.mjs';
+import { BASES_UPLOAD, criarGestorUploads, FOTOS_LOTE_MAX_BYTES, UPLOAD_MAX_BYTES } from './upload-dados.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..');
@@ -499,6 +499,7 @@ export async function criarServico(opcoes = {}) {
         onProdutosMudou: () => { produtosCache = null; },
         agora,
         log,
+        ...(opcoes.limitesUpload ? { limites: opcoes.limitesUpload } : {}),
       })
     : null;
 
@@ -593,12 +594,12 @@ export async function criarServico(opcoes = {}) {
     gzCache.set(k, b); gzTotal += b.length;
     return b;
   }
-  async function servirArquivo(req, res, a, semCache = false) {
+  async function servirArquivo(req, res, a, semCache = false, revalidar = false) {
     const etag = `W/"${a.st.size.toString(16)}-${Math.floor(a.st.mtimeMs).toString(16)}"`;
     const cab = {
       ...SEGURANCA,
       'Content-Type': TIPOS[a.ext],
-      'Cache-Control': semCache ? 'no-store' : LONGO.has(a.ext) ? 'private, max-age=86400' : 'private, no-cache',
+      'Cache-Control': semCache ? 'no-store' : (!revalidar && LONGO.has(a.ext)) ? 'private, max-age=86400' : 'private, no-cache',
       ETag: etag,
       Vary: 'Cookie, Accept-Encoding',
     };
@@ -1153,7 +1154,7 @@ export async function criarServico(opcoes = {}) {
         if (!s.u.admin) return json(res, 404, { erro: MSG.naoEncontrado });
         return apiPdfs(req, res);
       }
-      const md = /^\/api\/admin\/dados(?:\/(estoque|historico|produtos)(?:\/(restaurar))?)?$/.exec(rota);
+      const md = /^\/api\/admin\/dados(?:\/(estoque|historico|produtos|fotos)(?:\/(restaurar|iniciar|lote|parte|finalizar|cancelar))?)?$/.exec(rota);
       if (md) {
         p.nome = 'admin-dados';
         if (!s.u.admin) { req.resume(); return json(res, 404, { erro: MSG.naoEncontrado }); }
@@ -1172,6 +1173,47 @@ export async function criarServico(opcoes = {}) {
           const r = await gestorUploads.restaurar(base, { responsavel });
           return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
         }
+        if (base === 'fotos') {
+          if (acao === 'iniciar') {
+            req.resume();
+            const r = await gestorUploads.iniciarUploadFotos({ responsavel });
+            return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
+          }
+          if (acao === 'lote') {
+            const corpo = await lerCorpo(req, FOTOS_LOTE_MAX_BYTES);
+            if (corpo.grande) return json(res, 413, { erro: 'Lote acima do limite por requisição.' }, { 'Cache-Control': 'no-store' });
+            let j = null;
+            try { j = JSON.parse((corpo.buf || Buffer.alloc(0)).toString('utf8')); } catch { /* inválido */ }
+            if (!j || typeof j !== 'object') return json(res, 400, { erro: MSG.pedido }, { 'Cache-Control': 'no-store' });
+            const r = await gestorUploads.enviarLoteFotos(j.sessaoId, j.itens);
+            return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
+          }
+          if (acao === 'parte') {
+            const qIdx = url.indexOf('?');
+            const qsSessao = qIdx >= 0 ? new URLSearchParams(url.slice(qIdx + 1)).get('sessao') : '';
+            const sessaoId = String(req.headers['x-upload-sessao'] || qsSessao || '');
+            const corpo = await lerCorpo(req, FOTOS_LOTE_MAX_BYTES);
+            if (corpo.grande) return json(res, 413, { erro: 'Parte do arquivo acima do limite por requisição.' }, { 'Cache-Control': 'no-store' });
+            if (!corpo.buf || corpo.buf.length === 0) return json(res, 400, { erro: 'Parte do arquivo vazia.' }, { 'Cache-Control': 'no-store' });
+            const r = await gestorUploads.enviarParteZipFotos(sessaoId, corpo.buf);
+            return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
+          }
+          if (acao === 'finalizar') {
+            const j = await lerJson(req);
+            if (!j) return json(res, 400, { erro: MSG.pedido }, { 'Cache-Control': 'no-store' });
+            const r = await gestorUploads.finalizarUploadFotos(j.sessaoId, { responsavel });
+            return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
+          }
+          if (acao === 'cancelar') {
+            const j = await lerJson(req);
+            if (!j) return json(res, 400, { erro: MSG.pedido }, { 'Cache-Control': 'no-store' });
+            const r = await gestorUploads.cancelarUploadFotos(j.sessaoId);
+            return json(res, r.status, r.ok ? r : { erro: r.erro }, { 'Cache-Control': 'no-store' });
+          }
+          req.resume();
+          return json(res, 404, { erro: MSG.naoEncontrado });
+        }
+        if (acao) { req.resume(); return json(res, 404, { erro: MSG.naoEncontrado }); }
         const corpo = await lerCorpo(req, UPLOAD_MAX_BYTES);
         if (corpo.grande) return json(res, 413, { erro: 'Arquivo acima do limite de 50 MB.' });
         if (!corpo.buf || corpo.buf.length === 0) return json(res, 400, { erro: 'Selecione um arquivo para enviar.' });
@@ -1239,9 +1281,13 @@ export async function criarServico(opcoes = {}) {
         if (st.isFile()) return servirArquivo(req, res, { arquivo: ativo, st, ext: '.json' }, false);
       } catch { /* fallback para site/data/produtos.json */ }
     }
+    if (minusc.startsWith('/img/') && gestorUploads) {
+      const fotoEnviada = await gestorUploads.acharFotoEnviada(logico);
+      if (fotoEnviada) return servirArquivo(req, res, fotoEnviada, false, true);
+    }
     const a = await acharNoSite(logico);
     if (!a) return erro(req, res, 404, MSG.naoEncontrado);
-    return servirArquivo(req, res, a, ehEstoque);
+    return servirArquivo(req, res, a, ehEstoque, minusc.startsWith('/img/'));
   }
 
   const faxina = setInterval(() => limite.faxina(), 60000);

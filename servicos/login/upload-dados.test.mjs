@@ -329,3 +329,337 @@ test('T-0057: Upload de dados (/api/admin/dados) — acesso, estoque, histórico
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Cabeçalhos mínimos com magic bytes reais (JPEG, PNG e WebP)
+const IMG_JPG_1 = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from('JFIF\0\x01\x01-NOVO-1')]);
+const IMG_JPG_2 = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from('JFIF\0\x01\x01-NOVO-2')]);
+const IMG_PNG_1 = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('PNG-TESTE-01')]);
+const IMG_WEBP_1 = Buffer.concat([Buffer.from('RIFF\x14\x00\x00\x00WEBP'), Buffer.from('VP8X-TESTE')]);
+const IMG_FALSA = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+
+async function reqBin(base, rota, { method = 'GET', cookie = '', body = null, tipo = null, headersExtra = {} } = {}) {
+  const headers = { Origin: base, ...headersExtra };
+  if (cookie) headers.Cookie = cookie;
+  if (tipo) headers['Content-Type'] = tipo;
+  const r = await fetch(base + rota, { method, headers, body, redirect: 'manual' });
+  const ab = await r.arrayBuffer();
+  return { status: r.status, buf: Buffer.from(ab), headers: r.headers };
+}
+
+test('T-0058: Upload fatiado de fotos (.zip sem limite) — lotes, magic bytes, Zip Slip, preservação, restauração e ZIP em partes', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bap-fotos-'));
+  const site = path.join(dir, '_site');
+  fs.mkdirSync(path.join(site, 'data'), { recursive: true });
+  fs.mkdirSync(path.join(site, 'img'), { recursive: true });
+  fs.writeFileSync(path.join(site, 'index.html'), '<html>ok</html>');
+  const IMG_ORIG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from('JFIF\0\x01\x01-ORIGINAL')]);
+  fs.writeFileSync(path.join(site, 'img', 'P001.jpg'), IMG_ORIG);
+  fs.writeFileSync(path.join(site, 'data', 'produtos.json'), JSON.stringify({
+    gerado_em: '2026-12-01T10:00:00Z',
+    fonte: 'padrao',
+    total: 3,
+    produtos: [
+      { c: 'P001', d: 'PECA UM', a: 'Gol 1.0', i: 'P001.jpg' },
+      { c: 'P002', d: 'PECA DOIS', a: 'Uno 1.0' },
+      { c: 'P003', d: 'PECA TRES', a: 'Celta 1.0' },
+    ],
+  }));
+
+  const srv = await criarServico({
+    env: {
+      PASTA_DADOS: dir,
+      SESSAO_SEGREDO: SEGREDO,
+      ADMIN_USUARIO: 'admin',
+      ADMIN_SENHA_INICIAL: SENHA_ADMIN,
+      CHAVE_INTERNA: 'chave-interna-teste-123',
+    },
+    pastaSite: site,
+    estoqueUrl: null,
+    log: () => {},
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  await srv.estoquePronto;
+  const base = `http://127.0.0.1:${srv.address().port}`;
+
+  try {
+    const ckAdmin = await logarAdmin(base);
+
+    // Usuário não-admin (vendedor) recebe 404 em todas as rotas de fotos
+    const senhaVend = 'Temp#2026!';
+    await req(base, '/api/usuarios', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({ usuario: 'vendfotos', nome: 'Vendedor', empresa: 'Loja', senha: senhaVend }),
+    });
+    const loginVend = await req(base, '/api/entrar', {
+      method: 'POST',
+      tipo: 'application/json',
+      body: JSON.stringify({ usuario: 'vendfotos', senha: senhaVend }),
+    });
+    const ckVend = (await req(base, '/api/trocar-senha', {
+      method: 'POST',
+      cookie: loginVend.cookie,
+      tipo: 'application/json',
+      body: JSON.stringify({ senhaNova: SENHA_USER }),
+    })).cookie;
+
+    for (const rotaFoto of [
+      '/api/admin/dados/fotos/iniciar',
+      '/api/admin/dados/fotos/lote',
+      '/api/admin/dados/fotos/parte',
+      '/api/admin/dados/fotos/finalizar',
+      '/api/admin/dados/fotos/cancelar',
+      '/api/admin/dados/fotos/restaurar',
+    ]) {
+      assert.equal((await req(base, rotaFoto, { method: 'POST', cookie: ckVend, tipo: 'application/json', body: '{}' })).status, 404);
+    }
+
+    // /img/P001.jpg inicial (fallback site/img/) já usa private, no-cache + ETag e responde 304 com If-None-Match
+    const img0 = await reqBin(base, '/img/P001.jpg', { cookie: ckAdmin });
+    assert.equal(img0.status, 200);
+    assert.deepEqual(img0.buf, IMG_ORIG);
+    assert.equal(img0.headers.get('cache-control'), 'private, no-cache');
+    const etag0 = img0.headers.get('etag');
+    assert.ok(etag0);
+    const img0304 = await reqBin(base, '/img/P001.jpg', { cookie: ckAdmin, headersExtra: { 'If-None-Match': etag0 } });
+    assert.equal(img0304.status, 304);
+
+    // Status inicial: 1 de 3 produtos com foto
+    let st = await req(base, '/api/admin/dados', { cookie: ckAdmin });
+    assert.equal(st.status, 200);
+    assert.equal(st.dados.fotos.com_foto, 1);
+    assert.equal(st.dados.fotos.total_produtos, 3);
+    assert.equal(st.dados.fotos.anterior, null);
+
+    // 1. Fluxo por lotes: inicia sessão, envia 2 lotes (substituída + nova em subpasta + não encontrada + SVG falso + lixo)
+    const ini = await req(base, '/api/admin/dados/fotos/iniciar', { method: 'POST', cookie: ckAdmin });
+    assert.equal(ini.status, 200);
+    assert.ok(ini.dados.sessaoId);
+
+    const l1 = await req(base, '/api/admin/dados/fotos/lote', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({
+        sessaoId: ini.dados.sessaoId,
+        itens: [
+          { nome: 'FOTOS_DEZ/p001.jpeg', dados_base64: IMG_JPG_1.toString('base64') },
+          { nome: '__MACOSX/._P001.jpg', dados_base64: IMG_JPG_1.toString('base64') },
+          { nome: 'Thumbs.db', dados_base64: IMG_JPG_1.toString('base64') },
+          { nome: 'P003.jpg', dados_base64: IMG_FALSA.toString('base64') }, // magic bytes falsos -> bloqueado/ignorado
+        ],
+      }),
+    });
+    assert.equal(l1.status, 200);
+    assert.equal(l1.dados.aceitas, 1);
+    assert.equal(l1.dados.ignorados, 3);
+
+    const l2 = await req(base, '/api/admin/dados/fotos/lote', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({
+        sessaoId: ini.dados.sessaoId,
+        itens: [
+          { nome: 'SUB/P002.png', dados_base64: IMG_PNG_1.toString('base64') },
+          { nome: 'SEM_CADASTRO_99.jpg', dados_base64: IMG_JPG_2.toString('base64') },
+        ],
+      }),
+    });
+    assert.equal(l2.status, 200);
+    assert.equal(l2.dados.aceitas, 1);
+    assert.equal(l2.dados.nao_encontrados, 1);
+
+    const fin = await req(base, '/api/admin/dados/fotos/finalizar', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({ sessaoId: ini.dados.sessaoId }),
+    });
+    assert.equal(fin.status, 200);
+    assert.equal(fin.dados.novas, 1);
+    assert.equal(fin.dados.substituidas, 1);
+    assert.deepEqual(fin.dados.nao_encontrados, ['SEM_CADASTRO_99']);
+    assert.equal(fin.dados.total_com_foto, 2);
+
+    // Pasta temporária da sessão foi removida imediatamente
+    assert.equal(fs.existsSync(path.join(dir, 'uploads', '.fotos-tmp', ini.dados.sessaoId)), false);
+    // Código inexistente NÃO foi gravado no disco
+    assert.equal(fs.existsSync(path.join(dir, 'uploads', 'img', 'SEM_CADASTRO_99.jpg')), false);
+
+    // /img/P001.jpg agora serve a nova foto com private, no-cache (prioridade sobre site/img/) e invalida o ETag antigo
+    const img1 = await reqBin(base, '/img/P001.jpg', { cookie: ckAdmin, headersExtra: { 'If-None-Match': etag0 } });
+    assert.equal(img1.status, 200);
+    assert.deepEqual(img1.buf, IMG_JPG_1);
+    assert.equal(img1.headers.get('cache-control'), 'private, no-cache');
+    // /img/P002.png serve a foto nova; P003 continuou sem foto (SVG falso bloqueado)
+    const img2 = await reqBin(base, '/img/P002.png', { cookie: ckAdmin });
+    assert.equal(img2.status, 200);
+    assert.deepEqual(img2.buf, IMG_PNG_1);
+    const prodJson = await req(base, '/data/produtos.json', { cookie: ckAdmin });
+    assert.equal(prodJson.dados.produtos.find((x) => x.c === 'P001').i, 'P001.jpg');
+    assert.equal(prodJson.dados.produtos.find((x) => x.c === 'P002').i, 'P002.png');
+    assert.equal(prodJson.dados.produtos.find((x) => x.c === 'P003').i, undefined);
+
+    // 2. Upload posterior de Base de Produtos (XLSX e JSON) preserva fotos enviadas em uploads/img/
+    const xlsxProd = xlsxComAba('PRODUTOS',
+      ['CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
+      [
+        { CODIGO_BAP: 'P001', DESCRICAO: 'PECA UM ATUALIZADA', APLICACAO: 'Gol', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
+        { CODIGO_BAP: 'P002', DESCRICAO: 'PECA DOIS ATUALIZADA', APLICACAO: 'Uno', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
+        { CODIGO_BAP: 'P003', DESCRICAO: 'PECA TRES', APLICACAO: 'Celta', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
+      ],
+    );
+    assert.equal((await req(base, '/api/admin/dados/produtos', {
+      method: 'POST', cookie: ckAdmin, tipo: 'application/octet-stream', body: xlsxProd,
+    })).status, 200);
+    let prodPosUpload = await req(base, '/data/produtos.json', { cookie: ckAdmin });
+    assert.equal(prodPosUpload.dados.produtos.find((x) => x.c === 'P002').i, 'P002.png');
+
+    // Também preserva ao subir Base de Produtos em JSON gerado fora do servidor (sem `i` em P002)
+    assert.equal((await req(base, '/api/admin/dados/produtos', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      body: Buffer.from(JSON.stringify({
+        produtos: [
+          { c: 'P001', d: 'PECA UM JSON', i: 'P001.jpg' },
+          { c: 'P002', d: 'PECA DOIS JSON' },
+          { c: 'P003', d: 'PECA TRES JSON' },
+        ],
+      })),
+    })).status, 200);
+    prodPosUpload = await req(base, '/data/produtos.json', { cookie: ckAdmin });
+    assert.equal(prodPosUpload.dados.produtos.find((x) => x.c === 'P002').i, 'P002.png');
+
+    // 3. Restauração de Fotos desfaz a atualização (P002 perde a foto nova; P001 volta ao original de site/img/)
+    const rest = await req(base, '/api/admin/dados/fotos/restaurar', { method: 'POST', cookie: ckAdmin });
+    assert.equal(rest.status, 200);
+    assert.equal(rest.dados.total_com_foto, 1);
+    const img1Rest = await reqBin(base, '/img/P001.jpg', { cookie: ckAdmin });
+    assert.deepEqual(img1Rest.buf, IMG_ORIG);
+    assert.equal((await reqBin(base, '/img/P002.png', { cookie: ckAdmin })).status, 404);
+
+    // 4. Zip Slip bloqueado no /lote (apaga staging e retorna 400)
+    const iniSlip = await req(base, '/api/admin/dados/fotos/iniciar', { method: 'POST', cookie: ckAdmin });
+    const rSlip = await req(base, '/api/admin/dados/fotos/lote', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({
+        sessaoId: iniSlip.dados.sessaoId,
+        itens: [{ nome: '../../fora/P001.jpg', dados_base64: IMG_JPG_1.toString('base64') }],
+      }),
+    });
+    assert.equal(rSlip.status, 400);
+    assert.equal(fs.existsSync(path.join(dir, 'uploads', '.fotos-tmp', iniSlip.dados.sessaoId)), false);
+
+    // 5. Upload fatiado de .zip bruto em partes (via header E via ?sessao=), sem sessão retorna 404 (nunca 503)
+    const rSemSessao = await reqBin(base, '/api/admin/dados/fotos/parte', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      body: Buffer.from('abc'),
+    });
+    assert.equal(rSemSessao.status, 404);
+
+    // Inclui também entrada gigante (Zip Bomb > 10 MB de zeros comprimidos) que é descartada sem derrubar o servidor
+    const bombaZeros = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(11 * 1024 * 1024, 0)]);
+    const zipBruto = zipar({
+      'PASTA/P003.webp': IMG_WEBP_1,
+      'P002.jpg': bombaZeros,
+      'FALSIFICADO.jpg': IMG_FALSA,
+      'INEXISTENTE.jpg': IMG_JPG_2,
+    });
+    const iniZip = await req(base, '/api/admin/dados/fotos/iniciar', { method: 'POST', cookie: ckAdmin });
+    const meio = Math.floor(zipBruto.length / 2);
+    // 1ª parte via header X-Upload-Sessao; 2ª parte via query ?sessao=
+    const rp1 = await reqBin(base, '/api/admin/dados/fotos/parte', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      headersExtra: { 'X-Upload-Sessao': iniZip.dados.sessaoId },
+      body: zipBruto.subarray(0, meio),
+    });
+    assert.equal(rp1.status, 200);
+    const rp2 = await reqBin(base, `/api/admin/dados/fotos/parte?sessao=${iniZip.dados.sessaoId}`, {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      body: zipBruto.subarray(meio),
+    });
+    assert.equal(rp2.status, 200);
+    const finZip = await req(base, '/api/admin/dados/fotos/finalizar', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({ sessaoId: iniZip.dados.sessaoId }),
+    });
+    assert.equal(finZip.status, 200);
+    assert.equal(finZip.dados.novas, 1);
+    assert.deepEqual(finZip.dados.nao_encontrados, ['INEXISTENTE']);
+    const img3 = await reqBin(base, '/img/P003.webp', { cookie: ckAdmin });
+    assert.equal(img3.status, 200);
+    assert.deepEqual(img3.buf, IMG_WEBP_1);
+    assert.equal((await reqBin(base, '/img/P002.jpg', { cookie: ckAdmin })).status, 404);
+
+    // 6. Zip Slip dentro de .zip bruto fatiado bloqueia fechado com 400 e apaga temporário
+    const zipMal = zipar({ '../escape.jpg': IMG_JPG_1 });
+    const iniMal = await req(base, '/api/admin/dados/fotos/iniciar', { method: 'POST', cookie: ckAdmin });
+    await reqBin(base, '/api/admin/dados/fotos/parte', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      headersExtra: { 'X-Upload-Sessao': iniMal.dados.sessaoId },
+      body: zipMal,
+    });
+    const finMal = await req(base, '/api/admin/dados/fotos/finalizar', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({ sessaoId: iniMal.dados.sessaoId }),
+    });
+    assert.equal(finMal.status, 400);
+    assert.equal(fs.existsSync(path.join(dir, 'uploads', '.fotos-tmp', iniMal.dados.sessaoId)), false);
+
+    // 7. Cancelar sessão limpa temporários sem alterar catálogo
+    const iniCanc = await req(base, '/api/admin/dados/fotos/iniciar', { method: 'POST', cookie: ckAdmin });
+    await req(base, '/api/admin/dados/fotos/lote', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({
+        sessaoId: iniCanc.dados.sessaoId,
+        itens: [{ nome: 'P002.png', dados_base64: IMG_PNG_1.toString('base64') }],
+      }),
+    });
+    const rCanc = await req(base, '/api/admin/dados/fotos/cancelar', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({ sessaoId: iniCanc.dados.sessaoId }),
+    });
+    assert.equal(rCanc.status, 200);
+    assert.equal(fs.existsSync(path.join(dir, 'uploads', '.fotos-tmp', iniCanc.dados.sessaoId)), false);
+    assert.equal((await reqBin(base, '/img/P002.png', { cookie: ckAdmin })).status, 404);
+  } finally {
+    await new Promise((r) => srv.close(r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('T-0058: Falha limpa (HTTP 507) quando disco livre está abaixo da reserva de segurança', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bap-fotos-disco-'));
+  const app = await subir(dir, { limitesUpload: { espacoLivre: () => 5 * 1024 * 1024 } });
+  try {
+    const ckAdmin = await logarAdmin(app.base);
+    const ini = await req(app.base, '/api/admin/dados/fotos/iniciar', { method: 'POST', cookie: ckAdmin });
+    assert.equal(ini.status, 507);
+    assert.match(ini.dados.erro, /Espaço insuficiente/i);
+  } finally {
+    await app.fechar();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
