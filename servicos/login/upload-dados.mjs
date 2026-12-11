@@ -1,17 +1,24 @@
-// Upload e restauração de dados do Catálogo Online pelo Admin (T-0057).
+// Upload e restauração de dados do Catálogo Online pelo Admin (T-0057, T-0058).
 // Node 20+, sem dependências externas.
 // Bases suportadas:
 //   1. estoque   (ESTOQUE_BAP.xlsx) -> validado e aplicado em memória + salvo em PASTA_DADOS/uploads/
 //   2. historico (BASE_CLIENTE.xlsx aba HIST_DETALHADO ou JSON) -> sanitizado sem preço/valor/PII + salvo via lojaHistorico
 //   3. produtos  (BASE_BAP_UNIFICADA_PRODUTOS_BAP.xlsx aba PRODUTOS ou JSON) -> lista branca FICHA + trava dura TRAVA
+//   4. fotos     (FOTOS_PRODUTOS.zip em lotes/partes sem limite artificial) -> magic bytes, anti Zip Slip/Bomb + /uploads/img/
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { lerXlsx, normalizar, textoData } from './estoque.mjs';
 import { gravarAtomico, limparTexto, normCnpj, temCampoProibido, validarPayloadHistorico } from './historico.mjs';
 
 export const UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
-export const BASES_UPLOAD = new Set(['estoque', 'historico', 'produtos']);
+export const FOTOS_LOTE_MAX_BYTES = 16 * 1024 * 1024;
+export const FOTOS_IMAGEM_MAX_BYTES = 10 * 1024 * 1024;
+export const FOTOS_LOTE_MAX_ITENS = 200;
+export const DISCO_RESERVA_MIN_BYTES = 20 * 1024 * 1024;
+export const BASES_UPLOAD = new Set(['estoque', 'historico', 'produtos', 'fotos']);
 
 const MARCAS_PROPRIAS = new Set(['BAP', 'BAP PN_2', 'BAPTA PN']);
 const FORNECEDORES = ['SUNRISE'];
@@ -389,12 +396,19 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     try { parsed = JSON.parse(buf.toString('utf8')); } catch { return { ok: false, erro: 'Arquivo JSON inválido.' }; }
     const verif = validarJsonProdutosSeguro(parsed);
     if (!verif.ok) return verif;
+    const produtosJson = limites.fotosUploads instanceof Map && limites.fotosUploads.size > 0
+      ? parsed.produtos.map((p) => {
+          const cod = typeof p?.c === 'string' ? p.c.trim().toUpperCase() : '';
+          const fotoUp = limites.fotosUploads.get(cod);
+          return fotoUp ? { ...p, i: fotoUp } : p;
+        })
+      : parsed.produtos;
     const sanitizado = {
       gerado_em: new Date().toISOString(),
       fonte: typeof parsed.fonte === 'string' && parsed.fonte.trim() ? parsed.fonte.trim() : 'upload-admin',
-      total: parsed.produtos.length,
+      total: produtosJson.length,
       ...(parsed.sc && typeof parsed.sc === 'object' ? { sc: parsed.sc } : (baseAtual?.sc ? { sc: baseAtual.sc } : {})),
-      produtos: parsed.produtos,
+      produtos: produtosJson,
     };
     return validarJsonProdutosSeguro(sanitizado);
   }
@@ -478,6 +492,9 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
       if (Array.isArray(prev.ss) && prev.ss.length) item.ss = prev.ss;
       if (Array.isArray(prev.an) && prev.an.length) item.an = prev.an;
     }
+    if (limites.fotosUploads instanceof Map && limites.fotosUploads.has(codigo)) {
+      item.i = limites.fotosUploads.get(codigo);
+    }
     produtos.push(item);
   }
 
@@ -493,6 +510,231 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     produtos,
   };
   return validarJsonProdutosSeguro(dados);
+}
+
+// ===== T-0058 · Fotos dos produtos (.zip sem limite artificial) =====
+const RE_CODIGO_FOTO = /^[A-Z0-9][A-Z0-9._-]{0,63}$/;
+const RE_ARQ_FOTO_SERVIR = /^\/img\/([A-Za-z0-9][A-Za-z0-9._-]{0,70})$/;
+const RE_SESSAO_FOTOS = /^[a-f0-9]{24}$/;
+const EXTS_IMAGEM = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const EXTS_SERVIR = new Set(['.jpg', '.png', '.webp']);
+const META_LIXO_ZIP = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
+const MSG_ZIP_INVALIDO = 'Arquivo .zip inválido ou corrompido.';
+const MSG_ZIP_CAMINHO_INVALIDO = 'Arquivo .zip bloqueado: caminho inválido.';
+const MSG_DISCO_CHEIO = 'Espaço insuficiente no disco para enviar as fotos.';
+const MSG_SESSAO_FOTOS = 'Sessão de envio de fotos não encontrada ou expirada.';
+const contarComFoto = (lista) => lista.reduce((acc, p) => acc + (typeof p?.i === 'string' && p.i.trim() ? 1 : 0), 0);
+
+// Confere magic bytes reais (nunca confia na extensão informada pelo cliente).
+export function detectarTipoImagem(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: '.jpg', mime: 'image/jpeg' };
+  }
+  if (
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+    buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+  ) {
+    return { ext: '.png', mime: 'image/png' };
+  }
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    return { ext: '.webp', mime: 'image/webp' };
+  }
+  return null;
+}
+
+// Proteção anti Zip Slip + extração do código BAP (aceita fotos dentro de subpastas normais).
+export function analisarNomeFoto(nomeBruto) {
+  if (typeof nomeBruto !== 'string' || !nomeBruto || nomeBruto.includes('\0')) {
+    return { acao: 'zip_slip' };
+  }
+  if (nomeBruto.startsWith('/') || nomeBruto.startsWith('\\') || /^[a-zA-Z]:/.test(nomeBruto)) {
+    return { acao: 'zip_slip' };
+  }
+  const partes = nomeBruto.split(/[\\/]+/);
+  if (partes.some((p) => p === '..')) {
+    return { acao: 'zip_slip' };
+  }
+  if (nomeBruto.endsWith('/') || nomeBruto.endsWith('\\')) {
+    return { acao: 'ignorar' };
+  }
+  if (partes.some((p) => p.toUpperCase() === '__MACOSX')) {
+    return { acao: 'ignorar' };
+  }
+  const base = (partes[partes.length - 1] || '').trim();
+  if (!base || base.startsWith('._') || META_LIXO_ZIP.has(base.toLowerCase())) {
+    return { acao: 'ignorar' };
+  }
+  const ext = path.extname(base).toLowerCase();
+  if (!EXTS_IMAGEM.has(ext)) {
+    return { acao: 'ignorar' };
+  }
+  const semExt = base.slice(0, base.length - ext.length).trim().toUpperCase();
+  if (!RE_CODIGO_FOTO.test(semExt)) {
+    return { acao: 'invalido' };
+  }
+  return { acao: 'foto', codigo: semExt, basename: base };
+}
+
+async function lerFaixaArquivo(fh, pos, len) {
+  const buf = Buffer.allocUnsafe(len);
+  let lidos = 0;
+  while (lidos < len) {
+    const r = await fh.read(buf, lidos, len - lidos, pos + lidos);
+    if (r.bytesRead <= 0) break;
+    lidos += r.bytesRead;
+  }
+  return lidos === len ? buf : buf.subarray(0, lidos);
+}
+
+// Leitor ZIP streaming (ZIP padrão + ZIP64): lê EOCD e Central Directory sem carregar o ZIP inteiro na RAM,
+// descomprime 1 imagem por vez com proteção contra Zip Slip e Zip Bomb.
+export async function extrairFotosDoZipStream(arquivoZip, aoFoto, opcoes = {}) {
+  const maxImagem = opcoes.maxImagemBytes ?? FOTOS_IMAGEM_MAX_BYTES;
+  const maxCentralDir = opcoes.maxCentralDirBytes ?? 32 * 1024 * 1024;
+  const fh = await fsp.open(arquivoZip, 'r');
+  try {
+    const st = await fh.stat();
+    const tamArq = st.size;
+    if (tamArq < 22) return { ok: false, erro: MSG_ZIP_INVALIDO };
+
+    const tamCauda = Math.min(tamArq, 65557);
+    const posCauda = tamArq - tamCauda;
+    const cauda = await lerFaixaArquivo(fh, posCauda, tamCauda);
+
+    let eocdPos = -1;
+    for (let i = cauda.length - 22; i >= 0; i--) {
+      if (cauda.readUInt32LE(i) === 0x06054b50) {
+        const tamCom = cauda.readUInt16LE(i + 20);
+        if (i + 22 + tamCom === cauda.length) { eocdPos = i; break; }
+      }
+    }
+    if (eocdPos < 0) return { ok: false, erro: MSG_ZIP_INVALIDO };
+
+    let totalEntradas = cauda.readUInt16LE(eocdPos + 10);
+    let cdTam = cauda.readUInt32LE(eocdPos + 12);
+    let cdOff = cauda.readUInt32LE(eocdPos + 16);
+
+    // Suporte a ZIP64 (> 4 GB ou > 65.535 arquivos)
+    if (totalEntradas === 0xffff || cdTam === 0xffffffff || cdOff === 0xffffffff) {
+      const locRel = eocdPos - 20;
+      if (locRel < 0 || cauda.readUInt32LE(locRel) !== 0x07064b50) {
+        return { ok: false, erro: MSG_ZIP_INVALIDO };
+      }
+      const z64Off = Number(cauda.readBigUInt64LE(locRel + 8));
+      if (!Number.isSafeInteger(z64Off) || z64Off < 0 || z64Off + 56 > tamArq) {
+        return { ok: false, erro: MSG_ZIP_INVALIDO };
+      }
+      const z64 = await lerFaixaArquivo(fh, z64Off, 56);
+      if (z64.length < 56 || z64.readUInt32LE(0) !== 0x06064b50) {
+        return { ok: false, erro: MSG_ZIP_INVALIDO };
+      }
+      totalEntradas = Number(z64.readBigUInt64LE(32));
+      cdTam = Number(z64.readBigUInt64LE(40));
+      cdOff = Number(z64.readBigUInt64LE(48));
+    }
+
+    if (
+      !Number.isSafeInteger(cdOff) || !Number.isSafeInteger(cdTam) ||
+      cdOff < 0 || cdTam <= 0 || cdTam > maxCentralDir || cdOff + cdTam > tamArq
+    ) {
+      return { ok: false, erro: MSG_ZIP_INVALIDO };
+    }
+
+    const cd = await lerFaixaArquivo(fh, cdOff, cdTam);
+    let ptr = 0;
+    let processadas = 0;
+    let ignoradas = 0;
+
+    while (ptr + 46 <= cd.length && processadas < totalEntradas) {
+      if (cd.readUInt32LE(ptr) !== 0x02014b50) {
+        return { ok: false, erro: MSG_ZIP_INVALIDO };
+      }
+      const metodo = cd.readUInt16LE(ptr + 10);
+      let tamComp = cd.readUInt32LE(ptr + 20);
+      let tamReal = cd.readUInt32LE(ptr + 24);
+      const tamNome = cd.readUInt16LE(ptr + 28);
+      const tamExtra = cd.readUInt16LE(ptr + 30);
+      const tamCom = cd.readUInt16LE(ptr + 32);
+      let offLocal = cd.readUInt32LE(ptr + 42);
+
+      const fimEntrada = ptr + 46 + tamNome + tamExtra + tamCom;
+      if (fimEntrada > cd.length) return { ok: false, erro: MSG_ZIP_INVALIDO };
+
+      const nome = cd.subarray(ptr + 46, ptr + 46 + tamNome).toString('utf8');
+
+      // Campos ZIP64 por entrada
+      if (tamReal === 0xffffffff || tamComp === 0xffffffff || offLocal === 0xffffffff) {
+        let ep = ptr + 46 + tamNome;
+        const epFim = ep + tamExtra;
+        while (ep + 4 <= epFim) {
+          const hid = cd.readUInt16LE(ep);
+          const hsz = cd.readUInt16LE(ep + 2);
+          if (ep + 4 + hsz > epFim) break;
+          if (hid === 0x0001) {
+            let zp = ep + 4;
+            if (tamReal === 0xffffffff && zp + 8 <= ep + 4 + hsz) { tamReal = Number(cd.readBigUInt64LE(zp)); zp += 8; }
+            if (tamComp === 0xffffffff && zp + 8 <= ep + 4 + hsz) { tamComp = Number(cd.readBigUInt64LE(zp)); zp += 8; }
+            if (offLocal === 0xffffffff && zp + 8 <= ep + 4 + hsz) { offLocal = Number(cd.readBigUInt64LE(zp)); zp += 8; }
+            break;
+          }
+          ep += 4 + hsz;
+        }
+      }
+
+      ptr = fimEntrada;
+      processadas++;
+
+      const analise = analisarNomeFoto(nome);
+      if (analise.acao === 'zip_slip') {
+        return { ok: false, erro: MSG_ZIP_CAMINHO_INVALIDO };
+      }
+      if (analise.acao !== 'foto') {
+        ignoradas++;
+        continue;
+      }
+      if (metodo !== 0 && metodo !== 8) {
+        ignoradas++;
+        continue;
+      }
+      if (tamReal > maxImagem || tamComp > maxImagem * 2 || offLocal + 30 > tamArq) {
+        ignoradas++;
+        continue;
+      }
+
+      const lfh = await lerFaixaArquivo(fh, offLocal, 30);
+      if (lfh.length < 30 || lfh.readUInt32LE(0) !== 0x04034b50) {
+        return { ok: false, erro: MSG_ZIP_INVALIDO };
+      }
+      const lfhNome = lfh.readUInt16LE(26);
+      const lfhExtra = lfh.readUInt16LE(28);
+      const offDados = offLocal + 30 + lfhNome + lfhExtra;
+      if (offDados + tamComp > tamArq) {
+        return { ok: false, erro: MSG_ZIP_INVALIDO };
+      }
+
+      const compBuf = await lerFaixaArquivo(fh, offDados, tamComp);
+      let imgBuf;
+      try {
+        imgBuf = metodo === 0
+          ? compBuf
+          : zlib.inflateRawSync(compBuf, { maxOutputLength: maxImagem + 1 });
+      } catch {
+        ignoradas++;
+        continue;
+      }
+      if (imgBuf.length > maxImagem) {
+        ignoradas++;
+        continue;
+      }
+      const rFoto = await aoFoto({ nome, codigo: analise.codigo, buf: imgBuf });
+      if (rFoto && rFoto.parar) return rFoto;
+    }
+
+    return { ok: true, ignoradas };
+  } finally {
+    await fh.close();
+  }
 }
 
 async function gravarBinarioAtomico(arq, buf) {
@@ -531,6 +773,10 @@ export function criarGestorUploads({
   limites = {},
 }) {
   const pastaUploads = path.join(pastaDados, 'uploads');
+  const pastaFotos = path.join(pastaUploads, 'img');
+  const pastaFotosTmp = path.join(pastaUploads, '.fotos-tmp');
+  const pastaFotosAnt = path.join(pastaUploads, '.fotos-anterior');
+  const arqFotosSnap = path.join(pastaFotosAnt, 'snapshot.json');
   const arqMeta = path.join(pastaUploads, 'meta.json');
   const arqEstoque = path.join(pastaUploads, 'ESTOQUE_BAP.xlsx');
   const arqEstoqueAnt = path.join(pastaUploads, 'ESTOQUE_BAP.xlsx.anterior');
@@ -539,7 +785,7 @@ export function criarGestorUploads({
   const arqProdutos = path.join(pastaUploads, 'produtos.json');
   const arqProdutosAnt = path.join(pastaUploads, 'produtos.json.anterior');
 
-  let meta = { estoque: {}, historico: {}, produtos: {} };
+  let meta = { estoque: {}, historico: {}, produtos: {}, fotos: {} };
   try {
     const lido = JSON.parse(fs.readFileSync(arqMeta, 'utf8'));
     if (lido && typeof lido === 'object') {
@@ -547,15 +793,98 @@ export function criarGestorUploads({
         estoque: lido.estoque && typeof lido.estoque === 'object' ? lido.estoque : {},
         historico: lido.historico && typeof lido.historico === 'object' ? lido.historico : {},
         produtos: lido.produtos && typeof lido.produtos === 'object' ? lido.produtos : {},
+        fotos: lido.fotos && typeof lido.fotos === 'object' ? lido.fotos : {},
       };
     }
   } catch { /* sem meta ainda */ }
 
   let fila = Promise.resolve();
   const emFila = (fn) => { const r = fila.then(fn, fn); fila = r.catch(() => {}); return r; };
+  const sessoesFotos = new Map();
+  const SESSAO_FOTOS_TTL_MS = 2 * 60 * 60 * 1000;
+  const reservaDiscoBytes = limites.reservaDiscoBytes ?? DISCO_RESERVA_MIN_BYTES;
 
   async function garantirPasta() {
     await fsp.mkdir(pastaUploads, { recursive: true, mode: 0o700 });
+  }
+
+  async function garantirPastaFotos() {
+    await garantirPasta();
+    await fsp.mkdir(pastaFotos, { recursive: true, mode: 0o700 });
+  }
+
+  async function espacoLivreDisco() {
+    if (typeof limites.espacoLivre === 'function') {
+      return Number(await limites.espacoLivre());
+    }
+    try {
+      await garantirPasta();
+      const s = await fsp.statfs(pastaUploads);
+      return Number(s.bavail) * Number(s.bsize);
+    } catch {
+      return Number.POSITIVE_INFINITY;
+    }
+  }
+
+  async function temEspacoDisco(bytesAdicionais = 0) {
+    const livre = await espacoLivreDisco();
+    return { ok: livre >= (bytesAdicionais + reservaDiscoBytes), livre };
+  }
+
+  async function faxinaSessoesFotos() {
+    const limiteTs = agora() - SESSAO_FOTOS_TTL_MS;
+    for (const [id, s] of sessoesFotos.entries()) {
+      if (s.atualizadaEm < limiteTs) {
+        sessoesFotos.delete(id);
+        await fsp.rm(s.pasta, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+    try {
+      const entradas = await fsp.readdir(pastaFotosTmp);
+      for (const nome of entradas) {
+        if (sessoesFotos.has(nome)) continue;
+        const p = path.join(pastaFotosTmp, nome);
+        const st = await fsp.stat(p).catch(() => null);
+        if (st && st.mtimeMs < limiteTs) {
+          await fsp.rm(p, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    } catch { /* pasta ainda não existe */ }
+  }
+
+  async function listarFotosUploads() {
+    const mapa = new Map();
+    try {
+      const arqs = await fsp.readdir(pastaFotos);
+      for (const nome of arqs) {
+        const ext = path.extname(nome).toLowerCase();
+        if (!EXTS_SERVIR.has(ext)) continue;
+        const cod = nome.slice(0, nome.length - ext.length).toUpperCase();
+        if (RE_CODIGO_FOTO.test(cod)) mapa.set(cod, nome);
+      }
+    } catch { /* sem uploads de fotos ainda */ }
+    return mapa;
+  }
+
+  async function acharFotoEnviada(logico) {
+    const m = RE_ARQ_FOTO_SERVIR.exec(logico || '');
+    if (!m) return null;
+    const nome = m[1];
+    if (nome.includes('..')) return null;
+    const ext = path.extname(nome).toLowerCase();
+    if (!EXTS_SERVIR.has(ext)) return null;
+    let pastaReal;
+    try { pastaReal = await fsp.realpath(pastaFotos); } catch { return null; }
+    const alvo = path.join(pastaReal, nome);
+    if (!alvo.startsWith(pastaReal + path.sep)) return null;
+    try {
+      const real = await fsp.realpath(alvo);
+      const st = await fsp.stat(real);
+      if (real !== alvo || !st.isFile()) return null;
+      return { arquivo: real, st, ext };
+    } catch {
+      return null;
+    }
   }
 
   async function salvarMeta() {
@@ -580,9 +909,12 @@ export function criarGestorUploads({
     const posEst = estoque.posicao ? estoque.posicao() : null;
     const hist = lojaHistorico.metadados();
     const prod = await lerProdutosAtual();
+    const listaProd = Array.isArray(prod?.produtos) ? prod.produtos : [];
+    const comFoto = contarComFoto(listaProd);
     const temAntEst = fs.existsSync(arqEstoqueAnt);
     const temAntHist = fs.existsSync(arqHistoricoAnt);
     const temAntProd = fs.existsSync(arqProdutosAnt);
+    const temAntFotos = fs.existsSync(arqFotosSnap);
 
     return {
       estoque: {
@@ -608,13 +940,24 @@ export function criarGestorUploads({
         } : null,
       },
       produtos: {
-        disponivel: Boolean(prod && Array.isArray(prod.produtos) && prod.produtos.length > 0),
+        disponivel: listaProd.length > 0,
         atualizado_em: meta.produtos.atualizado_em || prod?.gerado_em || null,
-        total: Array.isArray(prod?.produtos) ? prod.produtos.length : 0,
+        total: listaProd.length,
         responsavel: meta.produtos.responsavel || null,
         anterior: temAntProd ? {
           salva_em: meta.produtos.anterior_salva_em || null,
           responsavel: meta.produtos.anterior_responsavel || 'Administrador',
+        } : null,
+      },
+      fotos: {
+        disponivel: comFoto > 0,
+        atualizado_em: meta.fotos.atualizado_em || prod?.gerado_em || null,
+        com_foto: comFoto,
+        total_produtos: listaProd.length,
+        responsavel: meta.fotos.responsavel || null,
+        anterior: temAntFotos ? {
+          salva_em: meta.fotos.anterior_salva_em || null,
+          responsavel: meta.fotos.anterior_responsavel || 'Administrador',
         } : null,
       },
     };
@@ -691,7 +1034,8 @@ export function criarGestorUploads({
   async function enviarProdutos(buf, { responsavel = 'Administrador' } = {}) {
     return emFila(async () => {
       const atual = await lerProdutosAtual();
-      const res = processarProdutosUpload(buf, atual, limites);
+      const fotosUploads = await listarFotosUploads();
+      const res = processarProdutosUpload(buf, atual, { ...limites, fotosUploads });
       if (!res.ok) return { ok: false, status: 400, erro: res.erro };
       await garantirPasta();
       const origemAnt = arquivoProdutosAtivo();
@@ -707,6 +1051,316 @@ export function criarGestorUploads({
       onProdutosMudou();
       log(`upload produtos ok ${res.dados.total} itens`);
       return { ok: true, status: 200, total: res.dados.total };
+    });
+  }
+
+  async function iniciarUploadFotos({ responsavel = 'Administrador' } = {}) {
+    await faxinaSessoesFotos();
+    const disco = await temEspacoDisco(0);
+    if (!disco.ok) {
+      return { ok: false, status: 507, erro: MSG_DISCO_CHEIO };
+    }
+    const atual = await lerProdutosAtual();
+    const listaProd = Array.isArray(atual?.produtos) ? atual.produtos : [];
+    if (listaProd.length === 0) {
+      return { ok: false, status: 400, erro: 'Base de Produtos vazia. Carregue os produtos antes das fotos.' };
+    }
+    const codigosAtivos = new Set();
+    for (const p of listaProd) {
+      if (p && typeof p.c === 'string' && p.c.trim()) codigosAtivos.add(p.c.trim().toUpperCase());
+    }
+    const sessaoId = crypto.randomBytes(12).toString('hex');
+    const pasta = path.join(pastaFotosTmp, sessaoId);
+    const pastaImg = path.join(pasta, 'img');
+    await fsp.mkdir(pastaImg, { recursive: true, mode: 0o700 });
+    const ts = agora();
+    sessoesFotos.set(sessaoId, {
+      id: sessaoId,
+      pasta,
+      pastaImg,
+      arqZip: path.join(pasta, 'upload.zip'),
+      temZip: false,
+      bytesZip: 0,
+      responsavel,
+      criadaEm: ts,
+      atualizadaEm: ts,
+      codigosAtivos,
+      staged: new Map(),
+      naoEncontrados: new Set(),
+      ignorados: 0,
+    });
+    return {
+      ok: true,
+      status: 200,
+      sessaoId,
+      total_produtos: codigosAtivos.size,
+      espaco_livre_bytes: Number.isFinite(disco.livre) ? disco.livre : null,
+    };
+  }
+
+  function obterSessaoFotos(sessaoId) {
+    if (typeof sessaoId !== 'string' || !RE_SESSAO_FOTOS.test(sessaoId)) return null;
+    return sessoesFotos.get(sessaoId) || null;
+  }
+
+  async function limparSessaoFotos(sessaoId) {
+    const s = sessoesFotos.get(sessaoId);
+    sessoesFotos.delete(sessaoId);
+    if (s) {
+      await fsp.rm(s.pasta, { recursive: true, force: true }).catch(() => {});
+    } else if (typeof sessaoId === 'string' && RE_SESSAO_FOTOS.test(sessaoId)) {
+      await fsp.rm(path.join(pastaFotosTmp, sessaoId), { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
+  async function registrarImagemNaSessao(sessao, { nome, buf }) {
+    const analise = analisarNomeFoto(nome);
+    if (analise.acao === 'zip_slip') {
+      return { ok: false, status: 400, erro: MSG_ZIP_CAMINHO_INVALIDO };
+    }
+    if (analise.acao !== 'foto') {
+      sessao.ignorados++;
+      return { ok: true, acao: 'ignorado' };
+    }
+    if (!Buffer.isBuffer(buf) || buf.length < 12 || buf.length > FOTOS_IMAGEM_MAX_BYTES) {
+      sessao.ignorados++;
+      return { ok: true, acao: 'ignorado' };
+    }
+    const tipo = detectarTipoImagem(buf);
+    if (!tipo) {
+      sessao.ignorados++;
+      return { ok: true, acao: 'ignorado' };
+    }
+    if (!sessao.codigosAtivos.has(analise.codigo)) {
+      sessao.naoEncontrados.add(analise.codigo);
+      return { ok: true, acao: 'nao_encontrado' };
+    }
+    const disco = await temEspacoDisco(buf.length);
+    if (!disco.ok) {
+      return { ok: false, status: 507, erro: MSG_DISCO_CHEIO };
+    }
+    const arqNome = `${analise.codigo}${tipo.ext}`;
+    const destino = path.join(sessao.pastaImg, arqNome);
+    // Se já havia uma foto do mesmo código no mesmo envio com outra extensão, remove a antiga no staging
+    const prev = sessao.staged.get(analise.codigo);
+    if (prev && prev.arquivo !== arqNome) {
+      await fsp.rm(path.join(sessao.pastaImg, prev.arquivo), { force: true }).catch(() => {});
+    }
+    await gravarBinarioAtomico(destino, buf);
+    sessao.staged.set(analise.codigo, { codigo: analise.codigo, arquivo: arqNome, tamanho: buf.length });
+    return { ok: true, acao: 'staged' };
+  }
+
+  const nomeArquivoSeguro = (n) => typeof n === 'string' && n.length > 0 && !n.includes('..') && !n.includes('/') && !n.includes('\\') && !n.includes('\0');
+
+  async function enviarLoteFotos(sessaoId, itens) {
+    const sessao = obterSessaoFotos(sessaoId);
+    if (!sessao) return { ok: false, status: 404, erro: MSG_SESSAO_FOTOS };
+    if (sessao.finalizando) return { ok: false, status: 409, erro: 'Envio de fotos já está em finalização.' };
+    if (!Array.isArray(itens) || itens.length === 0 || itens.length > FOTOS_LOTE_MAX_ITENS) {
+      return { ok: false, status: 400, erro: 'Lote de fotos inválido.' };
+    }
+    sessao.atualizadaEm = agora();
+    let aceitas = 0;
+    for (const it of itens) {
+      if (!it || typeof it.nome !== 'string' || typeof it.dados_base64 !== 'string') {
+        sessao.ignorados++;
+        continue;
+      }
+      const buf = Buffer.from(it.dados_base64, 'base64');
+      const r = await registrarImagemNaSessao(sessao, { nome: it.nome, buf });
+      if (!r.ok) {
+        await limparSessaoFotos(sessaoId);
+        return r;
+      }
+      if (r.acao === 'staged') aceitas++;
+    }
+    return {
+      ok: true,
+      status: 200,
+      aceitas,
+      staged: sessao.staged.size,
+      nao_encontrados: sessao.naoEncontrados.size,
+      ignorados: sessao.ignorados,
+    };
+  }
+
+  async function enviarParteZipFotos(sessaoId, chunkBuf) {
+    const sessao = obterSessaoFotos(sessaoId);
+    if (!sessao) return { ok: false, status: 404, erro: MSG_SESSAO_FOTOS };
+    if (sessao.finalizando) return { ok: false, status: 409, erro: 'Envio de fotos já está em finalização.' };
+    if (!Buffer.isBuffer(chunkBuf) || chunkBuf.length === 0) {
+      return { ok: false, status: 400, erro: 'Parte do arquivo .zip vazia.' };
+    }
+    const disco = await temEspacoDisco(chunkBuf.length);
+    if (!disco.ok) {
+      await limparSessaoFotos(sessaoId);
+      return { ok: false, status: 507, erro: MSG_DISCO_CHEIO };
+    }
+    sessao.atualizadaEm = agora();
+    await fsp.appendFile(sessao.arqZip, chunkBuf, { mode: 0o600 });
+    sessao.temZip = true;
+    sessao.bytesZip += chunkBuf.length;
+    return { ok: true, status: 200, bytes_recebidos: sessao.bytesZip };
+  }
+
+  async function cancelarUploadFotos(sessaoId) {
+    const sessao = obterSessaoFotos(sessaoId);
+    if (sessao && sessao.finalizando) {
+      return { ok: false, status: 409, erro: 'Envio de fotos já está em finalização.' };
+    }
+    await limparSessaoFotos(sessaoId);
+    return { ok: true, status: 200, cancelado: true };
+  }
+
+  async function finalizarUploadFotos(sessaoId, { responsavel = 'Administrador' } = {}) {
+    const sessaoIni = obterSessaoFotos(sessaoId);
+    if (!sessaoIni) return { ok: false, status: 404, erro: MSG_SESSAO_FOTOS };
+    if (sessaoIni.finalizando) return { ok: false, status: 409, erro: 'Envio de fotos já está em finalização.' };
+    sessaoIni.finalizando = true;
+
+    return emFila(async () => {
+      const sessao = obterSessaoFotos(sessaoId);
+      if (!sessao) return { ok: false, status: 404, erro: MSG_SESSAO_FOTOS };
+      let pastaSnapNovo = null;
+      let snapPromovido = false;
+      try {
+        // Caso a sessão tenha usado upload fatiado do .zip bruto, descompacta entrada por entrada com streaming
+        if (sessao.temZip) {
+          let falhaStream = null;
+          const rZip = await extrairFotosDoZipStream(sessao.arqZip, async ({ nome, buf }) => {
+            const r = await registrarImagemNaSessao(sessao, { nome, buf });
+            if (!r.ok) {
+              falhaStream = r;
+              return { parar: true, ...r };
+            }
+            return null;
+          });
+          await fsp.rm(sessao.arqZip, { force: true }).catch(() => {});
+          if (falhaStream) return falhaStream;
+          if (!rZip.ok) return { ok: false, status: 400, erro: rZip.erro };
+          sessao.ignorados += rZip.ignoradas || 0;
+        }
+
+        const atual = await lerProdutosAtual();
+        if (!atual || !Array.isArray(atual.produtos) || atual.produtos.length === 0) {
+          return { ok: false, status: 400, erro: 'Base de Produtos vazia.' };
+        }
+        const naoEncontrados = [...sessao.naoEncontrados].sort();
+        const totalProdutos = atual.produtos.length;
+
+        if (sessao.staged.size === 0) {
+          const comFoto = contarComFoto(atual.produtos);
+          return {
+            ok: true,
+            status: 200,
+            novas: 0,
+            substituidas: 0,
+            nao_encontrados: naoEncontrados,
+            ignorados: sessao.ignorados,
+            total_com_foto: comFoto,
+            total_produtos: totalProdutos,
+          };
+        }
+
+        await garantirPastaFotos();
+        pastaSnapNovo = path.join(pastaUploads, `.fotos-anterior-novo-${process.pid}-${Date.now()}`);
+        const pastaSnapImg = path.join(pastaSnapNovo, 'img');
+        await fsp.mkdir(pastaSnapImg, { recursive: true, mode: 0o700 });
+
+        let novas = 0;
+        let substituidas = 0;
+        const itensSnapshot = [];
+        const novosProdutos = atual.produtos.map((p) => {
+          const cod = typeof p?.c === 'string' ? p.c.trim().toUpperCase() : '';
+          const staged = sessao.staged.get(cod);
+          if (!staged) return p;
+          const antI = typeof p.i === 'string' && p.i.trim() ? p.i.trim() : null;
+          if (antI) substituidas++;
+          else novas++;
+          itensSnapshot.push({ codigo: cod, anterior_i: antI, novo_i: staged.arquivo, tinha_upload_anterior: false });
+          return { ...p, i: staged.arquivo };
+        });
+
+        const novoDados = {
+          ...atual,
+          gerado_em: new Date(agora()).toISOString(),
+          total: novosProdutos.length,
+          produtos: novosProdutos,
+        };
+        const verif = validarJsonProdutosSeguro(novoDados);
+        if (!verif.ok) return { ok: false, status: 400, erro: verif.erro };
+
+        // Calcula espaço necessário para backup das fotos sobrescritas antes de gravar
+        let bytesBackup = 0;
+        const backupsPendentes = [];
+        for (const it of itensSnapshot) {
+          if (nomeArquivoSeguro(it.anterior_i)) {
+            const origAnt = path.join(pastaFotos, it.anterior_i);
+            const stAnt = await fsp.stat(origAnt).catch(() => null);
+            if (stAnt && stAnt.isFile()) {
+              bytesBackup += stAnt.size;
+              backupsPendentes.push({ it, origAnt });
+            }
+          }
+        }
+        if (bytesBackup > 0) {
+          const disco = await temEspacoDisco(bytesBackup);
+          if (!disco.ok) return { ok: false, status: 507, erro: MSG_DISCO_CHEIO };
+        }
+        for (const { it, origAnt } of backupsPendentes) {
+          await copiarBackupAtomico(origAnt, path.join(pastaSnapImg, it.anterior_i));
+          it.tinha_upload_anterior = true;
+        }
+        await gravarAtomico(
+          path.join(pastaSnapNovo, 'snapshot.json'),
+          JSON.stringify({ versao: 1, itens: itensSnapshot }, null, 2) + '\n',
+        );
+
+        // Move fotos validadas do staging para PASTA_DADOS/uploads/img/
+        for (const it of itensSnapshot) {
+          const origem = path.join(sessao.pastaImg, it.novo_i);
+          const destino = path.join(pastaFotos, it.novo_i);
+          if (nomeArquivoSeguro(it.anterior_i) && it.anterior_i !== it.novo_i) {
+            await fsp.rm(path.join(pastaFotos, it.anterior_i), { force: true }).catch(() => {});
+          }
+          await fsp.rename(origem, destino);
+        }
+
+        // Substitui snapshot anterior atomicamente
+        await fsp.rm(pastaFotosAnt, { recursive: true, force: true }).catch(() => {});
+        await fsp.rename(pastaSnapNovo, pastaFotosAnt);
+        snapPromovido = true;
+
+        // Grava produtos.json atualizado com os novos campos `i`
+        await gravarAtomico(arqProdutos, JSON.stringify(verif.dados));
+        const antesEm = meta.fotos.atualizado_em || atual.gerado_em || new Date(agora()).toISOString();
+        const antesResp = meta.fotos.responsavel || responsavel;
+        meta.fotos.anterior_salva_em = antesEm;
+        meta.fotos.anterior_responsavel = antesResp;
+        meta.fotos.atualizado_em = new Date(agora()).toISOString();
+        meta.fotos.responsavel = responsavel;
+        await salvarMeta();
+        onProdutosMudou();
+
+        const totalComFoto = contarComFoto(novosProdutos);
+        log(`upload fotos ok ${novas} novas ${substituidas} substituidas`);
+        return {
+          ok: true,
+          status: 200,
+          novas,
+          substituidas,
+          nao_encontrados: naoEncontrados,
+          ignorados: sessao.ignorados,
+          total_com_foto: totalComFoto,
+          total_produtos: totalProdutos,
+        };
+      } finally {
+        if (pastaSnapNovo && !snapPromovido) {
+          await fsp.rm(pastaSnapNovo, { recursive: true, force: true }).catch(() => {});
+        }
+        await limparSessaoFotos(sessaoId);
+      }
     });
   }
 
@@ -772,6 +1426,61 @@ export function criarGestorUploads({
         log('restaurar produtos ok');
         return { ok: true, status: 200, base };
       }
+      if (base === 'fotos') {
+        if (!fs.existsSync(arqFotosSnap)) return { ok: false, status: 404, erro: 'Nenhuma versão anterior de Fotos dos produtos.' };
+        let snap;
+        try { snap = JSON.parse(await fsp.readFile(arqFotosSnap, 'utf8')); } catch { return { ok: false, status: 400, erro: 'Versão anterior de Fotos inválida.' }; }
+        if (!snap || !Array.isArray(snap.itens)) return { ok: false, status: 400, erro: 'Versão anterior de Fotos inválida.' };
+        const atual = await lerProdutosAtual();
+        if (!atual || !Array.isArray(atual.produtos)) return { ok: false, status: 400, erro: 'Base de Produtos indisponível.' };
+
+        const mapaSnap = new Map();
+        for (const it of snap.itens) {
+          if (it && typeof it.codigo === 'string') mapaSnap.set(it.codigo.toUpperCase(), it);
+        }
+        const produtosRestaurados = atual.produtos.map((p) => {
+          const cod = typeof p?.c === 'string' ? p.c.trim().toUpperCase() : '';
+          const it = mapaSnap.get(cod);
+          if (!it) return p;
+          const copia = { ...p };
+          if (typeof it.anterior_i === 'string' && it.anterior_i.trim()) copia.i = it.anterior_i.trim();
+          else delete copia.i;
+          return copia;
+        });
+
+        const novoDados = {
+          ...atual,
+          gerado_em: new Date(agora()).toISOString(),
+          total: produtosRestaurados.length,
+          produtos: produtosRestaurados,
+        };
+        const verif = validarJsonProdutosSeguro(novoDados);
+        if (!verif.ok) return { ok: false, status: 400, erro: verif.erro };
+
+        await garantirPastaFotos();
+        for (const it of snap.itens) {
+          if (it.novo_i && typeof it.novo_i === 'string' && !it.novo_i.includes('..') && !it.novo_i.includes('/')) {
+            await fsp.rm(path.join(pastaFotos, it.novo_i), { force: true }).catch(() => {});
+          }
+          if (it.tinha_upload_anterior && it.anterior_i && !it.anterior_i.includes('..') && !it.anterior_i.includes('/')) {
+            const origSnap = path.join(pastaFotosAnt, 'img', it.anterior_i);
+            if (fs.existsSync(origSnap)) {
+              await copiarBackupAtomico(origSnap, path.join(pastaFotos, it.anterior_i));
+            }
+          }
+        }
+        await gravarAtomico(arqProdutos, JSON.stringify(verif.dados));
+        await fsp.rm(pastaFotosAnt, { recursive: true, force: true });
+        meta.fotos.atualizado_em = new Date(agora()).toISOString();
+        meta.fotos.responsavel = responsavel;
+        meta.fotos.anterior_salva_em = null;
+        meta.fotos.anterior_responsavel = null;
+        await salvarMeta();
+        onProdutosMudou();
+        const totalComFoto = contarComFoto(produtosRestaurados);
+        log('restaurar fotos ok');
+        return { ok: true, status: 200, base, total_com_foto: totalComFoto, total_produtos: produtosRestaurados.length };
+      }
       return { ok: false, status: 404, erro: 'Base não encontrada.' };
     });
   }
@@ -779,10 +1488,16 @@ export function criarGestorUploads({
   return {
     arqEstoque,
     arquivoProdutosAtivo,
+    acharFotoEnviada,
     status,
     enviarEstoque,
     enviarHistorico,
     enviarProdutos,
+    iniciarUploadFotos,
+    enviarLoteFotos,
+    enviarParteZipFotos,
+    finalizarUploadFotos,
+    cancelarUploadFotos,
     restaurar,
   };
 }
