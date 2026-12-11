@@ -499,13 +499,18 @@ export function autorizacoesDeMerge(recados, { remetentes = AUTORIZADORES } = {}
   const res = [];
   for (const { nome, texto } of recados || []) {
     const de = remetenteDoRecado(nome);
-    if (!/\.md$/i.test(nome) || !de || !remetentes.includes(de)) continue;
+    const ehRegistroGerente = de === AGENTE_DO_MERGE;
+    if (!/\.md$/i.test(nome) || !de || (!remetentes.includes(de) && !ehRegistroGerente)) continue;
     const r = lerCabecalho(texto);
     if (!r || String(r.meta.de || '').trim().toLowerCase() !== de) continue;
     const id = nome.replace(/\.md$/i, '');
     if (r.meta.id !== id) continue;
     if (String(r.meta.via || '').trim()) continue; // T-0016d: recado da ponte ("via: ...") nunca autoriza merge
-    for (const m of `${r.corpo}`.matchAll(RE_AUTORIZACAO)) res.push({ pr: Number(m[1]), sha: m[2].toLowerCase(), id, de });
+    for (const m of `${r.corpo}`.matchAll(RE_AUTORIZACAO)) {
+      const sha = m[2].toLowerCase();
+      if (ehRegistroGerente && !/^[0-9a-f]{40}$/.test(sha)) continue;
+      res.push({ pr: Number(m[1]), sha, id, de });
+    }
   }
   return res;
 }
@@ -785,7 +790,10 @@ export function recadosPublicadosNoClone(clone, { git = gitDoClone(clone), prazo
   g(['fetch', '-q', '--no-tags', 'origin', `+refs/heads/main:${REF_PUBLICADA}`]);
   const nomes = g(['ls-tree', '--name-only', `${REF_PUBLICADA}:${PASTA_AUTORIZACOES}`])
     .split(/\r?\n/).map((n) => n.trim())
-    .filter((n) => /^R-[^/]+\.md$/i.test(n) && AUTORIZADORES.includes(remetenteDoRecado(n)));
+    .filter((n) => {
+      const rem = remetenteDoRecado(n);
+      return /^R-[^/]+\.md$/i.test(n) && (AUTORIZADORES.includes(rem) || rem === AGENTE_DO_MERGE);
+    });
   if (!nomes.length) return [];
   const autores = autoresDosRecados(g(['log', '--diff-filter=A', '--no-renames', '--format=%x01%ae', '--name-only', REF_PUBLICADA, '--', PASTA_AUTORIZACOES]));
   const res = [];
@@ -797,8 +805,8 @@ export function recadosPublicadosNoClone(clone, { git = gitDoClone(clone), prazo
 }
 
 /**
- * Recados da caixa do gerente (nome + texto) que podem autorizar merge de governança (do Alexandre); ilegível = nenhum.
- *  1. clone do repositório de recados anexado à sessão (cloneDosRecados): o que está publicado no main (acima, com conferência do autor alexandre@bapajuda.invalid);
+ * Recados da caixa do gerente (nome + texto) que podem autorizar merge de governança (do Alexandre ou registro oficial do gerente-projetos); ilegível = nenhum.
+ *  1. clone do repositório de recados anexado à sessão (cloneDosRecados): o que está publicado no main (acima, com conferência do autor);
  *  2. modo GitHub: direto do main pela API, nunca do cache local;
  *  3. modo local (testes e plano de volta): .coord/recados/gerente-projetos.
  * Sem fonte: nenhum (sem autorização, o merge de governança não passa).
@@ -806,17 +814,21 @@ export function recadosPublicadosNoClone(clone, { git = gitDoClone(clone), prazo
 export function lerRecadosDoGerente(raiz, {
   env = process.env, conexao = () => conexaoDeRecados({ env }), clone = cloneDosRecados({ env, raiz }), lerClone = recadosPublicadosNoClone,
 } = {}) {
+  const podeLer = (nome) => {
+    const rem = remetenteDoRecado(nome);
+    return AUTORIZADORES.includes(rem) || rem === AGENTE_DO_MERGE;
+  };
   if (clone) {
     try { return lerClone(clone, { env }); } catch { return []; }
   }
   if (modoDosRecados({ raiz, env }) === 'github') {
     try {
-      return recadosDaPastaNoGitHub({ ...conexao(), pasta: AGENTE_DO_MERGE, filtro: (nome) => AUTORIZADORES.includes(remetenteDoRecado(nome)) });
+      return recadosDaPastaNoGitHub({ ...conexao(), pasta: AGENTE_DO_MERGE, filtro: podeLer });
     } catch { return []; }
   }
   const pasta = join(raiz, '.coord', ...PASTA_AUTORIZACOES.split('/'));
   let nomes = [];
-  try { nomes = readdirSync(pasta).filter((n) => /\.md$/i.test(n) && AUTORIZADORES.includes(remetenteDoRecado(n))); } catch { return []; }
+  try { nomes = readdirSync(pasta).filter((n) => /\.md$/i.test(n) && podeLer(n)); } catch { return []; }
   const res = [];
   for (const nome of nomes) {
     try { res.push({ nome, texto: readFileSync(join(pasta, nome), 'utf8') }); } catch { /* ilegível: não autoriza */ }

@@ -42,14 +42,17 @@ const ambiente = (extra = {}) => ({ PATH: process.env.PATH, BAP_AGENTES_TESTE: p
 
 // ───────────── autorizações e SHA (B2) ─────────────
 
-test('autorizacoesDeMerge: vale só o recado do Alexandre com SHA de 40; po, forjados, outro agente e SHA curto não', () => {
+test('autorizacoesDeMerge: vale recado do Alexandre ou registro oficial do gerente-projetos com SHA de 40; po, forjados, outro agente e SHA curto não', () => {
   assert.deepEqual(autorizacoesDeMerge([doAlexandre()]), [{ pr: 42, sha: HEAD, id: 'R-20261120-130000-alexandre', de: 'alexandre' }]);
   assert.equal(autorizacoesDeMerge([recado('R-1-alexandre', 'alexandre', `autorizo o merge do PR #7 no commit ${OUTRO}`)])[0].de, 'alexandre');
+  // registro oficial do gerente-projetos com SHA completo de 40 caracteres (sem via:) autoriza; SHA curto não
+  assert.deepEqual(autorizacoesDeMerge([recado('R-5-gerente-projetos', 'gerente-projetos', `autorizo o merge do PR #42 no commit ${HEAD}`)]), [{ pr: 42, sha: HEAD, id: 'R-5-gerente-projetos', de: 'gerente-projetos' }]);
+  assert.deepEqual(autorizacoesDeMerge([recado('R-6-gerente-projetos', 'gerente-projetos', `autorizo o merge do PR #42 no commit ${HEAD.slice(0, 7)}`)]), []);
   // po não autoriza mais; nome de alexandre com "de:" de outro, id diferente do nome, outro agente, "não autorizo"
   assert.deepEqual(autorizacoesDeMerge([recado('R-20261120-130000-po', 'po', `autorizo o merge do PR #42 no commit ${HEAD}`)]), []);
   assert.deepEqual(autorizacoesDeMerge([recado('R-2-alexandre', 'gerente-projetos', `autorizo o merge do PR #42 no commit ${HEAD}`)]), []);
   assert.deepEqual(autorizacoesDeMerge([{ ...recado('R-3-alexandre', 'alexandre', `autorizo o merge do PR #42 no commit ${HEAD}`), nome: 'R-4-alexandre.md' }]), []);
-  assert.deepEqual(autorizacoesDeMerge([recado('R-5-gerente-projetos', 'gerente-projetos', `autorizo o merge do PR #42 no commit ${HEAD}`)]), []);
+  assert.deepEqual(autorizacoesDeMerge([recado('R-7-web-site', 'web-site', `autorizo o merge do PR #42 no commit ${HEAD}`)]), []);
   assert.deepEqual(autorizacoesDeMerge([doAlexandre(`não autorizo o merge do PR #42 no commit ${HEAD}`)]), []);
   // B2: SHA curto (7) não autoriza
   assert.deepEqual(autorizacoesDeMerge([doAlexandre(`autorizo o merge do PR #42 no commit ${HEAD.slice(0, 7)}`)]), []);
