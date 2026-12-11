@@ -60,13 +60,10 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <span>ESTOQUE_BAP.xlsx</span>
             </span>
-            <span class="dados-ext">Até 50 MB</span>
+            <span class="dados-ext" id="ext-estoque">Até 50 MB</span>
           </div>
           <p class="dados-sub" id="sub-estoque">Arraste ou clique para selecionar</p>
         </label>
-        <div class="dados-drop-rod" id="rod-estoque" hidden>
-          <button type="button" class="dados-remover" data-remover="estoque">Remover</button>
-        </div>
       </div>
     </article>
 
@@ -93,13 +90,10 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <span>BASE_CLIENTE.xlsx</span>
             </span>
-            <span class="dados-ext">Até 50 MB</span>
+            <span class="dados-ext" id="ext-historico">Até 50 MB</span>
           </div>
           <p class="dados-sub" id="sub-historico">Arraste ou clique para selecionar</p>
         </label>
-        <div class="dados-drop-rod" id="rod-historico" hidden>
-          <button type="button" class="dados-remover" data-remover="historico">Remover</button>
-        </div>
       </div>
     </article>
 
@@ -124,15 +118,48 @@
           <div class="dados-drop-topo">
             <span class="dados-drop-tit" id="tit-produtos">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <span>BASE_BAP_UNIFICADA_PRODUTOS_BAP.xlsx</span>
+              <span>BASE_PRODUTOS.xlsx</span>
             </span>
-            <span class="dados-ext">Até 50 MB</span>
+            <span class="dados-ext" id="ext-produtos">Até 50 MB</span>
           </div>
           <p class="dados-sub" id="sub-produtos">Arraste ou clique para selecionar</p>
         </label>
-        <div class="dados-drop-rod" id="rod-produtos" hidden>
-          <button type="button" class="dados-remover" data-remover="produtos">Remover</button>
+      </div>
+    </article>
+
+    <article class="dados-cartao" id="card-fotos">
+      <div class="dados-topo">
+        <h2>Fotos dos produtos</h2>
+        <span class="dados-selo dados-selo-neutro" id="selo-fotos">Carregando</span>
+      </div>
+      <div class="dados-meta">
+        <div class="dados-meta-item">
+          <span class="dados-rot">Atualizado em</span>
+          <span class="dados-val" id="pos-fotos">—</span>
         </div>
+        <div class="dados-meta-item">
+          <span class="dados-rot">Com foto</span>
+          <span class="dados-val" id="qtd-fotos">—</span>
+        </div>
+      </div>
+      <div class="dados-drop-wrap">
+        <label class="dados-drop" id="dz-fotos">
+          <input type="file" accept=".zip" class="vh" id="in-fotos" data-base="fotos">
+          <div class="dados-drop-topo">
+            <span class="dados-drop-tit" id="tit-fotos">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>FOTOS_PRODUTOS.zip</span>
+            </span>
+            <span class="dados-ext" id="ext-fotos">Sem limite</span>
+          </div>
+          <p class="dados-sub" id="sub-fotos">Arraste ou clique · código BAP</p>
+          <div class="dados-prog-wrap" id="prog-fotos" hidden>
+            <div class="dados-prog-trilha" id="prog-trilha" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-labelledby="prog-txt">
+              <div class="dados-prog-barra" id="prog-barra" style="width: 0%"></div>
+            </div>
+            <p class="dados-prog-txt" id="prog-txt"></p>
+          </div>
+        </label>
       </div>
     </article>
   </section>
@@ -171,6 +198,12 @@
             <td data-rot="Responsável">—</td>
             <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
           </tr>
+          <tr>
+            <td data-rot="Base"><b>Fotos dos produtos</b></td>
+            <td data-rot="Salva em" class="dados-num">—</td>
+            <td data-rot="Responsável">—</td>
+            <td data-rot="Ação"><span class="dados-sem-acao">—</span></td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -184,6 +217,7 @@
       <button type="button" class="bt" id="bt-aplicar" disabled>Validar e aplicar</button>
     </div>
     <div class="dados-barra-dir">
+      <a href="#" download="codigos_nao_encontrados.csv" class="bt bt-claro" id="bt-baixar-nao-encontrados" hidden>Baixar não encontrados (CSV)</a>
       <button type="button" class="bt bt-neutro" id="bt-limpar" disabled>Limpar seleção</button>
     </div>
   </div>
