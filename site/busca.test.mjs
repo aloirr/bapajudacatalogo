@@ -498,3 +498,59 @@ test("1C-10: otimizarImagemBytes tenta WebP (0.80) e JPEG (0.72) quando maior > 
   }
 });
 
+test("Onda 2 (V4): 1C-04, 1C-06, 1C-07, 1C-08, 1C-09, UX-3C-01, UX-3C-02 e RD-3C-04", () => {
+  const ADMIN_CSS = fs.readFileSync(path.join(SITE, "admin", "admin.css"), "utf8");
+  const PDFS_HTML = fs.readFileSync(path.join(SITE, "admin", "pdfs", "index.html"), "utf8");
+  const USUARIOS_HTML = fs.readFileSync(path.join(SITE, "admin", "usuarios", "index.html"), "utf8");
+  const DADOS_HTML = fs.readFileSync(path.join(SITE, "admin", "dados", "index.html"), "utf8");
+
+  // 1C-04: degradê --g-catalogo, .conta-bt com fundo rgba(22, 32, 42, 0.36) e .cab-pdf span em #FFFFFF
+  assert.match(STYLES_CSS, /--g-catalogo:\s*linear-gradient\(90deg,\s*var\(--escuro\)\s*0%,\s*var\(--texto\)\s*55%,\s*color-mix\(in srgb,\s*var\(--verde-esc\)\s*85%,\s*var\(--escuro\)\)\s*100%\);/);
+  assert.match(STYLES_CSS, /\.conta-bt\s*\{[^}]*background:\s*rgba\(22,\s*32,\s*42,\s*0\.36\);/s);
+  assert.match(STYLES_CSS, /\.cab-pdf span\s*\{[^}]*color:\s*#FFFFFF;/s);
+
+  // 1C-06: /admin/pdfs estica última linha com flex-wrap em 641, 1366 e 1920 px
+  assert.match(ADMIN_CSS, /\.pdfs\s*\{\s*display:\s*flex;\s*flex-wrap:\s*wrap;\s*gap:\s*16px;\s*width:\s*100%;\s*\}/);
+  assert.match(ADMIN_CSS, /\.pdf\s*\{\s*flex:\s*1 1 calc\(33\.333% - 11px\);/);
+  assert.match(ADMIN_CSS, /@media \(max-width:\s*1180px\) and \(min-width:\s*641px\)\s*\{\s*\.pdf\s*\{\s*flex:\s*1 1 calc\(50% - 8px\);/);
+  assert.match(ADMIN_CSS, /@media \(max-width:\s*640px\)\s*\{[^}]*\.pdf\s*\{\s*flex:\s*1 1 100%;/s);
+
+  // 1C-06 + UX-3C-02 + RD-3C-04: PDF da ficha (LEVE TAMBÉM 100% horizontal, hierarquia corrigida e rodapé limpo Manaus)
+  const iniPrint = STYLES_CSS.indexOf("@media print {");
+  const blocoPrint = STYLES_CSS.slice(iniPrint, STYLES_CSS.indexOf("\n/* ===== Início", iniPrint));
+  assert.match(blocoPrint, /\.itens-rel\s*\{\s*display:\s*flex;\s*flex-wrap:\s*wrap;[^}]*width:\s*100%;\s*\}/);
+  assert.match(blocoPrint, /\.itens-rel\s*>\s*li\s*\{\s*flex:\s*1 1 60mm;/);
+  assert.match(blocoPrint, /\.item-rel\s*\{\s*width:\s*100%;/);
+  assert.match(blocoPrint, /\.item-rel b\s*\{\s*font-size:\s*8\.5pt;/);
+  assert.match(blocoPrint, /\.rel-txt span\s*\{\s*font-size:\s*8pt;/);
+  assert.doesNotMatch(blocoPrint, /\.item-rel b,\s*\.rel-txt span[^{]*font-size:\s*12px/);
+  assert.match(APP_JS, /<div class="so-impressao rod-pdf">Catálogo BAP AUTOPARTS\$\{BASE\.gerado_em \? " · Atualizado em " \+ esc\(BASE\.gerado_em\) \+ " \(Manaus\)" : ""\} · As fotos são ilustrativas\.<\/div>/);
+  assert.doesNotMatch(APP_JS, /rod-pdf">[^<]*\$\{esc\(link\)\}/);
+
+  // 1C-07: /admin/usuarios move #us-criar do topo para a barra fixa do rodapé (#barra-usuarios-rodape)
+  assert.match(USUARIOS_HTML, /<body class="pg-conta pg-usuarios">/);
+  const topoUsu = USUARIOS_HTML.slice(USUARIOS_HTML.indexOf('id="us-barra-topo"'), USUARIOS_HTML.indexOf('id="us-total"'));
+  assert.doesNotMatch(topoUsu, /id="us-criar"/, "#us-criar não deve ficar na barra superior");
+  const rodUsu = USUARIOS_HTML.slice(USUARIOS_HTML.indexOf('id="barra-usuarios-rodape"'), USUARIOS_HTML.indexOf('<footer class="rodape">'));
+  assert.match(rodUsu, /id="us-criar"[^>]*>\+ Criar usuário<\/button>/, "#us-criar deve ficar na barra fixa de rodapé");
+  assert.match(ADMIN_CSS, /\.us-barra-rodape\s*\{[^}]*position:\s*fixed;/s);
+  assert.match(ADMIN_CSS, /body\.pg-usuarios \.us-barra \.campo\s*\{\s*flex:\s*1 1 100%;\s*max-width:\s*none;\s*\}/);
+
+  // 1C-08 + UX-3C-01: /admin/dados sem truncar FOTOS_PRODUTOS.zip em 1366 px e 2 linhas compactas em 390 px + atalho no menu da conta
+  assert.match(DADOS_HTML, /<span>FOTOS_PRODUTOS\.zip<\/span>/);
+  assert.match(DADOS_CSS, /\.dados-ext\s*\{\s*padding:\s*2px 5px;\s*font-size:\s*12px;\s*\}/);
+  const blocoDados640 = DADOS_CSS.slice(DADOS_CSS.indexOf("@media (max-width: 640px)"));
+  assert.match(blocoDados640, /--cat-altura-barra:\s*118px;/);
+  assert.match(blocoDados640, /\.dados-barra-in\s*\{[^}]*flex-direction:\s*column;/s);
+  assert.match(blocoDados640, /\.dados-barra-esq \.bt\s*\{[^}]*width:\s*100%;/s);
+  assert.match(blocoDados640, /\.dados-barra-dir\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*nowrap;/s);
+  assert.match(blocoDados640, /\.dados-barra-dir \.bt\s*\{[^}]*min-height:\s*44px;/s);
+  assert.match(CONTA_JS, /item\("\/admin\/dados",\s*IC\.upload,\s*"Upload de dados"\)/);
+
+  // 1C-09: zero bastidor "Só o administrador vê esta página" em /admin/usuarios, /admin/pdfs e styles.css
+  assert.doesNotMatch(USUARIOS_HTML, /Só o administrador vê esta página|so-admin/i);
+  assert.doesNotMatch(PDFS_HTML, /Só o administrador vê esta página|so-admin/i);
+  assert.doesNotMatch(STYLES_CSS, /\.so-admin\b/);
+});
+
+

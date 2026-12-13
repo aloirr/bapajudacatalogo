@@ -2584,7 +2584,6 @@
       ficha.push([rot, v]);
     });
     const junto = servemNoVeiculo(doSistema(listaCodigos(p.oj), p), VEI_LEVE, p);
-    const link = location.origin + location.pathname + "#/produto/" + encodeURIComponent(p.c);
     // com o campo "ve": a aplicação vira tabela (R-20261120-130900), com o que o texto tem a mais (T-0033: juntarNaTabela);
     // no PDF, o texto inteiro vai embaixo da tabela, em letra pequena ("Aplicação completa"), para as restrições ("exc. Si")
     // não sumirem do material do cliente
@@ -2619,7 +2618,7 @@
         <button class="bt bt-claro bt-pdf" type="button">Salvar em PDF</button>
         ${voltar ? `<button class="bt bt-neutro bt-voltar" type="button"><span aria-hidden="true">←</span><span class="bt-rot">${voltar}</span></button>` : ""}
       </div>
-      <div class="so-impressao rod-pdf">As fotos são ilustrativas.<span class="rodape-confira"> Confira sempre a aplicação antes da compra.</span><br>${esc(link)}${BASE.gerado_em ? " · base atualizada em " + esc(BASE.gerado_em) : ""}</div>`;
+      <div class="so-impressao rod-pdf">Catálogo BAP AUTOPARTS${BASE.gerado_em ? " · Atualizado em " + esc(BASE.gerado_em) + " (Manaus)" : ""} · As fotos são ilustrativas.</div>`;
   }
   function ligarAcoes(raiz) {
     raiz.querySelector("[data-copiar]").addEventListener("click", (ev) => {
