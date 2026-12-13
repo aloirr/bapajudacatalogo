@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/entrar/entrar.css">
 <link rel="stylesheet" href="/admin/admin.css">
 </head>
-<body class="pg-conta">
+<body class="pg-conta pg-usuarios">
 <header class="topo">
   <div class="topo-in">
     <a href="/#/" class="marca" aria-label="Catálogo online BAP: início"><img src="/assets/logo_branco.png" alt="bap componentes de qualidade"><span>Catálogo <br class="so-cel">online</span></a>
@@ -31,22 +31,24 @@
 <div class="pg-cab"><div class="pg-cab-in">
   <p class="trilha"><a href="/#/">Catálogo</a> › Criar usuários</p>
   <h1>Criar usuários</h1>
-  <span class="so-admin">Só o administrador vê esta página</span>
 </div></div>
 <div class="pg">
-  <div class="us-barra">
+  <div class="us-barra" id="us-barra-topo">
     <div class="campo"><label for="us-busca">Buscar usuário</label><input id="us-busca" type="search" placeholder="Nome, empresa, usuário ou CNPJ" autocomplete="off"></div>
-    <button type="button" class="bt" id="us-criar">+ Criar usuário</button>
   </div>
   <p class="us-total" id="us-total" aria-live="polite"></p>
   <div id="us-lista"><div class="carregando">Carregando os usuários…</div></div>
 </div>
 </main>
+<div class="us-barra-rodape" id="barra-usuarios-rodape" role="region" aria-label="Ações da página">
+  <div class="us-barra-rodape-in">
+    <button type="button" class="bt" id="us-criar">+ Criar usuário</button>
+  </div>
+</div>
 <footer class="rodape">
   <div class="rodape-in">
     <div class="rodape-txt">
       <p class="rodape-copy">© 2026 - BAP AUTOPARTS - Componentes de qualidade - Todos os direitos reservados.</p>
-      <p class="mini">As fotos são ilustrativas.<span class="rodape-confira"> Confira sempre a aplicação antes da compra.</span></p>
     </div>
     <button type="button" class="rodape-topo" aria-label="Voltar ao topo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </div>

@@ -540,14 +540,14 @@ dialog.painel-c .filtro[data-k="ser"] .filtro-opcoes { max-height: 220px; overfl
   .janela-corpo { overflow: visible; padding: 0; }
   .pagina-produto { max-width: none; padding: 0; }
   .produto-conteudo { font-size: 8.5pt; line-height: 1.3; }
-  .item-rel b, .rel-txt span, .restr-fora { font-size: 12px; } /* T-0045: na tela eles usam o --fs-tab; no A4, a letra de antes */
+  .restr-fora { font-size: 7.5pt; }
   .so-impressao { display: block; }
   .secao .so-impressao { margin-top: 2mm; } /* "Aplicação completa" afastada da tabela */
   /* f1 (R-20261120-181200): faixa escura com o degradê do site, arredondada e dentro da margem, com o logo branco
      e a linha --verde; padding e logo menores para o MF24 caber em 1 folha (designer-ux) */
   .cab-pdf { display: flex; align-items: center; justify-content: space-between; background: var(--g-catalogo); border-bottom: 2px solid var(--verde); border-radius: 2mm; padding: 2mm 4mm; margin-bottom: 4mm; }
   .cab-pdf img { height: 10mm; width: auto; }
-  .cab-pdf span { font-size: 8pt; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--branco); }
+  .cab-pdf span { font-size: 8pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #FFFFFF; }
   .prod { display: grid; grid-template-columns: 46mm minmax(0, 1fr); grid-template-areas: "foto cab" "foto tab" "apl apl"; gap: 3mm 5mm; align-items: start; }
   .prod-info, .prod-dados { display: contents; }
   dialog.zoom { display: none !important; }
@@ -574,14 +574,17 @@ dialog.painel-c .filtro[data-k="ser"] .filtro-opcoes { max-height: 220px; overfl
   table.t th { width: 46%; }
   .tab-rola { display: block !important; overflow: visible; } /* no PDF vai a tabela, mesmo no celular */
   table.tab-veiculos th { width: auto; }
-  /* no PDF: "Leve também" depois da aplicação, como antes; código e
-     descrição, sem link e sem miniatura, no branco */
-  .prod-info > .rel { order: 1; }
-  .itens-rel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5mm; }
-  .item-rel { min-height: 0; padding: 1mm 2mm; box-shadow: var(--contorno-neutro); }
+  /* no PDF (1C-06 / UX-3C-02): "Leve também" depois da aplicação, ocupando 100% da largura horizontal com hierarquia proporcional */
+  .prod-info > .rel { order: 1; grid-column: 1 / -1; background: var(--branco); border: 1px solid var(--linha); }
+  .itens-rel { display: flex; flex-wrap: wrap; gap: 2mm; width: 100%; }
+  .itens-rel > li { flex: 1 1 60mm; min-width: 0; display: flex; }
+  .item-rel { width: 100%; min-height: 0; padding: 1.8mm 3mm; border-radius: 1.5mm; background: var(--fundo); box-shadow: var(--contorno-neutro); }
+  .rel-txt { gap: .5mm; }
+  .item-rel b { font-size: 8.5pt; color: var(--escuro); }
+  .rel-txt span { font-size: 8pt; color: var(--texto); line-height: 1.25; }
   .rel-foto { display: none; }
   .lista-veiculos { display: none !important; }
-  .rod-pdf { margin-top: 5mm; padding-top: 2mm; border-top: 1px solid var(--linha); font-size: 7.5pt; color: var(--texto-2); }
+  .rod-pdf { margin-top: 4mm; padding: 2.2mm 4mm; background: var(--escuro); border-top: 2px solid var(--verde); border-radius: 1.5mm; font-size: 7.5pt; color: #D8E2DB; }
 }
 
 /* ===== Início (T-0018, opção 4c): faixa da marca, busca geral e placa Mercosul lado a lado, lista tabelada ===== */
@@ -760,9 +763,9 @@ dialog.painel-c .filtro[data-k="ser"] .filtro-opcoes { max-height: 220px; overfl
 .topo-dir { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .conta { position: relative; }
 .conta[hidden] { display: none; }
-/* fechado: véu --escuro a 30% (o branco dá 7,7:1 até na ponta verde do cabeçalho) */
+/* fechado: fundo translúcido aprovado na V4 (1C-04) — alto contraste sobre o degradê --g-catalogo */
 .conta-bt { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px 4px 6px; border-radius: 10px; flex: none;
-  border: 1px solid color-mix(in srgb, var(--branco) 35%, transparent); background: color-mix(in srgb, var(--escuro) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--branco) 35%, transparent); background: rgba(22, 32, 42, 0.36);
   color: var(--branco); cursor: pointer; text-align: left; font: inherit; }
 .conta-bt:hover { background: color-mix(in srgb, var(--escuro) 45%, transparent); }
 .conta-bt[aria-expanded="true"] { background: var(--branco); color: var(--escuro); border-color: var(--branco); }
@@ -838,9 +841,7 @@ body.pg-conta main { flex: 1; }
 .pg-cab .trilha a { color: var(--branco); display: inline-flex; align-items: center; min-height: 44px; }
 .pg-cab h1 { margin: 0; font-size: 26px; line-height: 1.2; }
 .pg-cab p { margin: 6px 0 0; color: var(--branco); font-size: 14px; }
-.pg-cab .so-admin { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; font-weight: 600;
-  color: var(--escuro); background: var(--verde); padding: 3px 10px; border-radius: 999px; }
-.pg { max-width: var(--largura); margin: 0 auto; padding: 24px 16px 8px; }
+.pg { width: 100%; max-width: var(--largura); margin: 0 auto; padding: 24px 16px 8px; }
 .pg-estreita { max-width: 560px; }
 .painel { background: var(--branco); border-radius: var(--raio); box-shadow: var(--sombra); padding: 24px; }
 @media (max-width: 640px) {

@@ -2,7 +2,34 @@
    e usa só as variáveis do :root. */
 
 /* ---------- lista de usuários (a barra, a table.us e o cartão até 900 px estão no /styles.css: o Estoque também usa) ---------- */
-.us-barra .bt { margin-left: auto; }
+body.pg-usuarios {
+  --cat-altura-rodape: 56px; --cat-altura-barra: 69px;
+  scroll-padding-bottom: calc(var(--cat-altura-rodape) + var(--cat-altura-barra) + env(safe-area-inset-bottom, 0px) + 16px);
+}
+body.pg-usuarios main { flex: 1; display: flex; flex-direction: column; }
+body.pg-usuarios .pg {
+  width: 100%;
+  padding-bottom: calc(var(--cat-altura-rodape) + var(--cat-altura-barra) + env(safe-area-inset-bottom, 0px) + 24px);
+}
+body.pg-usuarios .us-barra .campo { flex: 1 1 100%; max-width: none; }
+body.pg-usuarios .rodape {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 35;
+  margin-top: 0; min-height: calc(var(--cat-altura-rodape) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body.pg-usuarios .rodape-in { padding: 4px 16px; }
+body.pg-usuarios .rodape .rodape-copy { font-size: 12.5px; line-height: 1.4; }
+body.pg-usuarios .rodape-topo { width: 44px; height: 44px; }
+body.pg-usuarios .rodape-topo svg { width: 20px; height: 20px; }
+.us-barra-rodape {
+  position: fixed; left: 0; right: 0; bottom: calc(var(--cat-altura-rodape) + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  background: var(--branco); border-top: 1px solid var(--linha); box-shadow: var(--sombra-barra);
+}
+.us-barra-rodape-in {
+  max-width: var(--largura); margin: 0 auto; padding: 12px 16px;
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+}
+.us-barra-rodape .bt { height: 44px; padding: 0 22px; font-size: 14px; }
 table.us th.col-cnpj { background: var(--verde-claro); color: var(--verde-txt); border-bottom: 2px solid var(--verde); }
 table.us td.col-cnpj { background: color-mix(in srgb, var(--verde-claro) 34%, var(--branco)); }
 table.us td[data-rot="Último acesso"] { white-space: nowrap; }
@@ -26,7 +53,13 @@ table.us tr.off td { color: var(--texto-2); } /* desativado: o texto apagado; a 
   .us-acoes { justify-content: flex-start; flex-wrap: wrap; padding-top: 8px; }
   table.us td.us-td-acoes { display: block; padding: 0; }
   .us-acoes .bt { flex: 1 1 auto; justify-content: center; }
-  .us-barra .bt { margin-left: 0; width: 100%; justify-content: center; }
+}
+@media (max-width: 640px) {
+  body.pg-usuarios { --cat-altura-rodape: 64px; }
+  body.pg-usuarios .rodape-in { padding: 6px 16px; }
+  body.pg-usuarios .rodape .rodape-copy { font-size: 11.5px; line-height: 1.4; }
+  .us-barra-rodape-in { padding: 10px 14px; }
+  .us-barra-rodape .bt { width: 100%; justify-content: center; }
 }
 
 /* ---------- janelas (dialog.janela dlg): criar, editar, trocar a senha e desativar ----------
@@ -77,15 +110,14 @@ dialog.dlg { background: var(--branco); }
   .dlg-curta .form-acoes > * { flex: 1 1 100%; justify-content: center; }
 }
 
-/* ---------- catálogos, materiais e treinamentos (T-0024, T-0032): 3 grupos de cartões ---------- */
+/* ---------- catálogos, materiais e treinamentos (T-0024, T-0032, 1C-06): última linha estica 100% sem sobra lateral ---------- */
 .pdf-grupo + .pdf-grupo { margin-top: 32px; }
 .pdf-grupo-tit { margin: 0 0 14px; font-size: 20px; line-height: 1.25; color: var(--escuro); }
 .pdf-grupo-tit:has(+ .pdf-grupo-sub) { margin-bottom: 4px; }
 .pdf-grupo-sub { margin: 0 0 14px; color: var(--texto-2); font-size: 14px; }
-/* 3 colunas no computador (a .pg tem 1200 px), 2 no tablet, 1 no celular */
-.pdfs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-@media (min-width: 1024px) { .pdfs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.pdf { display: flex; flex-direction: column; gap: 10px; }
+/* MENOS É MAIS (1C-06): 3 por linha no desktop (>1180), 2 no intermediário (641–1180), 1 no celular (<=640), sempre esticando a última linha */
+.pdfs { display: flex; flex-wrap: wrap; gap: 16px; width: 100%; }
+.pdf { flex: 1 1 calc(33.333% - 11px); min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
 .pdf-cab { display: flex; gap: 14px; align-items: center; }
 .pdf-ic { width: 52px; height: 64px; flex: none; border-radius: 6px; background: var(--escuro); color: var(--branco); display: grid; place-items: end center;
   padding-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; position: relative; }
@@ -104,8 +136,11 @@ dialog.dlg { background: var(--branco); }
    o flex-wrap põe o 2º embaixo. */
 .pdf-bts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
 .pdf .pdf-bts .bt { padding: 0 12px; font-size: 14px; }
+@media (max-width: 1180px) and (min-width: 641px) {
+  .pdf { flex: 1 1 calc(50% - 8px); min-width: 240px; }
+}
 @media (max-width: 640px) {
-  .pdfs { grid-template-columns: minmax(0, 1fr); }
+  .pdf { flex: 1 1 100%; min-width: 0; }
   .pdf .bt { width: 100%; justify-content: center; }
   .pdf .pdf-bts .bt { font-size: 16px; }
 }
@@ -113,4 +148,5 @@ dialog.dlg { background: var(--branco); }
 /* impressão: com uma janela aberta, só ela sai (como a janela do produto); sem janela, a página como está */
 @media print {
   body:has(dialog.dlg[open]) main > div { display: none; }
+  .us-barra-rodape { display: none !important; }
 }
