@@ -41,10 +41,10 @@ FAM_CARD = {
     'ÓLEOS DE MOTOR': ('Óleos de Motor', 'Óleos de motor sintéticos, semissintéticos e minerais.', None),
     'ÓLEOS DE TRANSMISSÃO': ('Óleos de Transmissão', 'Óleos para câmbio e diferencial (API GL-4 e GL-5).', None),
     'ÓLEOS HIDRÁULICOS': ('Óleo Hidráulico', 'Óleo para sistemas hidráulicos.', None),
-    'ADITIVOS': ('Aditivos para Radiador', 'Fluidos para radiador, concentrados e prontos para uso.', 'pptimg/RAD25005P.png'),
+    'ADITIVOS': ('Aditivos para Radiador', 'Fluidos para radiador, concentrados e prontos para uso.', os.path.join(A._GDIR, 'pptimg', 'RAD25005P.png')),
     'FLUIDOS DOT': ('Fluidos de Freio DOT', 'Fluidos de freio DOT 3 e DOT 4.', ''),
-    'SELANTES E SPRAYS': ('Selantes e Sprays', 'Adesivos de silicone, desengripante, descarbonizante e silicone spray.', 'pptimg/SIL3502.png'),
-    'ÁGUA DESMINERALIZADA': ('Água Desmineralizada', 'Água desmineralizada para o sistema de arrefecimento.', 'pptimg/RAD25009P.png'),
+    'SELANTES E SPRAYS': ('Selantes e Sprays', 'Adesivos de silicone, desengripante, descarbonizante e silicone spray.', os.path.join(A._GDIR, 'pptimg', 'SIL3502.png')),
+    'ÁGUA DESMINERALIZADA': ('Água Desmineralizada', 'Água desmineralizada para o sistema de arrefecimento.', os.path.join(A._GDIR, 'pptimg', 'RAD25009P.png')),
 }
 MESES = ('Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro')
 MOTO_CARD = {'Óleo Lubrificante': ('Óleo 4T', 'Óleo para motores de motocicleta 4 tempos.'),
@@ -890,7 +890,7 @@ def build(out, base=BASE, filtro=None):
     s.c.setTitle('Portfólio de Produtos BAP AUTOPARTS'); s.c.setAuthor(NOME)
     capa(s, 'Conheça a', NOME, 'Peças, baterias, filtros, lubrificantes, químicos, pneus e acessórios para a Linha Leve, a Linha Pesada '
          'e a Linha Moto, organizados por linha, sistema do veículo e família de produto.',
-         ['dimg/cover_0.png', 'dimg/cover_16.png', 'dimg/cover_34.png', 'dimg/cover_27.png', 'dimg/cover_10.png', 'dimg/cover_36.png'])
+         [os.path.join(A._GDIR, 'dimg', f) for f in ('cover_0.png', 'cover_16.png', 'cover_34.png', 'cover_27.png', 'cover_10.png', 'cover_36.png')])
     quem_somos(s, arv, total)
     # como o portfólio está organizado, com a página de cada linha e o link (designer-ux, item 2)
     s.header('Nosso portfólio', 'Linha, sistema e família', f'conforme o Catálogo BAP {ANO}')

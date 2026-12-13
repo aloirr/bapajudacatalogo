@@ -1,3 +1,4 @@
+import os
 import re, json, html, collections
 import pandas as pd
 import digital2 as D2
@@ -12,7 +13,7 @@ for f in old:
     old_img[f['name']] = f['img']
     for r in f['rows']:
         cat_row[norm(r['code'])] = r; cat_line[norm(r['code'])] = f['name']
-old_img['Catraca de Freio'] = 'dimg/catraca.png'
+old_img['Catraca de Freio'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dimg', 'catraca.png')
 old_img['Interruptores de Pressão do Óleo'] = None
 old_img['Interruptores e Sensores Elétricos'] = None
 

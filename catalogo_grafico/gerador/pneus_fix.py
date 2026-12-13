@@ -1,7 +1,9 @@
+import os as _os
+_GDIR = _os.path.dirname(_os.path.abspath(__file__))
 import re, html
 import pandas as pd
 import montar as M, digital2 as D2
-V8U = 'entradas/BASE_BAP_UNIFICADA_PRODUTOS_BAP_v8.xlsx'
+V8U = _os.path.join(_GDIR, 'entradas', 'BASE_BAP_UNIFICADA_PRODUTOS_BAP_v8.xlsx')
 P = pd.read_excel(V8U, 'PRODUTOS')
 p = P[P.PRODUTO == 'Pneus e Câmaras de Ar Moto'].drop_duplicates('CODIGO_BAP')
 BR = r'(HONDA|YAMAHA|SUZUKI|DAFRA|SHINERAY|BULL|MVK|KAWASAKI|HAOJUE|TRAXX|KASINSKI|SUNDOWN|BMW|TRIUMPH|KTM|ROYAL ENFIELD|JTZ|AVELLOZ)'

@@ -1,5 +1,6 @@
-import pymupdf, re
-FD='fontes/'
+import os, pymupdf, re
+_GDIR = os.path.dirname(os.path.abspath(__file__))
+FD = os.path.join(_GDIR, 'fontes') + '/'
 FONT={'PR':FD+'Poppins-Regular.ttf','PB':FD+'Poppins-Bold.ttf','PM':FD+'Poppins-Medium.ttf'}
 FO={k:pymupdf.Font(fontfile=v) for k,v in FONT.items()}
 def fkey(span): 

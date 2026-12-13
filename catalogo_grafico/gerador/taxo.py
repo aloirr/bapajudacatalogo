@@ -1,3 +1,4 @@
+import os
 import re
 import pandas as pd
 
@@ -56,7 +57,7 @@ META = {l[0]: dict(categoria=l[1], sistema=l[2], familia=l[3], desc=l[4], lanc=l
 ORDER_SIS = ['SUSPENSÃO', 'DIREÇÃO', 'TRANSMISSÃO', 'FREIO', 'ARREFECIMENTO', 'MOTOR', 'ELÉTRICA', 'FILTRAÇÃO',
              'LUBRIFICANTES', 'QUÍMICOS', 'RODAGEM', 'ACESSÓRIOS', 'OUTROS']
 
-IFILE = pd.read_excel('entradas/CATALOGO_BAP_INTERRUPTORES.xlsx', 'CATALOGO BAP')
+IFILE = pd.read_excel(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'entradas', 'CATALOGO_BAP_INTERRUPTORES.xlsx'), 'CATALOGO BAP')
 INT_TIPO = {norm(c): str(d) for c, d in zip(IFILE['BAP PN'], IFILE['DESCRIÇÃO'])}
 
 
