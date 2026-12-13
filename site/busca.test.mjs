@@ -1,8 +1,11 @@
-/* Testes de regressão de web-site (1C-02 e 1C-03):
+/* Testes de regressão de web-site (1C-02, 1C-03, 1C-05 e 1C-10):
    - 1C-02: filtro rápido de tokens antes de serveNoDigitado/anosSemVe em buscas modelo+ano (sem congelamento
      e preservando 100% dos resultados e ordem de relevância).
    - 1C-03: avatar de iniciais sem duplicar logo BAP, breakpoint intermediário 641–900 px mantendo "Upload de dados"
      visível sem overflow, barra fixa acima do rodapé escuro e legibilidade de FOTOS_PRODUTOS.zip em 1366 px.
+   - 1C-05: expansão bidirecional de APELIDOS (Chevrolet/GM/Chevy, Volkswagen/VW/Volks, Mercedes-Benz/MB/Mercedes)
+     e fronteira [A-Z0-9] em RX_MONTADORA.
+   - 1C-10: fallback WebP (0.80) e JPEG (0.72) em otimizarImagemBytes quando maior > FOTO_MAX_DIM e JPEG 0.84 não reduz.
    Dono: web-site. */
 
 import test from "node:test";
@@ -18,10 +21,11 @@ const PRODUTOS_RAW = fs.readFileSync(path.join(SITE, "data", "produtos.json"), "
 const COMUM_JS = fs.readFileSync(path.join(SITE, "entrar", "comum.js"), "utf8");
 const APP_JS = fs.readFileSync(path.join(SITE, "app.js"), "utf8");
 const CONTA_JS = fs.readFileSync(path.join(SITE, "conta.js"), "utf8");
+const DADOS_JS = fs.readFileSync(path.join(SITE, "admin", "dados", "dados.js"), "utf8");
 const STYLES_CSS = fs.readFileSync(path.join(SITE, "styles.css"), "utf8");
 const DADOS_CSS = fs.readFileSync(path.join(SITE, "admin", "dados", "dados.css"), "utf8");
 
-async function carregarMotorBusca() {
+async function carregarMotorBusca(produtosCustom = null) {
   let api = null;
   let readyResolve;
   const pronto = new Promise((r) => { readyResolve = r; });
@@ -54,7 +58,11 @@ async function carregarMotorBusca() {
     navigator: { userAgent: "node" },
     URLSearchParams,
     Image: class { set src(_) {} },
-    fetch: async () => ({ status: 200, ok: true, json: async () => JSON.parse(PRODUTOS_RAW) }),
+    fetch: async () => ({
+      status: 200,
+      ok: true,
+      json: async () => (produtosCustom ? { gerado_em: "teste", total: produtosCustom.length, sc: {}, produtos: produtosCustom } : JSON.parse(PRODUTOS_RAW)),
+    }),
     setTimeout,
     clearTimeout,
     console,
@@ -284,3 +292,209 @@ test("1C-03: CSS preserva .conta-avatar em .conta-cab, restringe 641–900 px e 
   assert.match(DADOS_CSS, /\.dados-barra-in\s*\{[^}]*justify-content:\s*flex-start;/s);
   assert.match(DADOS_CSS, /\.dados-drop-tit\s*>\s*span\s*\{[^}]*text-overflow:\s*ellipsis;/s);
 });
+
+test("1C-05: expansão bidirecional de APELIDOS e fronteira alfanumérica em RX_MONTADORA", async () => {
+  const motorReal = await obterMotor();
+  const cods = (m, q) => Array.from(m.buscar(new URLSearchParams("q=" + encodeURIComponent(q))), (p) => p.c);
+
+  const gmOnix = cods(motorReal, "GM Onix");
+  const chevOnix = new Set(cods(motorReal, "Chevrolet Onix"));
+  assert.ok(gmOnix.length > 0);
+  for (const c of gmOnix) assert.ok(chevOnix.has(c), `Chevrolet Onix deve conter ${c} de GM Onix`);
+  assert.equal(chevOnix.size, gmOnix.length, "Chevrolet Onix e GM Onix devem retornar os mesmos códigos");
+
+  const vwGol = cods(motorReal, "VW Gol");
+  const volksGol = new Set(cods(motorReal, "Volkswagen Gol"));
+  assert.ok(vwGol.length > 0);
+  for (const c of vwGol) assert.ok(volksGol.has(c), `Volkswagen Gol deve conter ${c} de VW Gol`);
+
+  const mb = cods(motorReal, "MB");
+  const mercedesBenz = new Set(cods(motorReal, "Mercedes-Benz"));
+  assert.ok(mb.length > 0);
+  const prodsReal = new Map(JSON.parse(PRODUTOS_RAW).produtos.map((p) => [p.c, p]));
+  const rxMb = /(^|[^A-Z0-9])MB(?![A-Z0-9])/;
+  const normTxt = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  for (const c of mb) {
+    const p = prodsReal.get(c);
+    // Produtos de outras montadoras cujo código OEM de referência começa com "MB" (ex.: Mitsubishi OEM "MB 892982") não são Mercedes-Benz
+    if (!rxMb.test(normTxt([p?.mo, p?.a, p?.d].join(" "))) && !/MERCEDES/i.test([p?.mo, p?.a, p?.d].join(" "))) continue;
+    assert.ok(mercedesBenz.has(c), `Mercedes-Benz deve conter ${c} de MB`);
+  }
+
+  // Casos sintéticos cobrindo todas as direções e proteção contra falsos positivos alfanuméricos
+  const sint = await carregarMotorBusca([
+    { c: "T1", d: "BOMBA DE AGUA LINHA LEVE - VW", a: "Gol 1.0", p: "Bomba" },
+    { c: "T2", d: "TERMINAL", a: "VW123 modelo codigo", p: "Terminal" },
+    { c: "T3", d: "TERMINAL", a: "GM Onix 1.0", p: "Terminal" },
+    { c: "T4", d: "TERMINAL", a: "Chevy 500 1.6", p: "Terminal" },
+    { c: "T5", d: "TERMINAL", a: "Peça GM200 e 20GM", p: "Terminal" },
+    { c: "T6", d: "TERMINAL", a: "MB 709 freio", p: "Terminal" },
+    { c: "T7", d: "TERMINAL", a: "Mercedes 1620", p: "Terminal" },
+    { c: "T8", d: "TERMINAL", a: "Codigo MB180 e 100MB", p: "Terminal" },
+    { c: "T9", d: "TERMINAL", mo: "VOLKS", a: "Polo", p: "Terminal" },
+    { c: "T10", d: "TERMINAL", mo: "GMC", a: "Pickup", p: "Terminal" },
+  ]);
+
+  assert.deepEqual(cods(sint, "Volkswagen"), ["T1", "T9"]);
+  assert.deepEqual(cods(sint, "Volks"), ["T1", "T9"]);
+  assert.deepEqual(cods(sint, "VW"), ["T1", "T2", "T9"]);
+  assert.deepEqual(cods(sint, "Chevrolet"), ["T3", "T4"]);
+  assert.deepEqual(cods(sint, "Chevy"), ["T4", "T3"]);
+  assert.deepEqual(cods(sint, "GM"), ["T3", "T5", "T4"]);
+  assert.deepEqual(cods(sint, "Mercedes-Benz"), ["T7", "T6"]);
+  assert.deepEqual(cods(sint, "Mercedes Benz"), ["T7", "T6"]);
+  assert.deepEqual(cods(sint, "Mercedes"), ["T7", "T6"]);
+  assert.deepEqual(cods(sint, "MB"), ["T6", "T8", "T7"]);
+});
+
+test("1C-10: otimizarImagemBytes tenta WebP (0.80) e JPEG (0.72) quando maior > FOTO_MAX_DIM e JPEG 0.84 não reduz", async () => {
+  const mkMagic = (tipo, len) => {
+    const b = new Uint8Array(len);
+    if (tipo === "image/jpeg") { b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; }
+    else if (tipo === "image/png") { b[0] = 0x89; b[1] = 0x50; b[2] = 0x4e; b[3] = 0x47; }
+    else if (tipo === "image/webp") {
+      b[0] = 0x52; b[1] = 0x49; b[2] = 0x46; b[3] = 0x46;
+      b[8] = 0x57; b[9] = 0x45; b[10] = 0x42; b[11] = 0x50;
+    }
+    return b;
+  };
+
+  async function executarOtim({ width, height, orig, mapaToBlob }) {
+    const chamadas = [];
+    const elFake = () => ({
+      hidden: false, disabled: false, textContent: "", innerHTML: "", value: "", className: "",
+      style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, addEventListener() {},
+      closest: () => null, focus() {}, querySelectorAll: () => [], showModal() {}, close() {},
+    });
+    const elems = new Map();
+    const doc = {
+      getElementById: (id) => { if (!elems.has(id)) elems.set(id, elFake()); return elems.get(id); },
+      querySelector: () => elFake(),
+      addEventListener() {},
+      createElement: (tag) => {
+        if (tag !== "canvas") return elFake();
+        return {
+          width: 0,
+          height: 0,
+          getContext: () => ({ fillStyle: "", fillRect() {}, drawImage() {} }),
+          toBlob(cb, mime, qual) {
+            chamadas.push([mime, qual]);
+            const res = mapaToBlob(mime, qual);
+            cb(res ? { arrayBuffer: async () => res.buffer.slice(res.byteOffset, res.byteOffset + res.byteLength) } : null);
+          },
+        };
+      },
+    };
+    const win = { addEventListener() {}, BAP: { esc: (s) => String(s ?? ""), api: async () => ({ status: 200, dados: {} }) } };
+    const ctx = vm.createContext({
+      window: win,
+      self: win,
+      document: doc,
+      location: { pathname: "/admin/dados", replace() {} },
+      Blob,
+      URL: { createObjectURL: () => "blob:1", revokeObjectURL() {} },
+      createImageBitmap: async () => ({ width, height, close() {} }),
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+      AbortController,
+      DOMException,
+      TextDecoder,
+      Uint8Array,
+      DataView,
+      setTimeout,
+      clearTimeout,
+      console,
+    });
+    win.document = doc;
+    win.window = win;
+    const codigo = DADOS_JS.replace(
+      "  renderSelecao();\n  carregar();\n})();",
+      "  window.__otimizar = otimizarImagemBytes;\n})();",
+    );
+    vm.runInContext(codigo, ctx, { filename: "dados.js" });
+    const saida = await win.__otimizar(orig, "image/webp");
+    return { saida, chamadas };
+  }
+
+  const orig = mkMagic("image/webp", 220 * 1024);
+
+  // 1) maior > 1200 e JPEG 0.84 >= original -> escolhe WebP 0.80 quando for menor válido
+  {
+    const { saida, chamadas } = await executarOtim({
+      width: 2400,
+      height: 1800,
+      orig,
+      mapaToBlob: (m, q) => {
+        if (m === "image/jpeg" && q === 0.84) return mkMagic("image/jpeg", 240 * 1024);
+        if (m === "image/webp" && q === 0.80) return mkMagic("image/webp", 150 * 1024);
+        if (m === "image/jpeg" && q === 0.72) return mkMagic("image/jpeg", 180 * 1024);
+        return null;
+      },
+    });
+    assert.deepEqual(chamadas, [["image/jpeg", 0.84], ["image/webp", 0.80], ["image/jpeg", 0.72]]);
+    assert.equal(saida.byteLength, 150 * 1024);
+    assert.equal(saida[8], 0x57); // WEBP
+  }
+
+  // 2) maior > 1200 e JPEG 0.72 < WebP 0.80 -> escolhe JPEG 0.72 (o menor válido)
+  {
+    const { saida } = await executarOtim({
+      width: 2400,
+      height: 1800,
+      orig,
+      mapaToBlob: (m, q) => {
+        if (m === "image/jpeg" && q === 0.84) return mkMagic("image/jpeg", 250 * 1024);
+        if (m === "image/webp" && q === 0.80) return mkMagic("image/webp", 190 * 1024);
+        if (m === "image/jpeg" && q === 0.72) return mkMagic("image/jpeg", 145 * 1024);
+        return null;
+      },
+    });
+    assert.equal(saida.byteLength, 145 * 1024);
+    assert.equal(saida[0], 0xff); // JPEG
+  }
+
+  // 3) WebP retorna buffer inválido/corrompido -> ignora inválido e fica com JPEG 0.72 válido < original
+  {
+    const { saida } = await executarOtim({
+      width: 2000,
+      height: 1000,
+      orig,
+      mapaToBlob: (m, q) => {
+        if (m === "image/jpeg" && q === 0.84) return mkMagic("image/jpeg", 230 * 1024);
+        if (m === "image/webp" && q === 0.80) return new Uint8Array(64 * 1024); // magic bytes inválidos
+        if (m === "image/jpeg" && q === 0.72) return mkMagic("image/jpeg", 170 * 1024);
+        return null;
+      },
+    });
+    assert.equal(saida.byteLength, 170 * 1024);
+    assert.equal(saida[0], 0xff);
+  }
+
+  // 4) maior > 1200 e nenhuma opção reduz abaixo do original -> preserva original
+  {
+    const { saida } = await executarOtim({
+      width: 2000,
+      height: 1500,
+      orig,
+      mapaToBlob: (m, q) => {
+        if (m === "image/jpeg" && q === 0.84) return mkMagic("image/jpeg", 260 * 1024);
+        if (m === "image/webp" && q === 0.80) return mkMagic("image/webp", 225 * 1024);
+        if (m === "image/jpeg" && q === 0.72) return mkMagic("image/jpeg", 220 * 1024);
+        return null;
+      },
+    });
+    assert.equal(saida, orig);
+  }
+
+  // 5) maior <= 1200 e JPEG 0.84 >= original -> não aciona fallback e mantém original
+  {
+    const { saida, chamadas } = await executarOtim({
+      width: 1200,
+      height: 900,
+      orig,
+      mapaToBlob: () => mkMagic("image/jpeg", 240 * 1024),
+    });
+    assert.deepEqual(chamadas, [["image/jpeg", 0.84]]);
+    assert.equal(saida, orig);
+  }
+});
+
