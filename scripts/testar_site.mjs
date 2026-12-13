@@ -695,7 +695,36 @@ async function testarSite(base, ctxJson, dirPrints, entrar = null) {
         forms.push(`"${txt}" = ${f.n}`);
         conferirConsole("form-veiculo");
       }
-      detalhe("veiculo", N_VEI, `link antigo VOLKSWAGEN/Gol/2018 = ${vei.n}; "Volkswagen Gol 2018" = ${veiQ.n}; ${forms.join("; ")}; sem Golf sozinho` + (vei.semGol ? `, ${vei.semGol} sem "Gol" como palavra` : ""));
+      // 1C-05: sinônimos bidirecionais de montadoras (Chevrolet↔GM, Volkswagen↔VW, Mercedes-Benz↔MB)
+      const sinTxt = [];
+      if (larg === 1366) {
+        const rxMbMont = /(^|[^A-Z0-9])MB(?![A-Z0-9])/;
+        const sinCasos = [
+          ["Chevrolet Onix", "GM Onix", null],
+          ["Volkswagen Gol", "VW Gol", null],
+          ["Mercedes-Benz", "MB", (c) => {
+            const p = porCod.get(normCod(c));
+            const txt = norm([p?.mo, p?.a, p?.d].join(" "));
+            return rxMbMont.test(txt) || /MERCEDES/.test(txt);
+          }],
+        ];
+        for (const [qNome, qSigla, filtrarSigla] of sinCasos) {
+          await abrir("busca-sinonimo-sigla", "#/busca?q=" + encodeURIComponent(qSigla));
+          const codsSiglaRaw = (await listaTodos()).itens.map((i) => i.c);
+          conferirConsole("busca-sinonimo-" + qSigla);
+          await abrir("busca-sinonimo-nome", "#/busca?q=" + encodeURIComponent(qNome));
+          const codsNome = (await listaTodos()).itens.map((i) => i.c);
+          conferirConsole("busca-sinonimo-" + qNome);
+          const codsSigla = filtrarSigla ? codsSiglaRaw.filter(filtrarSigla) : codsSiglaRaw;
+          const setNome = new Set(codsNome);
+          const faltam = codsSigla.filter((c) => !setNome.has(c));
+          if (!codsSigla.length || faltam.length) {
+            falha("veiculo", N_VEI, "sinonimo:" + qNome, `"${qNome}" (${codsNome.length}) sem ${faltam.length} de "${qSigla}" (${codsSigla.length}): ex. ${faltam.slice(0, 5).join(", ")}`);
+          }
+          sinTxt.push(`"${qNome}" (${codsNome.length}) >= "${qSigla}" (${codsSigla.length})`);
+        }
+      }
+      detalhe("veiculo", N_VEI, `link antigo VOLKSWAGEN/Gol/2018 = ${vei.n}; "Volkswagen Gol 2018" = ${veiQ.n}; ${forms.join("; ")}; sem Golf sozinho` + (vei.semGol ? `, ${vei.semGol} sem "Gol" como palavra` : "") + (sinTxt.length ? `; 1C-05: ${sinTxt.join(", ")}` : ""));
 
       // ---- exemplos da diretriz da busca palavra por palavra (R-20261120-103509 e R-20261120-104933) ----
       // O "Mahle 33000" do texto não existe junto na base: o equivalente real é o AMT7005 (Gol 1980 a 2009, KYB 441126).
