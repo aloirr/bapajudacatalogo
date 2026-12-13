@@ -27,6 +27,8 @@
   const PARTE_ZIP_BYTES = 4 * 1024 * 1024;
   const FOTO_MAX_DIM = 1200;
   const FOTO_QUALIDADE = 0.84;
+  const FOTO_QUALIDADE_WEBP = 0.80;
+  const FOTO_QUALIDADE_FALLBACK = 0.72;
   const FOTO_MAX_BYTES = 10 * 1024 * 1024;
   const EXTS_FOTO = new Set([".jpg", ".jpeg", ".png", ".webp"]);
   const META_LIXO = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
@@ -514,8 +516,19 @@
     return null;
   }
 
-  // Otimiza automaticamente fotos grandes (redimensiona até 1200 px e comprime em JPEG 84%)
-  // para que milhares de fotos caibam no disco atual de 1 GB do Render com nitidez de catálogo.
+  async function exportarCanvas(canvas, mime, qualidade) {
+    try {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, qualidade));
+      if (!blob) return null;
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      return mimeDeBytes(buf) ? buf : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Otimiza automaticamente fotos grandes (redimensiona até 1200 px e comprime em JPEG 84%;
+  // quando > 1200 px não reduzir em JPEG 84%, tenta WebP 80% e JPEG 72% ficando com o menor válido).
   async function otimizarImagemBytes(bytes, mime) {
     if (typeof createImageBitmap !== "function") return bytes;
     // Fotos já leves (<= 160 KB) seguem intactas sem recompressão desnecessária
@@ -536,10 +549,19 @@
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(bmp, 0, 0, w, h);
-        const blobOtim = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", FOTO_QUALIDADE));
-        if (!blobOtim) return bytes;
-        const otim = new Uint8Array(await blobOtim.arrayBuffer());
-        return otim.byteLength < bytes.byteLength ? otim : bytes;
+        const otim = await exportarCanvas(canvas, "image/jpeg", FOTO_QUALIDADE);
+        if (otim && otim.byteLength < bytes.byteLength) return otim;
+        if (maior > FOTO_MAX_DIM) {
+          let melhor = null;
+          for (const [formato, qual] of [["image/webp", FOTO_QUALIDADE_WEBP], ["image/jpeg", FOTO_QUALIDADE_FALLBACK]]) {
+            const cand = await exportarCanvas(canvas, formato, qual);
+            if (cand && cand.byteLength < bytes.byteLength && (!melhor || cand.byteLength < melhor.byteLength)) {
+              melhor = cand;
+            }
+          }
+          if (melhor) return melhor;
+        }
+        return bytes;
       } finally {
         if (typeof bmp.close === "function") bmp.close();
       }

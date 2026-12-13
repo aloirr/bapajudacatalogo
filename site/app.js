@@ -132,11 +132,17 @@
         // anos da aplicação (a leitura de antes: textoDeAno), mais os do "ve" (T-0040: ANO_INICIO e ANO_FIM da VEICULOS)
         faixas: faixasNoTexto(textoDeAno(p.a || "", true), true).concat(faixasDoVe(p)),
       };
-      // montadora com o outro nome ("vw gol" acha o Gol da VOLKSWAGEN, como a antiga aba Veículo): vale a montadora
-      // do campo mo e também a escrita como palavra na aplicação ou na descrição ("VOLKSWAGEN GOL 1.6")
-      const apelidos = Object.keys(APELIDOS).filter((m) => norm(p.mo).split(/\s*[\/,]\s*/).includes(m)
-        || RX_MONTADORA[m].test(e.apl) || RX_MONTADORA[m].test(e.desc)).map((m) => APELIDOS[m]);
-      if (apelidos.length) outros += " | " + apelidos.join(" ");
+      // montadora com o outro nome ("vw gol" acha o Gol da VOLKSWAGEN e "volkswagen gol" acha o Gol escrito como VW):
+      // vale a montadora do campo mo e também a escrita como palavra inteira na aplicação ou na descrição
+      const moNorm = norm(p.mo);
+      const mos = moNorm ? moNorm.split(/\s*[\/,]\s*/) : [];
+      const apelidos = new Set();
+      for (const m of Object.keys(APELIDOS)) {
+        if (mos.includes(m) || RX_MONTADORA[m].test(moNorm) || RX_MONTADORA[m].test(e.apl) || RX_MONTADORA[m].test(e.desc)) {
+          for (const al of APELIDOS[m].split(" ")) apelidos.add(al);
+        }
+      }
+      if (apelidos.size) outros += " | " + [...apelidos].join(" | ");
       // T-0006: medidas (baterias, pneus/câmaras e rolamentos); Ah e Aro entram no texto da busca (casador)
       const med = medidaDe(p);
       if (med) {
@@ -320,8 +326,19 @@
     return out.size ? s + " | " + [...out].join(" ") : s;
   }
   const MARCA_PRODUTO = "BAP"; // todo produto do catálogo é BAP
-  const APELIDOS = { CHEVROLET: "GM CHEVY", VOLKSWAGEN: "VW VOLKS", "MERCEDES-BENZ": "MB MERCEDES BENZ", "MERCEDES BENZ": "MB MERCEDES" };
-  const RX_MONTADORA = Object.fromEntries(Object.keys(APELIDOS).map((m) => [m, new RegExp("(^|[^A-Z])" + m.replace(/[-\s]/g, "[\\s-]?") + "(?![A-Z])")]));
+  const APELIDOS = {
+    CHEVROLET: "GM CHEVY",
+    GM: "CHEVROLET CHEVY",
+    CHEVY: "CHEVROLET GM",
+    VOLKSWAGEN: "VW VOLKS",
+    VW: "VOLKSWAGEN VOLKS",
+    VOLKS: "VOLKSWAGEN VW",
+    "MERCEDES-BENZ": "MB MERCEDES BENZ",
+    "MERCEDES BENZ": "MB MERCEDES-BENZ",
+    MB: "MERCEDES-BENZ MERCEDES BENZ",
+    MERCEDES: "MB MERCEDES-BENZ BENZ",
+  };
+  const RX_MONTADORA = Object.fromEntries(Object.keys(APELIDOS).map((m) => [m, new RegExp("(^|[^A-Z0-9])" + m.replace(/[-\s]/g, "[\\s-]?") + "(?![A-Z0-9])")]));
 
   // multi = peça de 2 ou mais palavras vizinhas: casa como código inteiro (BAP, referência, EAN) ou como texto; como
   // pedaço de código, só se toda palavra é um grupo de código (tem número e não é veículo, motor nem ano: "33 000",
