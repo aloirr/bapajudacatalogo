@@ -10,11 +10,7 @@ concurrency:
   group: testes-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
-  navegador:
-    strategy:
-      fail-fast: false
-      matrix:
-        modo: [publico, login]
+  site:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,28 +45,26 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
 
-      - name: Testes do site (buscas, página do produto, 390 px, console, palavra interna)
-        if: matrix.modo == 'publico'
-        run: node scripts/testar_site.mjs --conhecidos testes/conhecidos.json
-
-      - name: Testes do site com login (T-0022; serviço local com valores falsos gerados no teste)
-        if: matrix.modo == 'login'
-        run: node scripts/testar_site.mjs --login --conhecidos testes/conhecidos.json --prints testes/prints/login
+      - name: Testar os dois modos em portas e pastas distintas
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/testar_site.mjs --conhecidos testes/conhecidos.json &
+          pid=$!
+          login=0
+          publico=0
+          node scripts/testar_site.mjs --login --conhecidos testes/conhecidos.json --prints testes/prints/login || login=$?
+          wait "$pid" || publico=$?
+          echo "público=$publico login=$login"
+          if (( publico != 0 || login != 0 )); then exit 1; fi
 
       - name: Guardar os prints (1366 e 390 px)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: prints-testes-site-${{ matrix.modo }}
-          path: testes/prints/${{ matrix.modo == 'login' && 'login' || 'ultima' }}/
+          name: prints-testes-site
+          path: |
+            testes/prints/ultima/
+            testes/prints/login/
           if-no-files-found: warn
           retention-days: 14
-
-  site:
-    if: always()
-    needs: navegador
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Exigir os dois modos de navegação
-        run: test "${{ needs.navegador.result }}" = success
