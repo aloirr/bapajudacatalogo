@@ -12,7 +12,7 @@ import { lerXlsx, criarEstoque, DESCOMPACTADO_MAX, LINHAS_MAX } from './estoque.
 import { zipar, xlsxFicticio } from './xlsx-ficticio.mjs';
 import { proximaRecarga, agendarRecarga } from './recarga.mjs';
 import { cnpjValido, temCampoProibido } from './historico.mjs';
-import { ORCAMENTO_LINK_TTL_SEG } from './orcamentos.mjs';
+import { ORCAMENTO_LINK_TTL_SEG, gerarPdfOrcamento } from './orcamentos.mjs';
 import { execFile } from 'node:child_process';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -1888,3 +1888,36 @@ test('CAT-COMPROU: link público assinado (7 dias) para PDF de orçamento (/api/
   assert.ok(!todosLogs.includes(segredoPdfCustom), 'log não pode vazar segredo PDF');
   assert.ok(!todosLogs.includes('12345678000195'), 'log não pode vazar CNPJ');
 });
+
+test('1C-04 / RD-3C-04: PDF A4 de orçamento embute logotipo oficial (/XObject /Image + /SMask), contraste #FFFFFF e rodapé limpo', () => {
+  const buf = gerarPdfOrcamento({
+    numero: 'ORC-2026-0042',
+    criado_em: '2026-12-13T17:56:00.000Z',
+    data_manaus: '13/12/2026 13:56 (Manaus)',
+    usuario: 'cliente.demo',
+    solicitante: 'Cliente Demo',
+    cliente: { nome: 'AUTOPORT DEMO LTDA', cnpj: '12345678000195', cnpj_formatado: '12.345.678/0001-95' },
+    observacao: '',
+    itens: [
+      { codigo: 'AMT7115', descricao: 'AMORTECEDOR DIANTEIRO', aplicacao: 'FIAT Dobló 2001-2021', quantidade: 2 },
+    ],
+  });
+  const pdfTxt = buf.toString('latin1');
+  assert.ok(pdfTxt.startsWith('%PDF-1.4'));
+  assert.ok(pdfTxt.includes('%%EOF'));
+  // 1C-04: XObject Image + SMask do logotipo oficial desenhado via /ImLogo Do (sem remontar "BAP AUTOPARTS" em texto no cabeçalho)
+  assert.match(pdfTxt, /\/Type \/XObject \/Subtype \/Image \/Width 226 \/Height 312 \/ColorSpace \/DeviceRGB \/BitsPerComponent 8 \/SMask \d+ 0 R \/Filter \/FlateDecode/);
+  assert.match(pdfTxt, /\/XObject << \/ImLogo \d+ 0 R >>/);
+  assert.match(pdfTxt, /\/ImLogo Do Q/);
+  assert.doesNotMatch(pdfTxt, /\/F2 17 Tf[^\n]*\(BAP AUTOPARTS\)/, 'não deve remontar marca em texto puro 17pt no cabeçalho');
+  // Contraste #FFFFFF (1 1 1 rg) no número do orçamento e na data (Manaus)
+  assert.match(pdfTxt, /1 1 1 rg BT \/F2 14 Tf [^\n]*\(ORC-2026-0042\) Tj ET/);
+  assert.match(pdfTxt, /1 1 1 rg BT \/F1 8\.5 Tf [^\n]*\(13\/12\/2026 13:56 \\\(Manaus\\\)\) Tj ET/);
+  // RD-3C-04: rodapé limpo sem repetir BAP AUTOPARTS duas vezes nem URL local
+  const ocorrenciasBap = (pdfTxt.match(/BAP AUTOPARTS/g) || []).length;
+  assert.equal(ocorrenciasBap, 1, 'BAP AUTOPARTS deve aparecer uma única vez no rodapé do PDF');
+  assert.doesNotMatch(pdfTxt, /127\.0\.0\.1|localhost/i);
+  // Trava inegociável: zero preço, valor ou estoque
+  assert.ok(!/(?:R\$|pre[cç]o|estoque|valor|margem|custo)/i.test(pdfTxt), 'PDF não pode conter preço/valor/estoque');
+});
+

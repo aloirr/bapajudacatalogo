@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import { formatarCnpj, gravarAtomico, limparTexto, normCnpj, temCampoProibido } from './historico.mjs';
 
 export const ORCAMENTO_MAX_BYTES = 128 * 1024;
@@ -219,11 +221,112 @@ function quebrarLinhas(texto, maxChars) {
   return linhas;
 }
 
+const CAMINHO_LOGO_BRANCO = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../site/assets/logo_branco.png',
+);
+
+let _cacheLogoPdf = null;
+
+function paethPredictor(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+function decodificarPngRgbaParaPdf(buf) {
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!Buffer.isBuffer(buf) || buf.length < 33 || !buf.subarray(0, 8).equals(sig)) {
+    throw new Error('Ativo PNG do logotipo oficial inválido.');
+  }
+  let pos = 8;
+  let largura = 0;
+  let altura = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let interlace = 0;
+  const idats = [];
+  while (pos + 12 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const tipo = buf.toString('ascii', pos + 4, pos + 8);
+    const dadosIni = pos + 8;
+    const dadosFim = dadosIni + len;
+    if (dadosFim + 4 > buf.length) break;
+    if (tipo === 'IHDR') {
+      largura = buf.readUInt32BE(dadosIni);
+      altura = buf.readUInt32BE(dadosIni + 4);
+      bitDepth = buf[dadosIni + 8];
+      colorType = buf[dadosIni + 9];
+      interlace = buf[dadosIni + 12];
+    } else if (tipo === 'IDAT') {
+      idats.push(buf.subarray(dadosIni, dadosFim));
+    } else if (tipo === 'IEND') {
+      break;
+    }
+    pos = dadosFim + 4;
+  }
+  if (!largura || !altura || bitDepth !== 8 || (colorType !== 6 && colorType !== 2) || interlace !== 0) {
+    throw new Error(`Formato PNG não suportado no logotipo oficial (ct=${colorType}, bd=${bitDepth}, il=${interlace}).`);
+  }
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = largura * bpp;
+  const inflado = zlib.inflateSync(Buffer.concat(idats));
+  const rgb = Buffer.alloc(largura * altura * 3);
+  const alpha = colorType === 6 ? Buffer.alloc(largura * altura) : null;
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < altura; y++) {
+    const rowOff = y * (stride + 1);
+    const filtro = inflado[rowOff];
+    const atual = Buffer.alloc(stride);
+    for (let i = 0; i < stride; i++) {
+      const raw = inflado[rowOff + 1 + i];
+      const a = i >= bpp ? atual[i - bpp] : 0;
+      const b = prev[i];
+      const c = i >= bpp ? prev[i - bpp] : 0;
+      let val = raw;
+      if (filtro === 1) val = (raw + a) & 0xff;
+      else if (filtro === 2) val = (raw + b) & 0xff;
+      else if (filtro === 3) val = (raw + ((a + b) >> 1)) & 0xff;
+      else if (filtro === 4) val = (raw + paethPredictor(a, b, c)) & 0xff;
+      atual[i] = val;
+    }
+    prev = atual;
+    for (let x = 0; x < largura; x++) {
+      const px = x * bpp;
+      const dstRgb = (y * largura + x) * 3;
+      rgb[dstRgb] = atual[px];
+      rgb[dstRgb + 1] = atual[px + 1];
+      rgb[dstRgb + 2] = atual[px + 2];
+      if (alpha) alpha[y * largura + x] = atual[px + 3];
+    }
+  }
+  return {
+    largura,
+    altura,
+    rgbDeflate: zlib.deflateSync(rgb),
+    alphaDeflate: alpha ? zlib.deflateSync(alpha) : null,
+  };
+}
+
+function carregarLogoBrancoPdf() {
+  if (_cacheLogoPdf) return _cacheLogoPdf;
+  const bytes = fs.readFileSync(CAMINHO_LOGO_BRANCO);
+  _cacheLogoPdf = decodificarPngRgbaParaPdf(bytes);
+  return _cacheLogoPdf;
+}
+
 export function gerarPdfOrcamento(orc) {
   const W = 595.28;
   const H = 841.89;
   const M = 36;
   const UW = W - 2 * M;
+  const logo = carregarLogoBrancoPdf();
+  const logoAlt = 48;
+  const logoLarg = Number((logoAlt * (logo.largura / logo.altura)).toFixed(2));
 
   const paginas = [];
   let cmds = [];
@@ -236,22 +339,51 @@ export function gerarPdfOrcamento(orc) {
   const linha = (x1, y1, x2, y2, rgb = [0.85, 0.87, 0.9], larg = 0.6) => {
     cmds.push(`${rgb[0]} ${rgb[1]} ${rgb[2]} RG ${larg} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
   };
+  const misturar = (a, b, t) => [
+    Number((a[0] + (b[0] - a[0]) * t).toFixed(4)),
+    Number((a[1] + (b[1] - a[1]) * t).toFixed(4)),
+    Number((a[2] + (b[2] - a[2]) * t).toFixed(4)),
+  ];
 
-  const corEscuro = [0.082, 0.082, 0.082];      // #151515
-  const corVerde = [0.384, 0.733, 0.278];       // #62BB47
-  const corVerdeEsc = [0.18, 0.42, 0.122];      // #2E6B1F
-  const corCinza = [0.357, 0.384, 0.369];       // #5B625E
-  const corZebra = [0.957, 0.961, 0.957];       // #F4F5F4
+  // Paleta oficial Catálogo BAP (--g-catalogo aprovado na V4)
+  const corEscuro = [0.0824, 0.0824, 0.0824];     // #151515
+  const corTexto = [0.1216, 0.1412, 0.1333];      // #1F2422
+  const corPontaVerde = [0.2196, 0.4902, 0.1569]; // color-mix(#3E8F2B 85%, #151515)
+  const corVerde = [0.3843, 0.7333, 0.2784];      // #62BB47
+  const corVerdeEsc = [0.1804, 0.4196, 0.1216];   // #2E6B1F
+  const corCinza = [0.3569, 0.3843, 0.3686];      // #5B625E
+  const corZebra = [0.9569, 0.9608, 0.9569];      // #F4F5F4
+  const corSubCab = [0.8627, 0.9412, 0.8471];     // #DCF0D8
+  const corRodapeTxt = [0.8471, 0.8863, 0.8588];  // #D8E2DB
   const corBranco = [1, 1, 1];
+
+  const desenharDegradeCabecalho = (yBase, altura) => {
+    const passos = 48;
+    const largFatia = W / passos;
+    for (let i = 0; i < passos; i++) {
+      const t = (i + 0.5) / passos;
+      const rgb = t <= 0.55
+        ? misturar(corEscuro, corTexto, t / 0.55)
+        : misturar(corTexto, corPontaVerde, (t - 0.55) / 0.45);
+      const x = i * largFatia;
+      const w = i === passos - 1 ? W - x : largFatia + 0.6;
+      retangulo(x, yBase, w, altura, rgb);
+    }
+  };
 
   const iniciarPagina = (numPag) => {
     cmds = [];
-    retangulo(0, H - 72, W, 72, corEscuro);
+    // Faixa superior com degradê oficial --g-catalogo + fio verde #62BB47
+    desenharDegradeCabecalho(H - 72, 72);
     retangulo(0, H - 75, W, 3, corVerde);
-    texto(M, H - 34, 'BAP AUTOPARTS', { tam: 17, fonte: 'F2', rgb: corBranco });
-    texto(M, H - 52, 'SOLICITAÇÃO DE ORÇAMENTO DE PEÇAS', { tam: 9, fonte: 'F1', rgb: [0.85, 0.92, 0.84] });
-    texto(W - M - 160, H - 34, orc.numero, { tam: 14, fonte: 'F2', rgb: corVerde });
-    texto(W - M - 160, H - 52, orc.data_manaus || dataManaus(orc.criado_em).texto, { tam: 8.5, fonte: 'F1', rgb: [0.85, 0.88, 0.86] });
+    // Logotipo oficial BAP AUTOPARTS (XObject /ImLogo com área de proteção vertical de 12 pt)
+    const logoY = H - 60;
+    cmds.push(`q ${logoLarg.toFixed(2)} 0 0 ${logoAlt.toFixed(2)} ${M.toFixed(2)} ${logoY.toFixed(2)} cm /ImLogo Do Q`);
+    // Identificação do documento ao lado do logotipo oficial (nunca remonta a marca em texto puro)
+    texto(M + logoLarg + 14, H - 40, 'SOLICITAÇÃO DE ORÇAMENTO DE PEÇAS', { tam: 9.5, fonte: 'F2', rgb: corSubCab });
+    // Número do orçamento e data/hora de Manaus em #FFFFFF (alto contraste sobre a ponta verde)
+    texto(W - M - 160, H - 32, orc.numero, { tam: 14, fonte: 'F2', rgb: corBranco });
+    texto(W - M - 160, H - 49, orc.data_manaus || dataManaus(orc.criado_em).texto, { tam: 8.5, fonte: 'F1', rgb: corBranco });
 
     let y = H - 96;
     if (numPag === 1) {
@@ -279,13 +411,14 @@ export function gerarPdfOrcamento(orc) {
 
   const comRodape = (conteudo, numPag, totalPags) => {
     cmds = [conteudo];
-    retangulo(0, 0, W, 38, corEscuro);
-    retangulo(0, 38, W, 2, corVerde);
-    texto(M, 22, 'Solicitação de orçamento BAP AUTOPARTS. Condições comerciais e prazo serão confirmados pela equipe de vendas.', {
-      tam: 7.5, fonte: 'F1', rgb: [0.88, 0.9, 0.89],
+    retangulo(0, 0, W, 34, corEscuro);
+    retangulo(0, 34, W, 2, corVerde);
+    texto(M, 13, 'Catálogo BAP AUTOPARTS · Solicitação para cotação com a equipe de vendas.', {
+      tam: 8, fonte: 'F1', rgb: corRodapeTxt,
     });
-    texto(M, 9, `BAP AUTOPARTS · ${orc.numero} · Página ${numPag} de ${totalPags}`, {
-      tam: 7.5, fonte: 'F1', rgb: [0.72, 0.78, 0.74],
+    const txtPag = `Página ${numPag} de ${totalPags}`;
+    texto(W - M - Math.max(54, txtPag.length * 4.4), 13, txtPag, {
+      tam: 8, fonte: 'F1', rgb: corRodapeTxt,
     });
     return cmds.join('\n');
   };
@@ -338,35 +471,66 @@ export function gerarPdfOrcamento(orc) {
   const streamsFinais = rascunhos.map((conteudo, i) => comRodape(conteudo, i + 1, rascunhos.length));
 
   const objetos = [];
-  const addObj = (corpo) => { objetos.push(corpo); return objetos.length; };
+  const addObj = (corpo) => {
+    objetos.push(Buffer.isBuffer(corpo) ? corpo : Buffer.from(corpo, 'latin1'));
+    return objetos.length;
+  };
+  const addStreamObj = (dic, streamBuf) => addObj(Buffer.concat([
+    Buffer.from(`${dic}\nstream\n`, 'latin1'),
+    streamBuf,
+    Buffer.from('\nendstream', 'latin1'),
+  ]));
+
   const idCatalog = addObj('');
   const idPages = addObj('');
   const idF1 = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const idF2 = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const idLogoMask = logo.alphaDeflate
+    ? addStreamObj(
+      `<< /Type /XObject /Subtype /Image /Width ${logo.largura} /Height ${logo.altura} ` +
+      `/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.alphaDeflate.length} >>`,
+      logo.alphaDeflate,
+    )
+    : null;
+  const idLogoImg = addStreamObj(
+    `<< /Type /XObject /Subtype /Image /Width ${logo.largura} /Height ${logo.altura} ` +
+    `/ColorSpace /DeviceRGB /BitsPerComponent 8${idLogoMask ? ` /SMask ${idLogoMask} 0 R` : ''} ` +
+    `/Filter /FlateDecode /Length ${logo.rgbDeflate.length} >>`,
+    logo.rgbDeflate,
+  );
+
   const pageIds = [];
   for (const st of streamsFinais) {
     const buf = Buffer.from(st, 'latin1');
-    const idStream = addObj(`<< /Length ${buf.length} >>\nstream\n${st}\nendstream`);
+    const idStream = addStreamObj(`<< /Length ${buf.length} >>`, buf);
     const idPage = addObj(
       `<< /Type /Page /Parent ${idPages} 0 R /MediaBox [0 0 ${W} ${H}] ` +
-      `/Resources << /Font << /F1 ${idF1} 0 R /F2 ${idF2} 0 R >> >> /Contents ${idStream} 0 R >>`
+      `/Resources << /Font << /F1 ${idF1} 0 R /F2 ${idF2} 0 R >> /XObject << /ImLogo ${idLogoImg} 0 R >> >> /Contents ${idStream} 0 R >>`,
     );
     pageIds.push(idPage);
   }
-  objetos[idPages - 1] = `<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
-  objetos[idCatalog - 1] = `<< /Type /Catalog /Pages ${idPages} 0 R >>`;
+  objetos[idPages - 1] = Buffer.from(
+    `<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(' ')}] /Count ${pageIds.length} >>`,
+    'latin1',
+  );
+  objetos[idCatalog - 1] = Buffer.from(`<< /Type /Catalog /Pages ${idPages} 0 R >>`, 'latin1');
 
-  let pdf = '%PDF-1.4\n';
+  const partes = [Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'latin1')];
+  let offset = partes[0].length;
   const offsets = [0];
   for (let i = 0; i < objetos.length; i++) {
-    offsets.push(Buffer.byteLength(pdf, 'latin1'));
-    pdf += `${i + 1} 0 obj\n${objetos[i]}\nendobj\n`;
+    offsets.push(offset);
+    const cab = Buffer.from(`${i + 1} 0 obj\n`, 'latin1');
+    const fim = Buffer.from('\nendobj\n', 'latin1');
+    partes.push(cab, objetos[i], fim);
+    offset += cab.length + objetos[i].length + fim.length;
   }
-  const xrefPos = Buffer.byteLength(pdf, 'latin1');
-  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
+  const xrefPos = offset;
+  let xref = `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
   for (let i = 1; i <= objetos.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    xref += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
   }
-  pdf += `trailer\n<< /Size ${objetos.length + 1} /Root ${idCatalog} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
+  xref += `trailer\n<< /Size ${objetos.length + 1} /Root ${idCatalog} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  partes.push(Buffer.from(xref, 'latin1'));
+  return Buffer.concat(partes);
 }
