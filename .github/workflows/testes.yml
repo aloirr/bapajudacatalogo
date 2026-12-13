@@ -7,18 +7,26 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: testes-${{ github.head_ref }}
+  group: testes-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
-  site:
+  navegador:
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: [publico, login]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
       - name: Python e openpyxl
         run: python -m pip install -q -r requirements.txt
 
@@ -42,18 +50,27 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
 
       - name: Testes do site (buscas, página do produto, 390 px, console, palavra interna)
+        if: matrix.modo == 'publico'
         run: node scripts/testar_site.mjs --conhecidos testes/conhecidos.json
 
       - name: Testes do site com login (T-0022; serviço local com valores falsos gerados no teste)
+        if: matrix.modo == 'login'
         run: node scripts/testar_site.mjs --login --conhecidos testes/conhecidos.json --prints testes/prints/login
 
       - name: Guardar os prints (1366 e 390 px)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: prints-testes-site
-          path: |
-            testes/prints/ultima/
-            testes/prints/login/
+          name: prints-testes-site-${{ matrix.modo }}
+          path: testes/prints/${{ matrix.modo == 'login' && 'login' || 'ultima' }}/
           if-no-files-found: warn
           retention-days: 14
+
+  site:
+    if: always()
+    needs: navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Exigir os dois modos de navegação
+        run: test "${{ needs.navegador.result }}" = success
