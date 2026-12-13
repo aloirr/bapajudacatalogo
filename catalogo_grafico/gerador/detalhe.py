@@ -257,7 +257,7 @@ def _base10():
     global _BASE10
     if _BASE10 is None:
         _BASE10 = {}
-        for fn in ('saidas/BASE_BAP_UNIFICADA_PRODUTOS_BAP_v10.xlsx', 'entradas/BASE_BAP_UNIFICADA_PRODUTOS_BAP_v10.xlsx',
+        for fn in (os.path.join(AQUI, 'saidas', 'BASE_BAP_UNIFICADA_PRODUTOS_BAP_v10.xlsx'), os.path.join(AQUI, 'entradas', 'BASE_BAP_UNIFICADA_PRODUTOS_BAP_v10.xlsx'),
                    '../../dados/versoes/BASE_BAP_UNIFICADA_PRODUTOS_BAP_v10.xlsx'):   # a v10 está no Git em dados/versoes
             p = os.path.join(AQUI, fn)
             if os.path.exists(p):

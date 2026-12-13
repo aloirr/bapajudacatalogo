@@ -1,3 +1,5 @@
+import os
+_AQUI = os.path.dirname(os.path.abspath(__file__))
 """Catálogo BAP 2026 — versão impressa A4 para gráfica (CMYK, sangria 3 mm), no novo modelo por sistema."""
 import re, html, collections
 from PIL import Image
@@ -467,7 +469,7 @@ def capa(dc):
     for i in range(6):
         x = MX + 20 + (i % 3) * 142; y = 620 + (i // 3) * 122
         dc.rect(x, y, 130, 110, fill='white', r=14)
-        dc.image(f'dimg/capa_{i + 1}.png', x + 10, y + 16, 110, 78)
+        dc.image(os.path.join(_AQUI, f'dimg/capa_{i + 1}.png'), x + 10, y + 16, 110, 78)
     dc.rect(0, H - 56, W, 56, fill='green')
     dc.label(MX + 20, H - 56 + 20, 'www.bapautoparts.com.br', 12, 'white', 'PB')
     dc.label(W - MX, H - 56 + 20, '@bapautoparts', 12, 'white', 'PM', 0, 'right')
@@ -567,7 +569,7 @@ def contracapa(dc):
     dc.rect(0, 0, W, H, fill='black')
     dc.circle(W / 2, 500, 260, 'green'); dc.circle(W / 2, 500, 205, 'black')
     lh = 220; lwid = lh * 1420 / 1955
-    dc.image('dimg/logo_grande.png', W / 2 - lwid / 2, 500 - lh / 2, lwid, lh)
+    dc.image(os.path.join(_AQUI, 'dimg/logo_grande.png'), W / 2 - lwid / 2, 500 - lh / 2, lwid, lh)
     dc.label(W / 2, 840, 'Onde houver movimento, haverá uma peça BAP garantindo o caminho.', 15, 'white', 'PB', 0, 'center')
     dc.label(W / 2, 876, 'www.bapautoparts.com.br  ·  @bapautoparts', 13, 'green2', 'PM', 0, 'center')
     t1 = f'Catálogo BAP {ANO} · '; t3 = ' — exclusivo do time BAP. Proibida a distribuição a clientes e terceiros.'

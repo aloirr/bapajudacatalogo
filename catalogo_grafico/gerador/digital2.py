@@ -9,12 +9,14 @@ from reportlab.lib.colors import HexColor
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from pathlib import Path
+_GERADOR_DIR = Path(__file__).resolve().parent
 import datas
 import tags as TG
 from plural import plural
 from quebra import NBSP  # B8: o import também instala a quebra (palavra longa no espaço inseparável ou no separador, não no meio)
 
-FD = 'fontes/'
+FD = str(_GERADOR_DIR / 'fontes') + '/'
 for n, f in [('PR', 'Poppins-Regular'), ('PM', 'Poppins-Medium'), ('PB', 'Poppins-Bold')]:
     pdfmetrics.registerFont(TTFont(n, FD + f + '.ttf'))
 pdfmetrics.registerFontFamily('PR', normal='PR', bold='PB', italic='PR', boldItalic='PB')
@@ -44,14 +46,14 @@ APP_LARGO = CW - CODE_W - GAP - 2 * PAD
 YMAX = H - FOOT - 14
 SITE = 'https://www.bapautoparts.com.br'
 _SITE_DOM = SITE.removeprefix('https://')
-LOGO = 'dimg/capa_0.png'
+LOGO = str(_GERADOR_DIR / 'dimg' / 'capa_0.png')
 LEGAL_B = 'USO INTERNO E CONFIDENCIAL'
 SITE_IG = f'{_SITE_DOM}  ·  @bapautoparts'
 OBS_DISP = 'Consulte a disponibilidade na sua região.'   # rodapé das páginas (R-20261120-212000-alexandre, "3) a")
 LEGAL_R = ' — material exclusivo do time BAP. Proibida a distribuição a clientes e terceiros. Imagens ilustrativas.'
 
 # ---------------------------------------------------------------- dados + correções
-with open('digital_data.json') as _fdd:
+with open(_GERADOR_DIR / 'digital_data.json') as _fdd:
     fams = json.load(_fdd)
 for _f in fams:                                  # " nan" (célula vazia) depois da montadora: sai e a marca fica (P3 da v21)
     for _r in _f['rows']:
@@ -61,7 +63,7 @@ byname = {f['name']: f for f in fams}
 pneus, inter = byname['Pneus e Câmaras de Ar Moto'], byname['Interruptores']
 mov = [r for r in pneus['rows'] if r['code'].startswith('INT16')]
 pneus['rows'] = [r for r in pneus['rows'] if not r['code'].startswith('INT16')]
-IF = pd.read_excel('entradas/CATALOGO_BAP_INTERRUPTORES.xlsx', 'APLICACAO POR MARCA')
+IF = pd.read_excel(str(_GERADOR_DIR / 'entradas') + '/CATALOGO_BAP_INTERRUPTORES.xlsx', 'APLICACAO POR MARCA')
 BR = {'MERCEDES-BENZ': 'MB', 'VW': 'VW', 'VOLKSWAGEN': 'VW', 'VOLVO': 'VOLVO'}
 for r in mov:
     g = IF[IF['BAP PN'] == r['code']]
@@ -478,7 +480,7 @@ def capa(dc):
     for i in range(6):
         x = MX + 20 + (i % 3) * 142; y = 620 + (i // 3) * 122
         dc.rect(x, y, 130, 110, fill='white', r=14)
-        dc.image(f'dimg/capa_{i + 1}.png', x + 10, y + 16, 110, 78)
+        dc.image(str(_GERADOR_DIR / f'dimg/capa_{i + 1}.png'), x + 10, y + 16, 110, 78)
     dc.rect(0, H - 56, W, 56, fill='green')
     dc.label(MX + 20, H - 56 + 20, _SITE_DOM, 12, 'white', 'PB')
     dc.label(W - MX, H - 56 + 20, '@bapautoparts', 12, 'white', 'PM', 0, 'right')
@@ -530,7 +532,7 @@ def contracapa(dc):
     dc.rect(0, 0, W, H, fill='black')
     dc.circle(W / 2, 500, 260, 'green'); dc.circle(W / 2, 500, 205, 'black')
     lh = 220; lwid = lh * 1420 / 1955
-    dc.image('dimg/logo_grande.png', W / 2 - lwid / 2, 500 - lh / 2, lwid, lh)
+    dc.image(str(_GERADOR_DIR / 'dimg/logo_grande.png'), W / 2 - lwid / 2, 500 - lh / 2, lwid, lh)
     dc.label(W / 2, 840, 'Onde houver movimento, haverá uma peça BAP garantindo o caminho.', 15, 'white', 'PB', 0, 'center')
     dc.label(W / 2, 876, SITE_IG, 13, 'green2', 'PM', 0, 'center')
     t1 = f'Catálogo BAP {ANO} · '; t3 = ' — exclusivo do time BAP. Proibida a distribuição a clientes e terceiros.'
