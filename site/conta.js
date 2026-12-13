@@ -1,5 +1,5 @@
 /* Botão do canto (T-0022): a conta de quem entrou no catálogo, lida de GET /api/eu (serviço de login).
-   Mostra a logo da empresa (ou a da BAP, sem logo ou com 404), o nome e a empresa; aberto, "Trocar senha" e "Sair" e,
+   Mostra a logo da empresa (ou um avatar circular com as iniciais, sem logo ou com 404), o nome e a empresa; aberto, "Trocar senha" e "Sair" e,
    para o admin, o grupo Administração ("Criar usuários" e "Catálogos, materiais e treinamentos").
    Com "estoque: true" no /api/eu (o admin sempre; T-0034), o "Estoque" entra no alto do menu da conta, fora do grupo
    Administração, e no menu de cima.
@@ -9,7 +9,7 @@
    dele é o BAP.api (/entrar/comum.js, que vem antes). */
 (function () {
   "use strict";
-  const { esc, api, LOGO_BAP } = window.BAP;
+  const { esc, api } = window.BAP;
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = {
     usuarios: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/>'),
@@ -52,7 +52,10 @@
 
   function iniciaisNome(nome, usuario) {
     const limpo = String(nome || usuario || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-    const partes = limpo.split(/\s+/).filter((p) => p && !/^(de|da|do|das|dos|e)$/i.test(p));
+    const partes = limpo
+      .split(/\s+/)
+      .map((p) => p.replace(/[^A-Za-z0-9]/g, ""))
+      .filter((p) => p && !/^(de|da|do|das|dos|e)$/i.test(p));
     if (partes.length >= 2) return (partes[0][0] + partes[1][0]).toUpperCase();
     const base = (partes[0] || limpo.replace(/[^A-Za-z0-9]/g, "")).toUpperCase();
     return base.slice(0, 2) || "US";
@@ -62,7 +65,7 @@
     const ini = esc(iniciaisNome(eu.nome, eu.usuario));
     const cls = grande ? "conta-avatar conta-avatar-g" : "conta-avatar";
     if (!eu.temLogo) return `<span class="${cls}" aria-hidden="true">${ini}</span>`;
-    return `<span class="conta-logo"><img src="/api/eu/logo" alt="${esc(alt)}" onerror="var p=this.parentElement;if(p){var s=document.createElement('span');s.className='${cls}';s.setAttribute('aria-hidden','true');s.textContent='${ini}';p.replaceWith(s);}"></span>`;
+    return `<span class="conta-logo"><img src="/api/eu/logo" alt="${esc(alt)}" data-ini="${ini}" data-cls="${cls}" onerror="var p=this.parentElement;if(p){var s=document.createElement('span');s.className=this.dataset.cls;s.setAttribute('aria-hidden','true');s.textContent=this.dataset.ini;p.replaceWith(s);}"></span>`;
   }
 
   function montar(eu) {

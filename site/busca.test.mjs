@@ -229,28 +229,58 @@ test("1C-03: site/conta.js gera avatar de iniciais sem duplicar logo BAP e prese
   const vend = await montarConta({ usuario: "bap.vendedor", nome: "João Vendedor", empresa: "BAP AUTOPARTS", admin: false, estoque: true, temLogo: false, trocarSenha: false }, "/estoque");
   assert.match(vend.caixa.innerHTML, /<span class="conta-avatar" aria-hidden="true">JV<\/span>/);
 
-  // Cliente com logo própria: mantém /api/eu/logo com fallback para avatar
+  // Cliente com logo própria: mantém /api/eu/logo com fallback via dataset (sem interpolação JS no onerror)
   const cli = await montarConta({ usuario: "cli", nome: "Maria Silva", empresa: "AUTO PECAS DEMO", admin: false, estoque: false, temLogo: true, trocarSenha: false }, "/");
   assert.match(cli.caixa.innerHTML, /<span class="conta-logo"><img src="\/api\/eu\/logo"/);
-  assert.match(cli.caixa.innerHTML, /MS/);
+  assert.match(cli.caixa.innerHTML, /data-ini="MS"/);
+  assert.match(cli.caixa.innerHTML, /data-cls="conta-avatar"/);
+  assert.match(cli.caixa.innerHTML, /data-cls="conta-avatar conta-avatar-g"/);
+  assert.match(cli.caixa.innerHTML, /this\.dataset\.ini/);
+  assert.match(cli.caixa.innerHTML, /this\.dataset\.cls/);
+
+  // Nome com apóstrofo/pontuação (ex.: D'Angelo): iniciais sanitizadas sem aspa/&#39; (tanto sem logo quanto com logo)
+  const dang = await montarConta({ usuario: "dangelo", nome: "D'Angelo", empresa: "AUTO PECAS DEMO", admin: false, estoque: false, temLogo: false, trocarSenha: false }, "/");
+  assert.match(dang.caixa.innerHTML, /<span class="conta-avatar" aria-hidden="true">DA<\/span>/);
+  assert.match(dang.caixa.innerHTML, /<span class="conta-avatar conta-avatar-g" aria-hidden="true">DA<\/span>/);
+  assert.doesNotMatch(dang.caixa.innerHTML, /data-ini="[^"]*['&#]/);
+
+  const dangLogo = await montarConta({ usuario: "dangelo", nome: "D'Angelo", empresa: "AUTO PECAS DEMO", admin: false, estoque: false, temLogo: true, trocarSenha: false }, "/");
+  assert.match(dangLogo.caixa.innerHTML, /data-ini="DA"/);
+  assert.doesNotMatch(dangLogo.caixa.innerHTML, /data-ini="[^"]*['&#]/);
+  assert.doesNotMatch(dangLogo.caixa.innerHTML, /onerror="[^"]*&#39;/);
+  assert.match(dangLogo.caixa.innerHTML, /<b>D&#39;Angelo<\/b>/);
+
+  // Constante morta LOGO_BAP removida de site/conta.js
+  assert.doesNotMatch(CONTA_JS, /\bLOGO_BAP\b/);
 });
 
-test("1C-03: CSS garante breakpoint intermediário 641–900 px, barra fixa acima do rodapé e FOTOS_PRODUTOS.zip sem corte", () => {
-  // Breakpoint intermediário <= 900 px do cabeçalho em site/styles.css
+test("1C-03: CSS preserva .conta-avatar em .conta-cab, restringe 641–900 px e aplica 44px + safe-area em dados.css", () => {
+  // .conta-cab não pode sobrescrever .conta-avatar / .conta-avatar-g
+  assert.match(STYLES_CSS, /\.conta-cab\s*>\s*div\s+span:not\(\.tag\)\s*\{/);
+  assert.doesNotMatch(STYLES_CSS, /\.conta-cab\s+span:not\(\.tag\)\s*\{/);
+  assert.match(STYLES_CSS, /\.conta-avatar\s*\{[^}]*color:\s*var\(--escuro\);[^}]*display:\s*inline-flex;/s);
+  assert.match(STYLES_CSS, /\.conta-avatar-g\s*\{[^}]*font-size:\s*16px;/s);
+
+  // Breakpoint intermediário restrito a 641–900 px (sem vazar para <= 640 px)
   const marcador = STYLES_CSS.indexOf("Breakpoint intermediário (641–900 px");
   assert.ok(marcador >= 0, "bloco do breakpoint intermediário 641–900 px deve existir em site/styles.css");
-  const ini900 = STYLES_CSS.indexOf("@media (max-width: 900px)", marcador);
+  const ini900 = STYLES_CSS.indexOf("@media (min-width: 641px) and (max-width: 900px)", marcador);
+  assert.ok(ini900 >= 0, "media query intermediária deve restringir min-width: 641px e max-width: 900px");
   const fim900 = STYLES_CSS.indexOf("@media (max-width: 640px)", ini900);
   const bloco900 = STYLES_CSS.slice(ini900, fim900);
   assert.match(bloco900, /\.logado \.marca span\s*\{\s*display:\s*none;/);
   assert.match(bloco900, /\.conta-bt \.conta-nome/);
   assert.doesNotMatch(bloco900, /\.menu-dados\s*\{\s*display:\s*none/);
-  assert.match(STYLES_CSS, /\.conta-avatar\s*\{/);
   assert.match(STYLES_CSS, /\.menu a\[aria-current="page"\]/);
 
-  // Barra fixa acima do rodapé escuro + botões juntos à esquerda + FOTOS_PRODUTOS.zip sem corte em dados.css
+  // Barra fixa acima do rodapé escuro + safe-area-inset-bottom + .rodape-topo >= 44 px + FOTOS_PRODUTOS.zip sem corte
   assert.match(DADOS_CSS, /--cat-altura-rodape:/);
-  assert.match(DADOS_CSS, /\.dados-barra-rodape\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*var\(--cat-altura-rodape\)/s);
+  const rodapeTopo = DADOS_CSS.match(/body\.pg-dados\s+\.rodape-topo\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px;/);
+  assert.ok(rodapeTopo, "regra body.pg-dados .rodape-topo com width e height explícitos deve existir");
+  assert.ok(Number(rodapeTopo[1]) >= 44 && Number(rodapeTopo[2]) >= 44, `.rodape-topo deve ser >= 44x44px (veio ${rodapeTopo[1]}x${rodapeTopo[2]})`);
+  assert.match(DADOS_CSS, /body\.pg-dados\s+\.rodape\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom,\s*0px\);/s);
+  assert.match(DADOS_CSS, /\.dados-barra-rodape\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*calc\(var\(--cat-altura-rodape\)\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\);/s);
+  assert.match(DADOS_CSS, /\.dados-pg\s*\{[^}]*padding:[^;]*env\(safe-area-inset-bottom,\s*0px\)/s);
   assert.match(DADOS_CSS, /\.dados-barra-in\s*\{[^}]*justify-content:\s*flex-start;/s);
   assert.match(DADOS_CSS, /\.dados-drop-tit\s*>\s*span\s*\{[^}]*text-overflow:\s*ellipsis;/s);
 });
