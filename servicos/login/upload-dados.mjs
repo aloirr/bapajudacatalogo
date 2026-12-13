@@ -66,7 +66,7 @@ const CHAVES_ITEM_PRODUTO = new Set([
 ]);
 
 const PREFIXO_SRC = '(?:(?:CROSS\\s+)?REFER[ÊE]NC(?:IA|E)S?(?:\\s+CRUZADAS?)?\\s*-|REFER[ÊE]NC(?:IA|E)S?\\s+CROSS\\b|REF\\.?\\s+CRUZADAS?\\s*-)\\s*';
-const PREFIXO_E_PN = new RegExp(`^${PREFIXO_SRC}|\\s+PN$`, 'i');
+const PREFIXO_E_PN = new RegExp(`^${PREFIXO_SRC}|\\s+PN$`, 'ig');
 const SPLIT_REFS_RE = new RegExp(
   `\\s*[;,]\\s*(?=(?:${PREFIXO_SRC})?[A-ZÀ-Ú0-9 .&/\\-]{2,30}:)|\\s+/\\s+(?=[A-ZÀ-Úa-z][\\w .&-]{1,30}\\s+\\S)`,
   'i',
@@ -78,6 +78,40 @@ const MONTADORAS = {
   'MERCEDES BENZ': 'MERCEDES-BENZ', CITROEN: 'CITROËN', 'CHEVROLET / GM': 'CHEVROLET', 'GM / CHEVROLET': 'CHEVROLET',
   'HYUNDAI / KIA': 'HYUNDAI/KIA', 'HYUNDAI/KIA MOTORS': 'HYUNDAI/KIA', 'KIA/HYUNDAI': 'HYUNDAI/KIA',
 };
+
+// Espelho fiel de scripts/gerar_site.py:223-245 ("Leve também" e sistemas de rolamentos).
+const SIS_COMPAT = {
+  SUSPENSÃO: ['SUSPENSÃO', 'DIREÇÃO'],
+  DIREÇÃO: ['DIREÇÃO', 'SUSPENSÃO'],
+  TRANSMISSÃO: ['TRANSMISSÃO', 'CÂMBIO E DIFERENCIAL', 'RODAGEM'],
+  'CÂMBIO E DIFERENCIAL': ['CÂMBIO E DIFERENCIAL', 'TRANSMISSÃO'],
+  RODAGEM: ['RODAGEM', 'FREIO'],
+  FREIO: ['FREIO', 'RODAGEM', 'QUÍMICOS'],
+  ARREFECIMENTO: ['ARREFECIMENTO', 'MOTOR', 'QUÍMICOS'],
+  MOTOR: ['MOTOR', 'ARREFECIMENTO', 'FILTRAÇÃO', 'ELÉTRICA'],
+  ELÉTRICA: ['ELÉTRICA', 'MOTOR', 'LUBRIFICANTES'],
+  FILTRAÇÃO: ['FILTRAÇÃO', 'MOTOR', 'LUBRIFICANTES'],
+  LUBRIFICANTES: ['LUBRIFICANTES', 'FILTRAÇÃO', 'ELÉTRICA'],
+  QUÍMICOS: ['QUÍMICOS', 'ARREFECIMENTO', 'FREIO'],
+};
+
+const ROL_SISTEMAS = [
+  [/CAMBIO|DIFERENCIAL|COROA|PINHAO|SATELITE|CAIXA DE (?:MUDANCA|MARCHA)|EIXO (?:PILOTO|PRIMARIO|SECUNDARIO|INTERMEDIARIO)|CONTRA ?EIXO|TRANSMISSAO MANUAL|REDUTOR|TOMADA DE FORCA/, 'CÂMBIO E DIFERENCIAL'],
+  [/CARDA|SEMI.?EIXO|EMBREAGEM|MANCAL CENTRAL/, 'TRANSMISSÃO'],
+  [/\bRODA|\bCUBO/, 'RODAGEM'],
+  [/ALTERNADOR|POLIA|TENSOR|INDUZIDO|ELETROVENTILADOR|COMANDO/, 'MOTOR'],
+];
+
+const VE_SITUACAO = 'separado';
+const FUSO_MANAUS_MS = -4 * 60 * 60 * 1000;
+
+// Espelho de scripts/gerar_site.py:568 — "DD/MM/AAAA HH:MM" em horário de Manaus (UTC-4 fixo, sem horário de verão).
+export function formatarDataManaus(ts = Date.now()) {
+  const n = typeof ts === 'number' && Number.isFinite(ts) ? ts : Date.now();
+  const d = new Date(n + FUSO_MANAUS_MS);
+  const p = (v) => String(v).padStart(2, '0');
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
 
 function limparCelula(v) {
   if (v == null) return '';
@@ -192,18 +226,111 @@ function extrasDe(texto) {
   return itens;
 }
 
-function montadoraDe(dadosAdicionais) {
-  if (!dadosAdicionais) return '';
-  for (const parte of dadosAdicionais.split('|')) {
+// Espelho fiel de scripts/gerar_site.py:248-360 (pares, sistemas, anos, montadora e aba VEICULOS).
+function paresDe(brutos) {
+  if (!brutos) return [];
+  const pares = [];
+  for (const parte of String(brutos).split('|')) {
     const idx = parte.indexOf(':');
     if (idx < 0) continue;
-    const k = normalizar(parte.slice(0, idx)).toUpperCase().trim();
-    if (k === 'MONTADORA' || k === 'MARCA_VEICULO' || k === 'MARCA VEICULO') {
-      const v = parte.slice(idx + 1).trim().toUpperCase();
-      return MONTADORAS[v] || v;
+    pares.push([parte.slice(0, idx).trim(), parte.slice(idx + 1).trim()]);
+  }
+  return pares;
+}
+
+function sistemaBase(s) {
+  const limpo = String(s || '').trim();
+  return limpo ? [limpo.toUpperCase()] : [];
+}
+
+function sistemasDe(produto, sistema, descricao, detalhe, posicao) {
+  if (String(produto || '').trim() !== 'Rolamentos') {
+    return sistemaBase(sistema);
+  }
+  const t = normalizar([descricao, detalhe, posicao].filter(Boolean).join(' | ')).toUpperCase();
+  const achou = new Set();
+  for (const [rx, nome] of ROL_SISTEMAS) {
+    if (rx.test(t)) achou.add(nome);
+  }
+  const lista = [...achou].sort();
+  return lista.length ? lista : sistemaBase(sistema);
+}
+
+function anosDe(texto) {
+  if (!texto) return [];
+  const ini = /ANO_INICIO:\s*(\d{4})/.exec(texto);
+  if (!ini) return [];
+  const fim = /ANO_FIM:\s*(\d{4})/.exec(texto);
+  return [Number(ini[1]), fim ? Number(fim[1]) : 2100];
+}
+
+function montadoraDe(pares, aplicacao) {
+  let nome = '';
+  for (const [k, v] of pares) {
+    const kNorm = normalizar(k).toUpperCase().trim();
+    if (kNorm === 'MONTADORA' || kNorm === 'MARCA_VEICULO' || kNorm === 'MARCA VEICULO') {
+      nome = v.toUpperCase();
+      break;
     }
   }
-  return '';
+  if (!nome && aplicacao) {
+    const m = /^\s*([A-ZÀ-Ú][A-ZÀ-Ú /&-]{1,25}?)\s+-\s+/.exec(aplicacao);
+    nome = m ? m[1].trim() : '';
+  }
+  nome = nome.replace(/\s+/g, ' ').replace(/^[ /-]+|[ /-]+$/g, '');
+  nome = nome.replace(/\s*\/\s*/g, '/');
+  return MONTADORAS[nome] || nome;
+}
+
+function anoVe(v) {
+  const s = limparCelula(v);
+  if (!s) return 0;
+  const n = Math.trunc(Number(s));
+  return Number.isFinite(n) && n >= 1900 && n <= 2100 ? n : 0;
+}
+
+function extrairVeiculosTabela(tabela) {
+  const cab = (tabela[0] || []).map((h) => normalizar(h).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, ''));
+  const pos = Object.fromEntries(cab.map((h, i) => [h, i]).filter(([h]) => h));
+  const faltam = ['CODIGO_BAP', 'FABRICANTE', 'MODELO', 'SITUACAO'].filter((c) => !(c in pos));
+  if (faltam.length) {
+    return { ok: false, erro: `Faltam as colunas obrigatórias ${faltam.join(', ')} na aba VEICULOS.` };
+  }
+  const cel = (l, col) => (col in pos ? limparCelula(l[pos[col]]) : '');
+  const ano = (l, col) => (col in pos ? anoVe(l[pos[col]]) : 0);
+
+  const ve = new Map();
+  const vo = new Map();
+  const vistos = new Set();
+  for (let r = 1; r < tabela.length; r++) {
+    const l = tabela[r];
+    if (!l) continue;
+    const cod = cel(l, 'CODIGO_BAP').toUpperCase();
+    if (!cod || normalizar(cel(l, 'SITUACAO')).toLowerCase() !== VE_SITUACAO) continue;
+    const fab = cel(l, 'FABRICANTE');
+    const mod = cel(l, 'MODELO');
+    const ver = cel(l, 'VERSAO');
+    if (!fab || !mod) continue;
+    let ini = ano(l, 'ANO_INICIO');
+    let fim = ano(l, 'ANO_FIM');
+    if (!ini && !fim) {
+      let oc = vo.get(cod);
+      if (!oc) { oc = []; vo.set(cod, oc); }
+      if (!oc.some(([f, m]) => f === fab && m === mod)) oc.push([fab, mod]);
+      continue;
+    }
+    if (cel(l, 'ANO_DUVIDA')) {
+      ini = 0;
+      fim = 0;
+    }
+    const chave = `${cod}\0${fab}\0${mod}\0${ver}\0${ini}\0${fim}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    let lista = ve.get(cod);
+    if (!lista) { lista = []; ve.set(cod, lista); }
+    lista.push(ini || fim ? [fab, mod, ver, ini, fim] : (ver ? [fab, mod, ver] : [fab, mod]));
+  }
+  return { ok: true, ve, vo };
 }
 
 function semMarcaConcorrente(p) {
@@ -386,11 +513,16 @@ export function processarHistoricoUpload(buf, limites = {}) {
   });
 }
 
-// Lê BASE_BAP_UNIFICADA_PRODUTOS_BAP.xlsx (aba PRODUTOS) ou JSON, aplicando lista branca FICHA e trava dura TRAVA.
+// Lê BASE_BAP_UNIFICADA_PRODUTOS_BAP.xlsx (abas PRODUTOS + VEICULOS) ou JSON, aplicando lista branca FICHA e trava dura TRAVA.
 export function processarProdutosUpload(buf, baseAtual, limites = {}) {
   if (!Buffer.isBuffer(buf) || buf.length === 0) {
     return { ok: false, erro: 'Arquivo vazio.' };
   }
+  const agoraMs = typeof limites.agora === 'function'
+    ? limites.agora()
+    : (typeof limites.agora === 'number' ? limites.agora : Date.now());
+  const geradoEm = formatarDataManaus(agoraMs);
+
   if (pareceJson(buf)) {
     let parsed;
     try { parsed = JSON.parse(buf.toString('utf8')); } catch { return { ok: false, erro: 'Arquivo JSON inválido.' }; }
@@ -404,10 +536,10 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
         })
       : parsed.produtos;
     const sanitizado = {
-      gerado_em: new Date().toISOString(),
+      gerado_em: geradoEm,
       fonte: typeof parsed.fonte === 'string' && parsed.fonte.trim() ? parsed.fonte.trim() : 'upload-admin',
       total: produtosJson.length,
-      ...(parsed.sc && typeof parsed.sc === 'object' ? { sc: parsed.sc } : (baseAtual?.sc ? { sc: baseAtual.sc } : {})),
+      sc: parsed.sc && typeof parsed.sc === 'object' ? parsed.sc : (baseAtual?.sc || SIS_COMPAT),
       produtos: produtosJson,
     };
     return validarJsonProdutosSeguro(sanitizado);
@@ -426,12 +558,32 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     }
   }
 
+  let temAbaVeiculos = false;
+  let veMapa = new Map();
+  let voMapa = new Map();
+  try {
+    const tabVe = lerXlsx(buf, { ...limites, nomeAba: 'VEICULOS' });
+    const extVe = extrairVeiculosTabela(tabVe);
+    if (!extVe.ok) return extVe;
+    temAbaVeiculos = true;
+    veMapa = extVe.ve;
+    voMapa = extVe.vo;
+  } catch (e) {
+    if (e.message !== 'aba') {
+      return { ok: false, erro: e.message === 'grande' ? 'Planilha acima do limite permitido.' : 'Aba VEICULOS da planilha .xlsx inválida.' };
+    }
+  }
+
   const cab = (tabela[0] || []).map((h) => normalizar(h).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, ''));
   const pos = Object.fromEntries(cab.map((h, i) => [h, i]).filter(([h]) => h));
   const faltam = ['CODIGO_BAP', 'DESCRICAO'].filter((c) => !(c in pos));
   if (faltam.length) {
     return { ok: false, erro: `Faltam as colunas obrigatórias ${faltam.join(', ')} na aba PRODUTOS.` };
   }
+
+  const temColAplicOuDados = ('APLICACAO' in pos) || ('DADOS_ADICIONAIS' in pos);
+  const temColDadosAd = 'DADOS_ADICIONAIS' in pos;
+  const temColProduto = 'PRODUTO' in pos;
 
   const existentes = new Map();
   for (const p of Array.isArray(baseAtual?.produtos) ? baseAtual.produtos : []) {
@@ -461,6 +613,7 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
     const la = cel(l, 'LADO');
     const refs = refsDe(cel(l, 'REFERENCIAS_CRUZADAS'), codigo);
     const dadosAd = cel(l, 'DADOS_ADICIONAIS');
+    const pares = paresDe(dadosAd);
     // Cortes T-0047 P4/P5 idênticos a gerar_site.py:395-400
     const extras = extrasDe(dadosAd).filter(([rot]) => {
       const up = normalizar(rot).toUpperCase();
@@ -469,13 +622,19 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
       if (rot === 'Modelos' && aplic) return false;
       return true;
     });
-    const mo = montadoraDe(dadosAd) || (prev?.mo || '');
+    const moCalc = montadoraDe(pares, aplic);
+    const mo = moCalc || (!temColAplicOuDados && prev?.mo ? prev.mo : '');
+    const anCalc = anosDe(dadosAd);
+    const an = anCalc.length
+      ? anCalc
+      : (!temColDadosAd && Array.isArray(prev?.an) && prev.an.length ? prev.an : []);
 
     const item = { c: codigo, d: desc };
     if (aplic) item.a = aplic;
     if (refs.length) item.r = refs;
     if (extras.length) item.x = extras;
     if (mo) item.mo = mo;
+    if (an.length) item.an = an;
     const mapCampos = [
       ['p', 'PRODUTO'], ['ca', 'CATEGORIA'], ['si', 'SISTEMA'], ['fa', 'FAMILIA'], ['li', 'LINHA'],
       ['po', 'POSICAO'], ['la', 'LADO'], ['de', 'DETALHE_CATALOGO'], ['oj', 'OFERECA_JUNTO'],
@@ -484,13 +643,33 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
       const v = cel(l, col);
       if (v) item[k] = v;
     }
-    // Preserva foto real (campo `i`), veículos (`ve` e `vo`), sistemas (`ss`) e anos (`an`) do produto existente
-    if (prev) {
-      if (prev.i && typeof prev.i === 'string') item.i = prev.i;
-      if (Array.isArray(prev.ve) && prev.ve.length && (!aplic || prev.a === aplic)) item.ve = prev.ve;
-      if (prev.vo && (!aplic || prev.a === aplic)) item.vo = prev.vo;
-      if (Array.isArray(prev.ss) && prev.ss.length) item.ss = prev.ss;
-      if (Array.isArray(prev.an) && prev.an.length) item.an = prev.an;
+
+    // Sistemas do "Leve também" (ss) — espelho de gerar_site.py:420-422
+    let posicaoAd = '';
+    for (const [k, v] of pares) {
+      if (k === 'POSICAO') posicaoAd = v;
+    }
+    const ssCalc = sistemasDe(item.p || '', item.si || '', desc, item.de || '', posicaoAd);
+    const sisBase = sistemaBase(item.si || '');
+    const ssDiferente = ssCalc.length !== sisBase.length || ssCalc.some((v, idx) => v !== sisBase[idx]);
+    if (ssDiferente) {
+      item.ss = ssCalc;
+    } else if (!temColProduto && Array.isArray(prev?.ss) && prev.ss.length) {
+      item.ss = prev.ss;
+    }
+
+    // Preserva foto real (`i`) e aplica veículos (`ve`/`vo`) da aba VEICULOS (ou preserva existentes se não houver aba VEICULOS)
+    if (prev && prev.i && typeof prev.i === 'string') {
+      item.i = prev.i;
+    }
+    if (temAbaVeiculos) {
+      const veItem = veMapa.get(codigo);
+      if (veItem && veItem.length) item.ve = veItem;
+      const voItem = voMapa.get(codigo);
+      if (voItem && voItem.length) item.vo = voItem;
+    } else if (prev) {
+      if (Array.isArray(prev.ve) && prev.ve.length) item.ve = prev.ve;
+      if (prev.vo) item.vo = prev.vo;
     }
     if (limites.fotosUploads instanceof Map && limites.fotosUploads.has(codigo)) {
       item.i = limites.fotosUploads.get(codigo);
@@ -503,10 +682,10 @@ export function processarProdutosUpload(buf, baseAtual, limites = {}) {
   }
 
   const dados = {
-    gerado_em: new Date().toISOString(),
+    gerado_em: geradoEm,
     fonte: 'upload-admin',
     total: produtos.length,
-    ...(baseAtual?.sc ? { sc: baseAtual.sc } : {}),
+    sc: baseAtual?.sc && typeof baseAtual.sc === 'object' ? baseAtual.sc : SIS_COMPAT,
     produtos,
   };
   return validarJsonProdutosSeguro(dados);
@@ -1035,7 +1214,7 @@ export function criarGestorUploads({
     return emFila(async () => {
       const atual = await lerProdutosAtual();
       const fotosUploads = await listarFotosUploads();
-      const res = processarProdutosUpload(buf, atual, { ...limites, fotosUploads });
+      const res = processarProdutosUpload(buf, atual, { ...limites, fotosUploads, agora });
       if (!res.ok) return { ok: false, status: 400, erro: res.erro };
       await garantirPasta();
       const origemAnt = arquivoProdutosAtivo();
@@ -1284,7 +1463,7 @@ export function criarGestorUploads({
 
         const novoDados = {
           ...atual,
-          gerado_em: new Date(agora()).toISOString(),
+          gerado_em: formatarDataManaus(agora()),
           total: novosProdutos.length,
           produtos: novosProdutos,
         };
@@ -1450,7 +1629,7 @@ export function criarGestorUploads({
 
         const novoDados = {
           ...atual,
-          gerado_em: new Date(agora()).toISOString(),
+          gerado_em: formatarDataManaus(agora()),
           total: produtosRestaurados.length,
           produtos: produtosRestaurados,
         };

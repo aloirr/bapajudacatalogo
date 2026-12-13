@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { criarServico } from './server.mjs';
+import { formatarDataManaus, processarProdutosUpload } from './upload-dados.mjs';
 import { xlsxFicticio, zipar } from './xlsx-ficticio.mjs';
 
 const SENHA_ADMIN = 'Admin#2026!';
@@ -13,7 +14,7 @@ const SENHA_ADMIN_NOVA = 'Admin#2026@Nova';
 const SENHA_USER = 'Teste#2026!';
 const SEGREDO = 'segredo-de-teste-com-mais-de-dezesseis-caracteres';
 
-function xlsxComAba(nomeAba, cabecalho, linhas) {
+function xlsxComAbas(abas) {
   const xmlEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const letra = (i) => (i < 26 ? String.fromCharCode(65 + i) : letra(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26)));
   const cel = (ref, v) => {
@@ -21,16 +22,26 @@ function xlsxComAba(nomeAba, cabecalho, linhas) {
     if (typeof v === 'number') return `<c r="${ref}" t="n"><v>${v}</v></c>`;
     return `<c r="${ref}" t="inlineStr"><is><t>${xmlEsc(v)}</t></is></c>`;
   };
-  const rows = [cabecalho.map((h, i) => cel(`${letra(i)}1`, h)).join('')];
-  linhas.forEach((l, k) => rows.push(cabecalho.map((h, i) => cel(`${letra(i)}${k + 2}`, l[h])).join('')));
-  const sheet = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
-    + rows.map((r, i) => `<row r="${i + 1}">${r}</row>`).join('') + '</sheetData></worksheet>';
-  return zipar({
-    '[Content_Types].xml': '<Types/>',
-    'xl/workbook.xml': `<workbook xmlns:r="r"><sheets><sheet name="${xmlEsc(nomeAba)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>',
-    'xl/worksheets/sheet1.xml': sheet,
+  const arquivos = { '[Content_Types].xml': '<Types/>' };
+  const sheetsXml = [];
+  const relsXml = [];
+  abas.forEach(({ nome, cabecalho, linhas }, idx) => {
+    const num = idx + 1;
+    const rows = [cabecalho.map((h, i) => cel(`${letra(i)}1`, h)).join('')];
+    linhas.forEach((l, k) => rows.push(cabecalho.map((h, i) => cel(`${letra(i)}${k + 2}`, l[h])).join('')));
+    const sheet = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+      + rows.map((r, i) => `<row r="${i + 1}">${r}</row>`).join('') + '</sheetData></worksheet>';
+    sheetsXml.push(`<sheet name="${xmlEsc(nome)}" sheetId="${num}" r:id="rId${num}"/>`);
+    relsXml.push(`<Relationship Id="rId${num}" Type="x" Target="worksheets/sheet${num}.xml"/>`);
+    arquivos[`xl/worksheets/sheet${num}.xml`] = sheet;
   });
+  arquivos['xl/workbook.xml'] = `<workbook xmlns:r="r"><sheets>${sheetsXml.join('')}</sheets></workbook>`;
+  arquivos['xl/_rels/workbook.xml.rels'] = `<Relationships>${relsXml.join('')}</Relationships>`;
+  return zipar(arquivos);
+}
+
+function xlsxComAba(nomeAba, cabecalho, linhas) {
+  return xlsxComAbas([{ nome: nomeAba, cabecalho, linhas }]);
 }
 
 async function subir(pastaDados, extra = {}) {
@@ -662,4 +673,249 @@ test('T-0058: Falha limpa (HTTP 507) quando disco livre está abaixo da reserva 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('1C-01: Cartão 3 (Base de Produtos) — lê aba VEICULOS, preserva ve/vo, gera mo/an/ss, formata gerado_em em Manaus e mantém TRAVA/FICHA', async () => {
+  // 1. Formatação de gerado_em em horário de Manaus (UTC-4) — incluindo virada de dia e meia-noite (nunca "24:xx")
+  assert.equal(formatarDataManaus(Date.UTC(2026, 11, 13, 2, 15)), '12/12/2026 22:15');
+  assert.equal(formatarDataManaus(Date.UTC(2026, 11, 13, 4, 5)), '13/12/2026 00:05');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bap-upload-1c01-'));
+  const relogioFixo = () => Date.UTC(2026, 11, 12, 21, 56); // 12/12/2026 17:56 Manaus
+  const app = await subir(dir, { agora: relogioFixo });
+  try {
+    const ckAdmin = await logarAdmin(app.base);
+
+    const cabProd = [
+      'CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'REFERENCIAS_CRUZADAS', 'DADOS_ADICIONAIS',
+      'PRODUTO', 'CATEGORIA', 'SISTEMA', 'FAMILIA', 'LINHA', 'POSICAO', 'LADO',
+      'DETALHE_CATALOGO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO',
+    ];
+    const cabVeic = [
+      'CODIGO_BAP', 'FABRICANTE', 'MODELO', 'VERSAO', 'ANO_INICIO', 'ANO_FIM', 'SITUACAO', 'ANO_DUVIDA',
+    ];
+
+    // 2. Upload com abas PRODUTOS + VEICULOS: item novo ROLTESTE01 + edição de APLICACAO em P001 existente
+    const xlsxCompleto = xlsxComAbas([
+      {
+        nome: 'PRODUTOS',
+        cabecalho: cabProd,
+        linhas: [
+          {
+            CODIGO_BAP: 'P001',
+            DESCRICAO: 'PECA INICIAL EDITADA',
+            APLICACAO: 'VW - Gol G5 2009 - 2012',
+            REFERENCIAS_CRUZADAS: 'REFERENCIAS CRUZADAS - SCHADEK PN: 10168, SUNRISE PN: 777, AUTO-IMPACT PN: 999',
+            DADOS_ADICIONAIS: 'ANO_INICIO: 2009 | PRECO_VENDA: 99.90 | ESTOQUE_ATUAL: 40',
+            PRODUTO: 'Filtros',
+            CATEGORIA: 'PEÇAS',
+            SISTEMA: 'MOTOR',
+            FAMILIA: 'FILTROS',
+            LINHA: 'LEVE',
+            POSICAO: '',
+            LADO: '',
+            DETALHE_CATALOGO: '',
+            NO_CATALOGO_DIGITAL: 'SIM',
+            STATUS_CADASTRO: 'ATIVO',
+          },
+          {
+            CODIGO_BAP: 'ROLTESTE01',
+            DESCRICAO: 'ROLAMENTO DO ALTERNADOR E CAMBIO',
+            APLICACAO: 'TOYOTA - Corolla 2020 - 2024',
+            REFERENCIAS_CRUZADAS: 'SKF: 6203',
+            DADOS_ADICIONAIS: 'ANO_INICIO: 2020 | ANO_FIM: 2024 | PESO_LIQ_KG: 0.35000000000000003 | CUSTO_IMPORTACAO: 14.50 | FORNECEDOR: INTERNO',
+            PRODUTO: 'Rolamentos',
+            CATEGORIA: 'PEÇAS',
+            SISTEMA: 'RODAGEM',
+            FAMILIA: 'ROLAMENTOS',
+            LINHA: 'LEVE',
+            POSICAO: '',
+            LADO: '',
+            DETALHE_CATALOGO: 'Aplicação severa',
+            NO_CATALOGO_DIGITAL: 'SIM',
+            STATUS_CADASTRO: 'ATIVO',
+          },
+          {
+            CODIGO_BAP: 'MODTESTE02',
+            DESCRICAO: 'FILTRO DE AR',
+            APLICACAO: 'Onix 1.0',
+            REFERENCIAS_CRUZADAS: '',
+            DADOS_ADICIONAIS: 'MONTADORA: GM / CHEVROLET',
+            PRODUTO: 'Filtros',
+            CATEGORIA: 'PEÇAS',
+            SISTEMA: 'FILTRAÇÃO',
+            FAMILIA: 'FILTROS',
+            LINHA: 'LEVE',
+            POSICAO: '',
+            LADO: '',
+            DETALHE_CATALOGO: '',
+            NO_CATALOGO_DIGITAL: 'SIM',
+            STATUS_CADASTRO: 'ATIVO',
+          },
+        ],
+      },
+      {
+        nome: 'VEICULOS',
+        cabecalho: cabVeic,
+        linhas: [
+          { CODIGO_BAP: 'ROLTESTE01', FABRICANTE: 'TOYOTA', MODELO: 'Corolla', VERSAO: '2.0', ANO_INICIO: 2020, ANO_FIM: 2024, SITUACAO: 'separado', ANO_DUVIDA: '' },
+          { CODIGO_BAP: 'ROLTESTE01', FABRICANTE: 'TOYOTA', MODELO: 'Corolla', VERSAO: '2.0', ANO_INICIO: 2020, ANO_FIM: 2024, SITUACAO: 'separado', ANO_DUVIDA: '' }, // duplicado
+          { CODIGO_BAP: 'ROLTESTE01', FABRICANTE: 'TOYOTA', MODELO: 'Yaris', VERSAO: '', ANO_INICIO: 2019, ANO_FIM: 2023, SITUACAO: 'separado', ANO_DUVIDA: 'herdado' },
+          { CODIGO_BAP: 'ROLTESTE01', FABRICANTE: 'TOYOTA', MODELO: 'Etios', VERSAO: '', ANO_INICIO: '', ANO_FIM: '', SITUACAO: 'separado', ANO_DUVIDA: '' }, // sem ano -> vo
+          { CODIGO_BAP: 'ROLTESTE01', FABRICANTE: 'TOYOTA', MODELO: 'Etios', VERSAO: '', ANO_INICIO: '', ANO_FIM: '', SITUACAO: 'separado', ANO_DUVIDA: '' }, // duplicado em vo
+          { CODIGO_BAP: 'ROLTESTE01', FABRICANTE: 'HONDA', MODELO: 'Civic', VERSAO: '', ANO_INICIO: 2020, ANO_FIM: 2024, SITUACAO: 'duvidoso', ANO_DUVIDA: '' }, // fora
+          { CODIGO_BAP: 'P001', FABRICANTE: 'VOLKSWAGEN', MODELO: 'Gol', VERSAO: 'G5', ANO_INICIO: 2009, ANO_FIM: 2012, SITUACAO: 'separado', ANO_DUVIDA: '' },
+        ],
+      },
+    ]);
+
+    let r = await req(app.base, '/api/admin/dados/produtos', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      body: xlsxCompleto,
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.dados.total, 3);
+
+    const jsonApos = await req(app.base, '/data/produtos.json', { cookie: ckAdmin });
+    assert.equal(jsonApos.status, 200);
+    // gerado_em no padrão DD/MM/AAAA HH:MM (Manaus), nunca ISO UTC cru
+    assert.equal(jsonApos.dados.gerado_em, '12/12/2026 17:56');
+    assert.match(jsonApos.dados.gerado_em, /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+    assert.ok(jsonApos.dados.sc && Array.isArray(jsonApos.dados.sc.RODAGEM), 'sc (SIS_COMPAT) deve estar presente');
+
+    const rol = jsonApos.dados.produtos.find((x) => x.c === 'ROLTESTE01');
+    assert.ok(rol, 'ROLTESTE01 deve existir');
+    assert.deepEqual(rol.ve, [
+      ['TOYOTA', 'Corolla', '2.0', 2020, 2024],
+      ['TOYOTA', 'Yaris'],
+    ]);
+    assert.deepEqual(rol.vo, [['TOYOTA', 'Etios']]);
+    assert.equal(rol.mo, 'TOYOTA');
+    assert.deepEqual(rol.an, [2020, 2024]);
+    assert.deepEqual(rol.ss, ['CÂMBIO E DIFERENCIAL', 'MOTOR']);
+    // FICHA bloqueou CUSTO_IMPORTACAO e FORNECEDOR
+    assert.deepEqual(rol.x, [['Peso líquido (kg)', '0.35']]);
+
+    const p1 = jsonApos.dados.produtos.find((x) => x.c === 'P001');
+    assert.equal(p1.i, 'P001.jpg');
+    assert.equal(p1.mo, 'VOLKSWAGEN');
+    assert.deepEqual(p1.an, [2009, 2100]);
+    assert.deepEqual(p1.ve, [['VOLKSWAGEN', 'Gol', 'G5', 2009, 2012]]);
+    assert.deepEqual(p1.r, [{ m: 'SCHADEK', c: '10168' }, { m: 'AUTOIMPACT', c: '999' }]);
+    assert.equal(p1.x, undefined, 'PRECO_VENDA e ESTOQUE_ATUAL não devem entrar na ficha');
+
+    const mod2 = jsonApos.dados.produtos.find((x) => x.c === 'MODTESTE02');
+    assert.equal(mod2.mo, 'CHEVROLET');
+    assert.equal(mod2.ve, undefined);
+
+    // 3. Upload SEM aba VEICULOS editando APLICACAO de P001 e ROLTESTE01 deve PRESERVAR ve e vo existentes
+    const xlsxSemVeic = xlsxComAba('PRODUTOS',
+      ['CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'PRODUTO', 'SISTEMA', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
+      [
+        { CODIGO_BAP: 'P001', DESCRICAO: 'PECA INICIAL EDITADA 2', APLICACAO: 'VW - Gol G5/G6 2009 - 2015', PRODUTO: 'Filtros', SISTEMA: 'MOTOR', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
+        { CODIGO_BAP: 'ROLTESTE01', DESCRICAO: 'ROLAMENTO DO ALTERNADOR E CAMBIO', APLICACAO: 'TOYOTA - Corolla XEi 2020 - 2024', PRODUTO: 'Rolamentos', SISTEMA: 'RODAGEM', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' },
+      ],
+    );
+    r = await req(app.base, '/api/admin/dados/produtos', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      body: xlsxSemVeic,
+    });
+    assert.equal(r.status, 200);
+    const jsonPreservado = await req(app.base, '/data/produtos.json', { cookie: ckAdmin });
+    assert.equal(jsonPreservado.dados.gerado_em, '12/12/2026 17:56');
+    const p1Pres = jsonPreservado.dados.produtos.find((x) => x.c === 'P001');
+    const rolPres = jsonPreservado.dados.produtos.find((x) => x.c === 'ROLTESTE01');
+    assert.deepEqual(p1Pres.ve, [['VOLKSWAGEN', 'Gol', 'G5', 2009, 2012]], 've de P001 deve ser preservado ao editar APLICACAO sem aba VEICULOS');
+    assert.deepEqual(rolPres.ve, [['TOYOTA', 'Corolla', '2.0', 2020, 2024], ['TOYOTA', 'Yaris']], 've de ROLTESTE01 deve ser preservado');
+    assert.deepEqual(rolPres.vo, [['TOYOTA', 'Etios']], 'vo de ROLTESTE01 deve ser preservado');
+
+    // 4. Upload de JSON e upload/restauração de Fotos também gravam gerado_em em Manaus (nunca ISO UTC)
+    r = await req(app.base, '/api/admin/dados/produtos', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/octet-stream',
+      body: Buffer.from(JSON.stringify({
+        gerado_em: '2026-12-12T23:59:59.000Z',
+        produtos: [{ c: 'P001', d: 'PECA JSON' }],
+      })),
+    });
+    assert.equal(r.status, 200);
+    const jsonPosJson = await req(app.base, '/data/produtos.json', { cookie: ckAdmin });
+    assert.equal(jsonPosJson.dados.gerado_em, '12/12/2026 17:56');
+
+    const iniFoto = await req(app.base, '/api/admin/dados/fotos/iniciar', { method: 'POST', cookie: ckAdmin });
+    await req(app.base, '/api/admin/dados/fotos/lote', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({
+        sessaoId: iniFoto.dados.sessaoId,
+        itens: [{ nome: 'P001.jpg', dados_base64: IMG_JPG_1.toString('base64') }],
+      }),
+    });
+    const finFoto = await req(app.base, '/api/admin/dados/fotos/finalizar', {
+      method: 'POST',
+      cookie: ckAdmin,
+      tipo: 'application/json',
+      body: JSON.stringify({ sessaoId: iniFoto.dados.sessaoId }),
+    });
+    assert.equal(finFoto.status, 200);
+    assert.equal((await req(app.base, '/data/produtos.json', { cookie: ckAdmin })).dados.gerado_em, '12/12/2026 17:56');
+
+    const restFoto = await req(app.base, '/api/admin/dados/fotos/restaurar', { method: 'POST', cookie: ckAdmin });
+    assert.equal(restFoto.status, 200);
+    assert.equal((await req(app.base, '/data/produtos.json', { cookie: ckAdmin })).dados.gerado_em, '12/12/2026 17:56');
+
+    // 5. TRAVA continua bloqueando preço, estoque, SUNRISE e AUTOIMPACT fora da referência (inclusive na aba VEICULOS!)
+    const casosBloqueados = [
+      {
+        rotulo: 'SUNRISE na descrição',
+        xlsx: xlsxComAba('PRODUTOS', ['CODIGO_BAP', 'DESCRICAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
+          [{ CODIGO_BAP: 'BLK01', DESCRICAO: 'PECA SUNRISE IMPORTADA', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' }]),
+      },
+      {
+        rotulo: 'ESTOQUE na aplicação',
+        xlsx: xlsxComAba('PRODUTOS', ['CODIGO_BAP', 'DESCRICAO', 'APLICACAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
+          [{ CODIGO_BAP: 'BLK02', DESCRICAO: 'FILTRO', APLICACAO: 'ESTOQUE 50 UN', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' }]),
+      },
+      {
+        rotulo: 'R$ / preço na aba VEICULOS',
+        xlsx: xlsxComAbas([
+          { nome: 'PRODUTOS', cabecalho: ['CODIGO_BAP', 'DESCRICAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'], linhas: [{ CODIGO_BAP: 'BLK03', DESCRICAO: 'FILTRO OK', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' }] },
+          { nome: 'VEICULOS', cabecalho: cabVeic, linhas: [{ CODIGO_BAP: 'BLK03', FABRICANTE: 'TOYOTA', MODELO: 'Corolla R$ 99', VERSAO: '', ANO_INICIO: 2020, ANO_FIM: 2024, SITUACAO: 'separado', ANO_DUVIDA: '' }] },
+        ]),
+      },
+      {
+        rotulo: 'AUTOIMPACT fora da referência cruzada',
+        xlsx: xlsxComAba('PRODUTOS', ['CODIGO_BAP', 'DESCRICAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'],
+          [{ CODIGO_BAP: 'BLK04', DESCRICAO: 'AMORTECEDOR AUTOIMPACT', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' }]),
+      },
+      {
+        rotulo: 'Aba VEICULOS sem coluna obrigatória SITUACAO',
+        xlsx: xlsxComAbas([
+          { nome: 'PRODUTOS', cabecalho: ['CODIGO_BAP', 'DESCRICAO', 'NO_CATALOGO_DIGITAL', 'STATUS_CADASTRO'], linhas: [{ CODIGO_BAP: 'BLK05', DESCRICAO: 'FILTRO OK', NO_CATALOGO_DIGITAL: 'SIM', STATUS_CADASTRO: 'ATIVO' }] },
+          { nome: 'VEICULOS', cabecalho: ['CODIGO_BAP', 'FABRICANTE', 'MODELO'], linhas: [{ CODIGO_BAP: 'BLK05', FABRICANTE: 'TOYOTA', MODELO: 'Corolla' }] },
+        ]),
+      },
+    ];
+    for (const caso of casosBloqueados) {
+      const resUnit = processarProdutosUpload(caso.xlsx, null, { agora: relogioFixo });
+      assert.equal(resUnit.ok, false, `processarProdutosUpload deve bloquear: ${caso.rotulo}`);
+      const resHttp = await req(app.base, '/api/admin/dados/produtos', {
+        method: 'POST',
+        cookie: ckAdmin,
+        tipo: 'application/octet-stream',
+        body: caso.xlsx,
+      });
+      assert.equal(resHttp.status, 400, `POST /api/admin/dados/produtos deve retornar 400 para: ${caso.rotulo}`);
+    }
+  } finally {
+    await app.fechar();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 
