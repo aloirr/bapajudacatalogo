@@ -1,6 +1,5 @@
-import os as _os_path
-_GDIR = _os_path.dirname(_os_path.abspath(__file__))
 import html, json, os
+_GDIR = os.path.dirname(os.path.abspath(__file__))
 from PIL import Image
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
@@ -10,7 +9,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
-FD = _os_path.join(_GDIR, 'fontes') + '/'
+FD = os.path.join(_GDIR, 'fontes') + '/'
 for n, f in [('PR', 'Poppins-Regular'), ('PM', 'Poppins-Medium'), ('PB', 'Poppins-Bold')]:
     pdfmetrics.registerFont(TTFont(n, FD + f + '.ttf'))
 pdfmetrics.registerFontFamily('PR', normal='PR', bold='PB', italic='PR', boldItalic='PB')
@@ -18,12 +17,12 @@ pdfmetrics.registerFontFamily('PR', normal='PR', bold='PB', italic='PR', boldIta
 W, H = 960, 540
 C = dict(black='#141514', ink='#1a1c1a', sec='#4d514d', grey='#7a7f7a', green='#3dae49', green2='#5cb85f', gdark='#1f7a32',
          hero='#eef4ec', line='#dfe2dc', zebra='#f6f8f5', white='#ffffff', card='#242624', orange='#f28c28', lgrey='#cfd3cf')
-LOGO = _os_path.join(_GDIR, 'dimg') + '/capa_0.png'; LOGO_G = _os_path.join(_GDIR, 'dimg') + '/logo_grande.png'
-LOGO_ESC = 'pptimg/logo_escuro.png'   # cabeçalho em fundo claro: o mesmo logo escuro do apres_ppt.js (MC-0010)
-OIL = _os_path.join(_GDIR, 'dimg') + '/cover_26.png'
-P = lambda c: f'pptimg/{c}.png'           # fotos já recortadas, as mesmas do apres_ppt.js (T-0023)
+LOGO = os.path.join(_GDIR, 'dimg') + '/capa_0.png'; LOGO_G = os.path.join(_GDIR, 'dimg') + '/logo_grande.png'
+LOGO_ESC = os.path.join(_GDIR, 'pptimg', 'logo_escuro.png')   # cabeçalho em fundo claro: o mesmo logo escuro do apres_ppt.js (MC-0010)
+OIL = os.path.join(_GDIR, 'dimg') + '/cover_26.png'
+P = lambda c: os.path.join(_GDIR, 'pptimg', f'{c}.png')           # fotos já recortadas, as mesmas do apres_ppt.js (T-0023)
 # textos da apresentação: um arquivo só, o mesmo do apres_ppt.js (RD-0431)
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'apres_conteudo.json'), encoding='utf-8') as _f:
+with open(os.path.join(_GDIR, 'apres_conteudo.json'), encoding='utf-8') as _f:
     K = json.load(_f)
 _ic = {}
 

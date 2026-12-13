@@ -1,7 +1,6 @@
-import os
-_AQUI = os.path.dirname(os.path.abspath(__file__))
 """Catálogo BAP 2026 — versão impressa A4 para gráfica (CMYK, sangria 3 mm), no novo modelo por sistema."""
-import re, html, collections
+import os, re, html, collections
+_AQUI = os.path.dirname(os.path.abspath(__file__))
 from PIL import Image
 from reportlab.lib.colors import CMYKColor
 from reportlab.lib.units import mm
@@ -27,9 +26,8 @@ SITE_IG, OBS_DISP, ANO = D2.SITE_IG, D2.OBS_DISP, D2.ANO
 LEGAL_R = ' — material exclusivo do time BAP. Proibida a distribuição a clientes e terceiros. Imagens ilustrativas.'
 
 
-import os
 # fotos dos destaques: as do catálogo online (site/img, 700x700, código no nome), que estão no Git (T-0019, 20/11)
-_D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'site', 'img')
+_D = os.path.join(_AQUI, '..', '..', 'site', 'img')
 IMG = {taxo.norm(os.path.splitext(f)[0]): os.path.join(_D, f)
        for f in (os.listdir(_D) if os.path.isdir(_D) else []) if f.lower().endswith(('.jpg', '.jpeg', '.png'))}
 
@@ -167,7 +165,7 @@ TAG_LINHAS = 2               # linhas de tags no cartão
 
 import json as _json
 # destaques fixos (T-0019, R-20261120-153200): os 5 do catálogo de 13/11, só códigos
-_DF = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'destaques_fixos.json')
+_DF = os.path.join(_AQUI, 'destaques_fixos.json')
 DESTAQUES_FIXOS = {}
 if os.path.exists(_DF):
     with open(_DF, encoding='utf-8') as _fdf:
