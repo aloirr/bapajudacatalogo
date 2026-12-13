@@ -1,14 +1,27 @@
 /* T-0057 / T-0058 · Aba Upload de dados (/admin/dados). Usa exclusivamente os tokens de /styles.css. */
-body.pg-dados { display: flex; flex-direction: column; min-height: 100vh; scroll-padding-bottom: 92px; }
+body.pg-dados {
+  --cat-altura-rodape: 56px; --cat-altura-barra: 69px;
+  display: flex; flex-direction: column; min-height: 100vh;
+  scroll-padding-bottom: calc(var(--cat-altura-rodape) + var(--cat-altura-barra) + env(safe-area-inset-bottom, 0px) + 16px);
+}
 body.pg-dados main { flex: 1; display: flex; flex-direction: column; }
-body.pg-dados .rodape { margin-top: 0; }
+body.pg-dados .rodape {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 35;
+  margin-top: 0; min-height: calc(var(--cat-altura-rodape) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body.pg-dados .rodape-in { padding: 4px 16px; }
+body.pg-dados .rodape .rodape-copy { font-size: 12.5px; line-height: 1.4; }
+body.pg-dados .rodape-topo { width: 44px; height: 44px; }
+body.pg-dados .rodape-topo svg { width: 20px; height: 20px; }
 body.pg-dados .pg-cab-in { max-width: var(--largura); padding: 10px 16px 22px; }
 body.pg-dados .pg-cab .trilha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 body.pg-dados .pg-cab :focus-visible { outline-color: var(--branco); }
 
 .dados-pg {
   width: 100%; max-width: var(--largura); margin: 0 auto;
-  padding: 20px 16px 28px; display: flex; flex-direction: column; gap: 18px;
+  padding: 20px 16px calc(var(--cat-altura-rodape) + var(--cat-altura-barra) + env(safe-area-inset-bottom, 0px) + 24px);
+  display: flex; flex-direction: column; gap: 18px;
 }
 
 .dados-alerta {
@@ -125,15 +138,15 @@ table.dados-hist tbody tr:hover td { background: var(--verde-claro); }
 .dados-link:hover { color: var(--escuro); }
 .dados-sem-acao { color: var(--texto-2); font-size: var(--fs-tab); display: inline-flex; align-items: center; min-height: 44px; }
 
-/* Barra única fixa no rodapé da página */
+/* Barra única fixa acima do rodapé escuro: botões juntos à esquerda (1C-03) */
 .dados-barra-rodape {
-  position: sticky; bottom: 0; z-index: 30;
+  position: fixed; left: 0; right: 0; bottom: calc(var(--cat-altura-rodape) + env(safe-area-inset-bottom, 0px)); z-index: 30;
   background: var(--branco); border-top: 1px solid var(--linha); box-shadow: var(--sombra-barra);
 }
 .dados-barra-in {
   max-width: var(--largura); margin: 0 auto;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px;
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap;
 }
 .dados-barra-esq, .dados-barra-dir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dados-barra-rodape .bt, .dados-modal-acoes .bt { height: 44px; padding: 0 22px; font-size: 14px; }
@@ -152,21 +165,25 @@ table.dados-hist tbody tr:hover td { background: var(--verde-claro); }
   margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linha);
 }
 
-/* Em 1366 px (<=1480 px): compactação enxuta para nome + selo ficarem em 1 linha nos 4 cartões */
+/* Em 1366 px (<=1480 px): garante 100% de legibilidade de FOTOS_PRODUTOS.zip sem corte (1C-03 / 1C-08) */
 @media (max-width: 1480px) and (min-width: 1181px) {
   .dados-cartao { padding: 14px; gap: 10px; }
   .dados-cartao h2 { font-size: 16px; }
   .dados-meta { padding: 9px 10px; gap: 6px 10px; }
-  .dados-drop { padding: 12px; }
-  .dados-drop-topo { flex-wrap: nowrap; gap: 6px; }
-  .dados-drop-tit { font-size: 13px; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dados-drop-tit svg { width: 16px; height: 16px; }
-  .dados-ext { padding: 1px 6px; font-size: 11px; }
+  .dados-drop { padding: 10px; }
+  .dados-drop-topo { flex-wrap: nowrap; gap: 4px; }
+  .dados-drop-tit { font-size: 12px; gap: 5px; white-space: nowrap; max-width: 100%; }
+  .dados-drop-tit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dados-drop-tit svg { width: 15px; height: 15px; flex: none; }
+  .dados-ext { padding: 1px 5px; font-size: 10.5px; }
 }
 @media (max-width: 1180px) {
   .dados-cartao, .dados-cartao:last-child { grid-column: span 6; }
 }
 @media (max-width: 640px) {
+  body.pg-dados { --cat-altura-rodape: 64px; }
+  body.pg-dados .rodape-in { padding: 6px 16px; }
+  body.pg-dados .rodape .rodape-copy { font-size: 11.5px; line-height: 1.4; }
   .dados-cartao, .dados-cartao:last-child { grid-column: span 12; }
   table.dados-hist thead { display: none; }
   table.dados-hist, table.dados-hist tbody, table.dados-hist tr, table.dados-hist td { display: block; width: 100%; }
@@ -180,7 +197,7 @@ table.dados-hist tbody tr:hover td { background: var(--verde-claro); }
   }
   .dados-barra-in {
     flex-direction: row; align-items: center; gap: 8px;
-    padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding-block: 10px;
   }
   .dados-barra-esq, .dados-barra-dir { flex: 1 1 0; width: auto; }
   .dados-barra-esq .bt, .dados-barra-dir .bt { width: 100%; height: 44px; padding: 0 10px; justify-content: center; font-size: 13px; }

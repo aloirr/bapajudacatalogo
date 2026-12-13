@@ -41,7 +41,8 @@
   const ehVeiculo = (w) => (EM_APL.get(w) || 0) >= 5 * (EM_DESC.get(w) || 0) && EM_APL.has(w);
 
   // ---------- utilidades ----------
-  const semAcento = (s) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const RX_NAO_ASCII = /[^\x00-\x7F]/;
+  const semAcento = (s) => { const t = s || ""; return RX_NAO_ASCII.test(t) ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t; };
   const norm = (s) => semAcento(String(s || "")).toUpperCase().replace(/\s+/g, " ").trim();
   const normCod = (s) => semAcento(String(s || "")).toUpperCase().replace(/[^A-Z0-9]/g, "");
   const esc = window.BAP.esc; // /entrar/comum.js (T-0022), que vem antes no index.html
@@ -350,26 +351,40 @@
   function indiceVe() {
     if (INDICE_VE) return INDICE_VE;
     const marcas = new Set(), porMarca = new Map(), porCompacto = new Map(), palavras = new Map(), semMotor = new Set();
+    const normCache = new Map(), compCache = new Map(), cilNullCache = new Map(), vistosFm = new Set();
+    const normC = (s) => { let v = normCache.get(s); if (v === undefined) { v = norm(s); normCache.set(s, v); } return v; };
+    const compC = (s) => { let v = compCache.get(s); if (v === undefined) { v = normC(s).replace(/[\s-]/g, ""); compCache.set(s, v); } return v; };
+    const rxSemCil = /(?<![\dA-Za-z.-])(\d{1,2})(?:[.,](\d+))?\s*L\b(?:\s*(\d{1,2})\s?V\b)?/i;
+    const semCil = (ver) => {
+      const s = ver || "";
+      let v = cilNullCache.get(s);
+      if (v === undefined) { v = !rxSemCil.test(s); cilNullCache.set(s, v); }
+      return v;
+    };
     for (const p of BASE.produtos) for (const [f, m, ver] of p.ve || []) {
-      const vm = norm(f), c = compacto(m);
-      marcas.add(vm);
+      const c = compC(m);
       // os modelos de alguma linha sem o motor em litros (as de antes da Fraga): só eles, na Versão, são "outro modelo"
       // (versaoLivre; T-0040: o "310", o "G420" e o "4X4" que só a Fraga traz não apagam a Versão)
-      if (c.length >= 2 && cilDaVersao(ver) === null) semMotor.add(c);
+      if (c.length >= 2 && !semMotor.has(c) && semCil(ver)) semMotor.add(c);
+      const chaveFm = f + "\0" + m;
+      if (vistosFm.has(chaveFm)) continue;
+      vistosFm.add(chaveFm);
+      const vm = normC(f), nm = normC(m);
+      marcas.add(vm);
       // T-0040: as palavras do nome do modelo com mais de uma palavra ("CG 160 TITAN": CG e TITAN), com 3 letras ou mais
-      for (const w of norm(m).split(/[^A-Z0-9]+/)) if (w.length >= 3 && /^[A-Z]+$/.test(w) && w !== c) {
+      for (const w of nm.split(/[^A-Z0-9]+/)) if (w.length >= 3 && /^[A-Z]+$/.test(w) && w !== c) {
         if (!palavras.has(w)) palavras.set(w, new Map());
-        palavras.get(w).set(vm + "|" + norm(m), [vm, norm(m)]);
+        palavras.get(w).set(vm + "|" + nm, [vm, nm]);
       }
       if (c.length < 2) continue;
       if (!porMarca.has(vm)) porMarca.set(vm, new Set());
       porMarca.get(vm).add(m);
       if (/^\d+$/.test(c)) continue;
       if (!porCompacto.has(c)) porCompacto.set(c, new Map());
-      porCompacto.get(c).set(vm + "|" + norm(m), [vm, norm(m)]);
+      porCompacto.get(c).set(vm + "|" + nm, [vm, nm]);
     }
     const pc = new Map([...porCompacto].map(([c, mm]) => [c, [...mm.values()]]));
-    const numericos = new Set([...porMarca.values()].flatMap((ms) => [...ms]).map(compacto).filter((c) => /^\d+$/.test(c)));
+    const numericos = new Set([...porMarca.values()].flatMap((ms) => [...ms]).map(compC).filter((c) => /^\d+$/.test(c)));
     INDICE_VE = { marcas, numericos, semMotor, palavras: new Map([...palavras].map(([w, mm]) => [w, [...mm.values()]])), porMarca: new Map([...porMarca].map(([vm, ms]) => [vm, [...ms].sort((a, b) => b.length - a.length)])), porCompacto: pc,
       todos: [...new Set([...pc.values()].flat().map(([, mo]) => mo))] };
     return INDICE_VE;
@@ -408,8 +423,8 @@
     // (o Honda "Titan" do produto de moto que só tinha a linha sem ano)
     const ocultos = motos.flatMap((e) => (Array.isArray(e.p.vo) ? e.p.vo : []));
     for (const [f] of ocultos) marcas.add(norm(f));
-    const apl = motos.map((e) => e.apl).join(" ; ");
-    const naApl = (m) => rxModeloTxt(m).test(apl);
+    const apl = motos.map((e) => e.apl).join(" ; "), aplComp = compacto(apl);
+    const naApl = (m) => { const c = compactoMod(m); return c.length > 0 && aplComp.includes(c) && rxModeloTxt(m).test(apl); };
     const { porCompacto, palavras } = indiceVe();
     MOTO_MODELOS = new Set([...porCompacto].filter(([c, pares]) => /[A-Z]/.test(c) && (modelos.has(c) || naApl(c))
       && pares.some(([vm]) => marcas.has(vm) || naApl(vm))).map(([c]) => c));
@@ -418,10 +433,16 @@
     // de moto, menos a que também está num modelo que não é de moto ("SPORT" do Bronco Sport, "FLY" do Volare Fly, "MAX"
     // do Stara ST MAX, o "CARGO" do Ford Cargo), a que está na descrição de uma peça que não é de moto (o "START" da
     // bateria "Start-Stop") e a palavra comum (PALAVRA_COMUM: "gold", "today", "fan"…)
-    const ehDeMoto = ([vm, mo]) => marcas.has(vm) && MOTO_MODELOS.has(compacto(mo));
-    const descOutras = INDICE.filter((e) => !ehMoto(e.p)).map((e) => e.desc).join(" | ");
-    for (const [w, pares] of palavras) if (!PALAVRA_COMUM.has(w) && pares.every(ehDeMoto) && !(porCompacto.get(w) || []).some((x) => !ehDeMoto(x))
-      && !rxPalavra(w).test(descOutras)) MOTO_MODELOS.add(w);
+    const ehDeMoto = ([vm, mo]) => marcas.has(vm) && MOTO_MODELOS.has(compactoMod(mo));
+    let descOutras = null;
+    for (const [w, pares] of palavras) {
+      if (PALAVRA_COMUM.has(w) || !pares.every(ehDeMoto) || (porCompacto.get(w) || []).some((x) => !ehDeMoto(x))) continue;
+      if (EM_DESC.has(w)) {
+        if (descOutras === null) descOutras = INDICE.filter((e) => !ehMoto(e.p)).map((e) => e.desc).join(" | ");
+        if (descOutras.includes(w) && rxPalavra(w).test(descOutras)) continue;
+      }
+      MOTO_MODELOS.add(w);
+    }
     return MOTO_MODELOS;
   }
   // a busca tem um modelo de moto: a palavra, ou até 3 palavras vizinhas juntas ("c g" = CG)
@@ -440,10 +461,16 @@
   }
   // o produto serve no modelo e ano digitados: com "ve", a regra da busca por veículo, só no modelo que está no "ve"
   // dele; sem "ve", o ano do trecho do modelo na aplicação. Com o "an" da base, ele vale primeiro (só o modelo
-  // escrito na aplicação e o ano no "an").
-  const serveNoDigitado = (e, vd) => (veDe(e) ? vd.mods.some(([vm, vmo]) => temVeiculo(e, vm, vmo) && serveNoAno(e, { vm, vmo, va: vd.ano }))
-    : anoDaBase(e.p) ? vd.mods.some(([, vmo]) => rxModeloTxt(vmo).test(textoDeAno(e.p.a))) && casaAno(e, vd.ano) === 1
-      : vd.mods.some(([, vmo]) => (anosSemVe(e.p).get(vmo) || []).some(([de, ate]) => vd.ano >= de && vd.ano <= ate)));
+  // escrito na aplicação e o ano no "an"). Sem "ve" nem "an", só roda anosSemVe quando o texto cita algum modelo buscado.
+  function serveNoDigitado(e, vd) {
+    if (veDe(e)) return vd.mods.some(([vm, vmo]) => temVeiculo(e, vm, vmo) && serveNoAno(e, { vm, vmo, va: vd.ano }));
+    if (anoDaBase(e.p)) return vd.mods.some(([, vmo]) => rxModeloTxt(vmo).test(textoDeAno(e.p.a))) && casaAno(e, vd.ano) === 1;
+    if (!e.p.a) return false;
+    const t = textoDeAno(e.p.a), comp = compacto(t);
+    if (!vd.mods.some(([, vmo]) => { const c = compactoMod(vmo); return c.length >= 2 && comp.includes(c) && rxModeloTxt(vmo).test(t); })) return false;
+    const am = anosSemVe(e.p);
+    return vd.mods.some(([, vmo]) => (am.get(vmo) || []).some(([de, ate]) => vd.ano >= de && vd.ano <= ate));
+  }
   // nota da peça no produto, ou 0; "parcial" = só casou como pedaço de código
   function casaPeca(e, k, livreAno, anoDigitado) {
     let nota = 0, parcial = false;
@@ -516,34 +543,57 @@
       q.ag = agulhas.indexOf(q.k.agulha);
       if (q.ag < 0) q.ag = agulhas.push(q.k.agulha) - 1;
       q.livre = q.k.limpo === MARCA_PRODUTO || q.k.ano; // não depende do texto
+      q.ehAnoVd = !!(vd && q.k.ano === vd.ano);
     }
     const tem = new Uint8Array(agulhas.length);
     const anoAg = agulhas.map((a) => anoOk(/^\d{4}$/.test(a) ? +a : 0));
     const M = n + 1; // melhor caminho por posição e estado (s = 1: a última peça foi só pedaço de código)
     const bn = new Int32Array(2 * M), bnota = new Float64Array(2 * M), bbits = new Int32Array(2 * M);
+    const cov = new Uint8Array(n);
     const res = pecas.map((lin) => new Array(lin.length));
     function testar(e) {
-      let algum = false, aplOutra = false;
-      const anoDigitado = vd ? { ano: vd.ano, ok: serveNoDigitado(e, vd) } : null;
+      let algum = false, aplOutra = false, exato = false;
       for (let x = 0; x < agulhas.length; x++) {
         tem[x] = agulhas[x] && e.tudo.includes(agulhas[x]) ? 1 : 0;
         if (tem[x]) algum = true;
         if (tem[x] && !anoAg[x] && e.bApl.includes(agulhas[x])) aplOutra = true;
       }
+      // 1ª passada: avalia peças que não dependem de serveNoDigitado (texto, modelo, código)
       for (let i = 0; i < n; i++) for (let x = 0; x < pecas[i].length; x++) {
         const q = pecas[i][x];
+        if (q.ehAnoVd) { res[i][x] = null; continue; }
         let r = null;
-        if (!(q.curta && !soltaVale) && (tem[q.ag] || q.livre || (q.k.pc.length >= 2 && e.codsTxt.includes(q.k.pc)))) r = casaPeca(e, q.k, aplOutra, anoDigitado);
+        if (!(q.curta && !soltaVale) && (tem[q.ag] || q.livre || (q.k.pc.length >= 2 && e.codsTxt.includes(q.k.pc)))) r = casaPeca(e, q.k, aplOutra, null);
         res[i][x] = r;
-        if (r) algum = true;
+        if (r) {
+          algum = true;
+          // alguma palavra (ou palavras juntas) é o código BAP, o EAN ou uma referência, inteiro. Ano (2018) só conta
+          // quando é a única palavra: em "gol 2018", a referência AXIOS 2018 não passa na frente.
+          if (r.nota >= 800 && (n === 1 || !q.k.ano)) exato = true;
+        }
+      }
+      // T-0033 3b / 1C-02: só avalia serveNoDigitado nos candidatos que já casaram os demais tokens (ou código exato)
+      if (vd) {
+        if (!exato) {
+          cov.fill(0);
+          for (let i = 0; i < n; i++) for (let x = 0; x < pecas[i].length; x++) {
+            const q = pecas[i][x];
+            if (res[i][x] || (q.ehAnoVd && !(q.curta && !soltaVale))) for (let y = i; y < q.j; y++) cov[y] = 1;
+          }
+          for (let i = 0; i < n; i++) if (!cov[i]) return { n: 0, nota: 0, bits: 0, exato: false };
+        }
+        const anoDigitado = { ano: vd.ano, ok: serveNoDigitado(e, vd) };
+        if (!anoDigitado.ok && !exato) return { n: 0, nota: 0, bits: 0, exato: false };
+        for (let i = 0; i < n; i++) for (let x = 0; x < pecas[i].length; x++) {
+          const q = pecas[i][x];
+          if (!q.ehAnoVd) continue;
+          let r = null;
+          if (!(q.curta && !soltaVale) && (tem[q.ag] || q.livre || (q.k.pc.length >= 2 && e.codsTxt.includes(q.k.pc)))) r = casaPeca(e, q.k, aplOutra, anoDigitado);
+          res[i][x] = r;
+          if (r) algum = true;
+        }
       }
       if (!algum) return { n: 0, nota: 0, bits: 0, exato: false };
-      // alguma palavra (ou palavras juntas) é o código BAP, o EAN ou uma referência, inteiro. Ano (2018) só conta
-      // quando é a única palavra: em "gol 2018", a referência AXIOS 2018 não passa na frente.
-      let exato = false;
-      for (let i = 0; i < n; i++) for (let x = 0; x < pecas[i].length; x++) if (res[i][x] && res[i][x].nota >= 800 && (n === 1 || !pecas[i][x].k.ano)) exato = true;
-      // T-0033 3b: com modelo e ano digitados, o produto sem o ano batendo nesse modelo não entra (o código exato, sim)
-      if (anoDigitado && !anoDigitado.ok && !exato) return { n: 0, nota: 0, bits: 0, exato: false };
       // melhor caminho: mais palavras que casaram, depois a nota. Dois pedaços de código vizinhos não valem
       // ("16900 255S" é um código digitado com espaço).
       bn.fill(-1); bn[0] = 0; bnota[0] = 0; bbits[0] = 0;
@@ -572,6 +622,7 @@
   // A busca da tela: as palavras (casador) e os filtros (linha, categoria, sistema, família e as medidas, que tiram da lista).
   // Com várias palavras, mostra só os produtos que casam com todas (Decisão 119, T-0043). O produto com o código exato
   // (BAP, EAN ou referência) entra sempre e vem em 1º.
+  let ULTIMA_BUSCA = null;
   function buscar(pr) {
     const cs = pr.get("q") ? casador(pr.get("q")) : null;
     const total = cs ? cs.total : 0;
@@ -604,6 +655,7 @@
       cs.palavras.forEach((t, i) => { if (!(alguma & (1 << Math.min(i, 30)))) lista.faltam.push(t); });
       lista.semTipo = cs.vd && semTipoNoVeiculo(lista.faltam, cs.vd, cs.palavras);
     }
+    ULTIMA_BUSCA = { qs: pr.toString(), lista };
     return lista;
   }
 
@@ -618,7 +670,13 @@
     const { marcas } = indiceVe(), doVeiculo = new Set([String(vd.ano), ...Object.entries(APELIDOS).flatMap(([k, v]) => [k, ...v.split(" ")]), ...vd.mods.flatMap(([vm, mo]) => [vm, compacto(mo), ...norm(mo).split(/[^A-Z0-9]+/)])]);
     const tipo = palavras.filter((w) => !doVeiculo.has(w.replace(/-/g, "")) && !marcas.has(w));
     if (!tipo.length) return null;
-    const nomes = new Map(), doTipo = (x) => x && tipo.every((w) => temPalavra(norm(x), w));
+    const nomes = new Map(), tipoCache = new Map();
+    const doTipo = (x) => {
+      if (!x) return false;
+      let ok = tipoCache.get(x);
+      if (ok === undefined) { const nx = norm(x); ok = tipo.every((w) => temPalavra(nx, w)); tipoCache.set(x, ok); }
+      return ok;
+    };
     for (const e of INDICE) {
       const nome = doTipo(e.p.p) ? e.p.p : doTipo(e.p.fa) ? e.p.fa : "";
       if (!nome) continue;
@@ -1461,7 +1519,7 @@
   // Com o campo "ve" no JSON (detectado uma vez em carregar(): TEM_VE), produto SEM "ve" fica fora do filtro e das
   // contagens (os duvidosos e os sem veículo; R-20261120-123130). A montagem pela aplicação só vale no JSON antigo.
   // T-0040: o "ve" com ano traz ANO_INICIO e ANO_FIM ([fab, mod, ver, ini, fim]; 0 = sem o ano)
-  const veDe = (e) => (Array.isArray(e.p.ve) && e.p.ve.length ? e.p.ve.map((x) => [norm(x[0]), norm(x[1]), norm(x[2] || ""), +x[3] || 0, +x[4] || 0]) : null);
+  const veDe = (e) => (e._ve !== undefined ? e._ve : (e._ve = Array.isArray(e.p.ve) && e.p.ve.length ? e.p.ve.map((x) => [norm(x[0]), norm(x[1]), norm(x[2] || ""), +x[3] || 0, +x[4] || 0]) : null));
   // T-0040 (a VEICULOS soma ao texto): o produto com "ve" tem o veículo quando o "ve" tem a marca e o modelo ou, com o
   // modelo escolhido e escrito no texto, quando a tabela o tirou do texto (juntarNaTabela: o Gol do CL21, que a Fraga não
   // lista). A tabela só é montada quando o texto cita o modelo (a 1ª busca por veículo não monta todas)
@@ -1503,10 +1561,12 @@
   // que vê o que vem antes: "A/C/D10/14/15" não é ano) e fica com o trecho onde começa. Devolve Map(modelo → faixas).
   // Serve à rede de segurança (os modelos do "ve") e à busca digitada no produto sem "ve" (todos os modelos do
   // índice: "Polo 2007 · Polo 2018" não dá 2026 ao Polo; "Pollo" não é Polo).
+  const COMPACTO_MOD = new Map();
+  const compactoMod = (m) => { let c = COMPACTO_MOD.get(m); if (c === undefined) { c = compacto(m); COMPACTO_MOD.set(m, c); } return c; };
   function anosPorModelo(texto, mods) {
     const t = textoDeAno(texto), comp = compacto(t), out = new Map(), ocs = [];
     for (const m of mods) {
-      const c = compacto(m);
+      const c = compactoMod(m);
       if (c.length < 2 || !comp.includes(c)) continue; // o modelo só casa se está no texto sem espaço e hífen
       for (const r of t.matchAll(rxModeloTxt(m))) ocs.push({ m, ini: r.index, fim: r.index + r[0].length });
     }
@@ -1536,7 +1596,32 @@
   const faixasDoVeiculo = (p, v) => tabelaDe(p).filter((r) => norm(r[0]) === v.vm && (!v.vmo || norm(r[1]) === v.vmo))
     .flatMap((r) => faixasDaCelula(r[4]).map(faixaDaCelula).filter(Boolean))
     .concat(...[...anosNoTexto(p)].filter(([k]) => k.startsWith(v.vm + "|") && (!v.vmo || k === v.vm + "|" + v.vmo)).map(([, fx]) => fx));
-  const serveNoAno = (e, v) => (veDe(e) ? faixasDoVeiculo(e.p, v).some(([de, ate]) => v.va >= de && v.va <= ate) : anoServe(e, v.va));
+  function serveNoAno(e, v) {
+    const ve = veDe(e);
+    if (!ve) return anoServe(e, v.va);
+    // atalho positivo: linha do "ve" já trazendo faixa de ano que contém v.va sempre permanece em tabelaDe(p)
+    for (const x of ve) {
+      if (x[0] !== v.vm || (v.vmo && x[1] !== v.vmo)) continue;
+      const f = faixaVe(x);
+      if (f) {
+        const ate = f[1] >= SEM_FIM ? Math.max(f[0], ANO_FIM_ATUAL) : f[1];
+        if (v.va >= f[0] && v.va <= ate) return true;
+      }
+    }
+    // atalho negativo: se nem o "an" da base nem qualquer faixa de ano do texto p.a contêm v.va, tabelaDe(p) não pode casar v.va
+    const an = e.p.an;
+    const noAn = !!(an && (an[0] || an[1]) && v.va >= (an[0] || SEM_INICIO) && v.va <= (an[1] || Math.max(an[0] || 0, ANO_FIM_ATUAL)));
+    if (!noAn) {
+      if (e._fxTxt === undefined) e._fxTxt = e.p.a ? faixasDoTexto(e.p.a) : [];
+      if (!e._fxTxt.some(([de, ate]) => v.va >= de && v.va <= ate)) return false;
+    }
+    // atalho barato: anosNoTexto(p) já entra na união de faixasDoVeiculo e evita montar tabelaDe(p) quando o texto já confirma
+    for (const [k, fx] of anosNoTexto(e.p)) {
+      if (k.startsWith(v.vm + "|") && (!v.vmo || k === v.vm + "|" + v.vmo) && fx.some(([de, ate]) => v.va >= de && v.va <= ate)) return true;
+    }
+    return tabelaDe(e.p).some((r) => norm(r[0]) === v.vm && (!v.vmo || norm(r[1]) === v.vmo)
+      && faixasDaCelula(r[4]).map(faixaDaCelula).some((f) => f && v.va >= f[0] && v.va <= f[1]));
+  }
   // Motor = a cilindrada da aplicação ("1.8"); Versão = o 3º item do "ve" (T-0017). Produto que não diz o motor ou
   // a versão serve para qualquer um.
   // pelaAplicacao: o produto sem "ve" num JSON com "ve" é comparado pela aplicação, como no JSON antigo ("Leve também")
@@ -1567,7 +1652,7 @@
   const entradaDe = (p) => (E_DE || (E_DE = new Map(INDICE.map((e) => [e.p, e])))).get(p);
   function opcoesVeiculo(v, pr) {
     const semVei = new URLSearchParams(pr); VEI_K.forEach((k) => semVei.delete(k));
-    const base = buscar(semVei).map(entradaDe);
+    const base = (ULTIMA_BUSCA && ULTIMA_BUSCA.qs === semVei.toString() ? ULTIMA_BUSCA.lista : buscar(semVei)).map(entradaDe);
     const marcas = new Map(), modelos = new Map(), anos = new Map(), motores = new Map(), versoes = new Map();
     let semMotor = 0, semVersao = 0;
     for (const e of base) {
@@ -2052,7 +2137,7 @@
   // o modelo no começo do texto (corpoModelo): [modelo, tamanho no texto, marca] ou null (modelos: [[modelo, marca], ...])
   const RX_MODELO = new Map();
   const rxModelo = (m) => { if (!RX_MODELO.has(m)) RX_MODELO.set(m, new RegExp("^" + corpoModelo(m) + "(?![A-Z0-9])")); return RX_MODELO.get(m); };
-  const modeloNoInicio = (x, modelos) => { const u = semAcento(x).toUpperCase(); for (const [m, vm] of modelos) { const r = rxModelo(m).exec(u); if (r) return [m, r[0].length, vm]; } return null; };
+  const modeloNoInicio = (x, modelos) => { const u = semAcento(x).toUpperCase(), c0 = u.charCodeAt(0); if (!u) return null; for (const [m, vm] of modelos) { const cm = compactoMod(m); if (!cm || cm.charCodeAt(0) !== c0) continue; const r = rxModelo(m).exec(u); if (r) return [m, r[0].length, vm]; } return null; };
   // Na dúvida, a tabela não inventa modelo (U1, MC-0035). A carroceria ("Sedan 1.8 16V 1997>", "Pick Up (1985–1988)")
   // é Versão do modelo de antes; a palavra técnica ("Flex", "Manual", "Dianteiro") e a que nunca é modelo ("Motos",
   // "Caminhões", "Guerra", "Argentina") não abrem veículo
@@ -2268,7 +2353,8 @@
       const vmBloco = vmsBloco.length === 1 ? vmsBloco[0] : "", vmSem = !mb && marcasTab.length === 1 ? marcasTab[0] : "";
       // RD-0687 (T-0040): o modelo do catálogo que é um modelo do próprio produto mais um número ("DT 180" de outro produto,
       // com o "DT" no "ve" deste) não vira linha nova: o "DT 180" do texto fica na linha do DT, como antes
-      const doProprio = ([m, vm]) => locais.some(([lm, lvm]) => lvm === vm && k(m) !== k(lm) && new RegExp("^" + reEsc(k(lm)) + "\\s+\\d+$").test(k(m)));
+      const locaisRx = locais.map(([lm, lvm]) => [k(lm), lvm, new RegExp("^" + reEsc(k(lm)) + "\\s+\\d+$")]);
+      const doProprio = ([m, vm]) => { const km = k(m); return locaisRx.some(([klm, lvm, rx]) => lvm === vm && km !== klm && rx.test(km)); };
       const modelos = locais.concat(...(vmsBloco.length ? vmsBloco : marcasTab).map((vm) => modelosDaMarca(vm).map((m) => [m, vm]).filter((x) => !doProprio(x)))).sort((a, b) => b[0].length - a[0].length);
       let ultimas = null; // as linhas do veículo de antes (o dono do detalhe e do ano solto); nunca passam de um bloco para outro
       let vmAqui = ""; // a marca citada sozinha no meio do bloco ("PEUGEOT - 106 · 206 · Citroën · C3") vale para o que vem depois
@@ -2961,20 +3047,11 @@
   // baixar já, junto com ele, e não depois dele
   const fotoTopo = { "/": IMG_FAIXA.src, "/sobre": FOTO_SOBRE }[lerRota().caminho];
   if (fotoTopo) Object.assign(new Image(), { fetchPriority: "high", src: fotoTopo }); // o <img> da tela reaproveita a mesma
-  // Desempenho (T-0033): logo depois de carregar, em segundo plano e aos poucos (para não travar a tela), o índice dos
-  // "ve", a tabela da aplicação e os anos do texto de cada produto; a 1ª busca com ano já os encontra prontos
+  // Desempenho (T-0033 / 1C-02): prepara em segundo plano apenas os índices globais leves (indiceVe e motoModelos);
+  // tabelaDe(p) e anosSemVe(p) são calculados sob demanda só nos poucos candidatos que passam no filtro rápido de tokens.
   function prepararEmSegundoPlano() {
-    const ps = BASE.produtos, depois = window.requestIdleCallback || ((fn) => setTimeout(() => { const fim = Date.now() + 8; fn({ timeRemaining: () => fim - Date.now() }); }, 0));
-    let i = 0;
-    indiceVe();
-    const passo = (prazo) => {
-      while (i < ps.length && prazo.timeRemaining() > 1) {
-        const p = ps[i++];
-        if (Array.isArray(p.ve) && p.ve.length) { tabelaDe(p); anosNoTexto(p); } else if (p.a) anosSemVe(p);
-      }
-      if (i < ps.length) depois(passo);
-    };
-    depois(passo);
+    const depois = window.requestIdleCallback || ((fn) => setTimeout(fn, 0));
+    depois(() => { indiceVe(); depois(() => { motoModelos(); }); });
   }
   carregar().then(() => { render(); prepararEmSegundoPlano(); }).catch((e) => {
     app.innerHTML = `<div class="carregando">Não foi possível carregar o catálogo (${esc(e.message)}). Atualize a página.</div>`;

@@ -1,5 +1,5 @@
 /* Botão do canto (T-0022): a conta de quem entrou no catálogo, lida de GET /api/eu (serviço de login).
-   Mostra a logo da empresa (ou a da BAP, sem logo ou com 404), o nome e a empresa; aberto, "Trocar senha" e "Sair" e,
+   Mostra a logo da empresa (ou um avatar circular com as iniciais, sem logo ou com 404), o nome e a empresa; aberto, "Trocar senha" e "Sair" e,
    para o admin, o grupo Administração ("Criar usuários" e "Catálogos, materiais e treinamentos").
    Com "estoque: true" no /api/eu (o admin sempre; T-0034), o "Estoque" entra no alto do menu da conta, fora do grupo
    Administração, e no menu de cima.
@@ -9,7 +9,7 @@
    dele é o BAP.api (/entrar/comum.js, que vem antes). */
 (function () {
   "use strict";
-  const { esc, api, LOGO_BAP } = window.BAP;
+  const { esc, api } = window.BAP;
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = {
     usuarios: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/>'),
@@ -50,11 +50,22 @@
     api("GET", "/api/eu"); // o 401 leva ao login
   }
 
-  function logoHtml(eu, alt) {
-    const src = eu.temLogo ? "/api/eu/logo" : LOGO_BAP;
-    // com 404, a da BAP; no menu aberto, com o alt do site
-    const troca = alt ? `;this.alt='bap componentes de qualidade'` : "";
-    return `<span class="conta-logo"><img src="${src}" alt="${esc(alt)}" onerror="this.onerror=null;this.src='${LOGO_BAP}'${troca}"></span>`;
+  function iniciaisNome(nome, usuario) {
+    const limpo = String(nome || usuario || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const partes = limpo
+      .split(/\s+/)
+      .map((p) => p.replace(/[^A-Za-z0-9]/g, ""))
+      .filter((p) => p && !/^(de|da|do|das|dos|e)$/i.test(p));
+    if (partes.length >= 2) return (partes[0][0] + partes[1][0]).toUpperCase();
+    const base = (partes[0] || limpo.replace(/[^A-Za-z0-9]/g, "")).toUpperCase();
+    return base.slice(0, 2) || "US";
+  }
+
+  function avatarHtml(eu, alt, grande) {
+    const ini = esc(iniciaisNome(eu.nome, eu.usuario));
+    const cls = grande ? "conta-avatar conta-avatar-g" : "conta-avatar";
+    if (!eu.temLogo) return `<span class="${cls}" aria-hidden="true">${ini}</span>`;
+    return `<span class="conta-logo"><img src="/api/eu/logo" alt="${esc(alt)}" data-ini="${ini}" data-cls="${cls}" onerror="var p=this.parentElement;if(p){var s=document.createElement('span');s.className=this.dataset.cls;s.setAttribute('aria-hidden','true');s.textContent=this.dataset.ini;p.replaceWith(s);}"></span>`;
   }
 
   function montar(eu) {
@@ -62,7 +73,7 @@
     if (!caixa || eu.trocarSenha) return; // na troca obrigatória não há menu: a página só tem o "Sair"
     const aqui = location.pathname.replace(/\/+$/, "") || "/";
     const item = (href, ic, txt) => `<li><a href="${href}"${aqui === href ? ' aria-current="page"' : ""}>${ic}${txt}</a></li>`;
-    const altLogo = eu.temLogo ? "Logo da " + (eu.empresa || eu.nome) : "bap componentes de qualidade"; // o logo da BAP com o alt do site (MC-0007)
+    const altLogo = eu.temLogo ? "Logo da " + (eu.empresa || eu.nome) : "";
     const cnpjCliente = window.BAP.normCnpj ? window.BAP.normCnpj(eu.cnpj_cliente || eu.cnpj || "") : "";
     const cnpjFmt = eu.cnpj_formatado || (cnpjCliente && window.BAP.formatarCnpj ? window.BAP.formatarCnpj(cnpjCliente) : "");
     const qtdHist = Number(eu.historico_itens) || 0;
@@ -72,12 +83,12 @@
       : "";
     caixa.innerHTML = `
       <button type="button" class="conta-bt" aria-expanded="false" aria-controls="conta-menu">
-        ${logoHtml(eu, "")}
+        ${avatarHtml(eu, "", false)}
         <span class="conta-nome"><b>${esc(eu.nome)}</b><small>${esc(eu.empresa)}</small><span class="vh"> · menu da conta</span></span>
         ${SETA}
       </button>
       <div class="conta-menu" id="conta-menu" hidden>
-        <div class="conta-cab">${logoHtml(eu, altLogo)}<div><b>${esc(eu.nome)}</b><span>${esc(eu.empresa)}</span>${cnpjFmt ? `<span>CNPJ: ${esc(cnpjFmt)}</span>` : ""}<span>Usuário: ${esc(eu.usuario)}</span>${eu.admin ? '<span class="tag tag-escura">Admin</span>' : ""}</div></div>
+        <div class="conta-cab">${avatarHtml(eu, altLogo, true)}<div><b>${esc(eu.nome)}</b><span>${esc(eu.empresa)}</span>${cnpjFmt ? `<span>CNPJ: ${esc(cnpjFmt)}</span>` : ""}<span>Usuário: ${esc(eu.usuario)}</span>${eu.admin ? '<span class="tag tag-escura">Admin</span>' : ""}</div></div>
         <ul>
           ${itemHist}
           ${eu.estoque === true ? item("/estoque", IC.estoque, "Estoque") : ""}
