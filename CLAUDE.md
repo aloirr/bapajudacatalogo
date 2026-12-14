@@ -51,13 +51,13 @@ Pedido do Alexandre, 27/11/2026 (R-20261127-175856-alexandre), literal: "botoes 
 - **10 agentes** em `.claude/agents/`; como trabalham: `.coord/README.md`.
   - `gerente-projetos`: conversa com o Alexandre, transforma o pedido em tarefa, divide em passos, chama os agentes, cobra testes e revisão, abre o PR, colhe o "aprovado" das simulações e executa o merge.
   - Donos de pasta: `catalogo-dados` (`dados/`), `catalogo-grafico` (`catalogo_grafico/`), `web-site` (`site/` e `scripts/gerar_site.py`), `integracao-placas` (`servicos/placas/` e `servicos/login/`).
-  - Conferência: `testes` (gerar_site, buscas, prints 1366 e 390 px), `designer-ux` (especificação e revisão de UX de tela e PDF; dono de `docs/ux/`), `design-de-marca` (guarda a marca BAP no site e nos PDFs; dono de `docs/marca/`), `revisor-codigo` (revisão independente de cada PR) e `corretor-redundancias` (excesso e repetição em todo PR que muda código, site, base ou PDF, antes do fechamento; PR só de documentos passa só pelo `revisor-codigo`, R-20261123-112006-alexandre; achados RD-nnnn em `docs/qualidade/redundancias/`).
+  - Conferência: `testes` (gerar_site, buscas, prints 1366 e 390 px), `designer-ux` (especificação e revisão de UX de tela e PDF; dono de `docs/ux/`), `design-de-marca` (guarda a marca BAP no site e nos PDFs; dono de `docs/marca/`), `revisor-codigo` (revisão independente de cada PR) e `corretor-redundancias` (excesso e repetição em toda rodada, inclusive em documentos, com achados RD-nnnn em `docs/qualidade/redundancias/`).
   - `designer-ux`, `design-de-marca` e `corretor-redundancias` só leem e apontam: cada um escreve só na sua pasta.
 - **Quadro:** `.coord/quadro.md`, uma tarefa por arquivo em `.coord/tarefas/T-nnnn.md`.
   - Cada tarefa tem o pedido **literal** do Alexandre, a especificação e os critérios de aceite.
 - **Donos:** `.coord/donos.json`. Só o dono mexe na pasta.
   - `.claude/**`, `.coord/donos.json`, `render.yaml`, `.github/**`, `CLAUDE.md`, `AGENTS.md` e `.gitignore` são do **Alexandre**.
-- **Caminho:** pedido → `gerente-projetos` → tarefa → donos → `testes` → `designer-ux` e `design-de-marca` (em mudança de tela, PDF ou marca) → `revisor-codigo` → `corretor-redundancias` (só em PR que muda código, site, base ou PDF) → PR → merge.
+- **Caminho:** pedido → `gerente-projetos` → tarefa → donos → `testes` → `designer-ux` e `design-de-marca` (em mudança de tela, PDF, e-mail ou marca) → `revisor-codigo` → `corretor-redundancias` → correções e validação local → PR → merge.
   - **Merge (alinhado em 06/12/2026 ao modelo sem PO separado, igual à BAP Central, ERP e FDV):**
     - **PR comum (sem caminho de governança):** o `gerente-projetos` executa o merge direto depois de conferir o número, o SHA do head (40 caracteres), o CI verde, `verificar` limpo e as revisões LIBERADO;
     - **PR de governança:** só com o recado do **Alexandre** publicado no `bapajudacatalogo-recados` (`recados/gerente-projetos`, autor `alexandre@bapajuda.invalid`, sem `via:`) contendo `"autorizo o merge do PR #N no commit <sha de 40>"`.
@@ -93,6 +93,12 @@ Pedido do Alexandre, 27/11/2026 (R-20261127-175856-alexandre), literal: "botoes 
 - **Trava (pedido do Alexandre, 24/11/2026):** `Read`, `Grep` e a leitura pelo Bash (`cat`, `sed`, `grep`, `rg`...) em arquivo de código só depois de a sessão rodar `graphify query`, `explain` ou `path` (ou ler `graphify-out/GRAPH_REPORT.md`); arquivo grande só com offset/limit. Não desliga com `BAP_GUARDA=off`. Pastas, extensões e limite: `.claude/hooks/guarda-graphify-lib.mjs`.
 - **Depois de mudar código**, rode `graphify update .`.
 - PDFs, imagens e docs ficam fora do mapa.
+
+## Tudo Local Antes do GitHub · 13/12/2026
+
+Regra fixa do Alexandre para todos os agentes, inclusive Claude, Codex e Google. As revisões cabem a agentes distintos do autor, mesmo quando o projeto não tiver um perfil com o nome da função.
+
+> Tudo Local Antes do GitHub: desenvolver, rodar banco local (Postgres sem Docker), testes, lint, typecheck, build, coord.mjs verificar, revisões independentes (revisor-codigo, corretor-redundancias e, quando houver tela/PDF/e-mail, designer-ux e design-de-marca) e todas as correções 100% localmente antes de abrir PR. Consolidar tudo do mesmo dono na rodada em 1 único PR limpo e subir ao GitHub somente no final (1 commit/push final por PR já revisado e verde localmente), exclusivamente para o CI final obrigatório (ci-ok/conferir), Guardiões, merge e deploy sob as autorizações vigentes. Não usar o GitHub Actions como ambiente de tentativa e erro.
 
 ## Regra fixa de integração contínua · 13/12/2026
 
