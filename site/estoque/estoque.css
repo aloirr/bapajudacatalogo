@@ -1,45 +1,63 @@
-/* T-0034 · aba Estoque. Vem depois do styles.css e do entrar.css (a tabela é a table.us do styles.css, a mesma da "Criar usuários":
+/* T-0034 / T-0061 · aba Estoque. Vem depois do styles.css e do entrar.css (a tabela é a table.us do styles.css:
    cartões até 900 px). Usa só as variáveis do :root. As colunas vêm do servidor; as classes est-c-<campo> só arrumam o
-   cartão do celular. body.est-larga: a tabela com muitas colunas (admin), na largura do site, rolando de lado. */
+   cartão do celular. body.est-larga: tabela com muitas colunas (admin), na largura total do site, rolando de lado. */
 
-/* ---------- cabeçalho da página ---------- */
-.pg-cab .est-posicao b { font-weight: 600; }
-.pg-larga { max-width: 1200px; } /* poucas colunas: a largura das outras páginas do admin */
-body.est-larga .pg-larga, body.est-larga .pg-cab-in { max-width: var(--largura); } /* o título alinha com a busca e a tabela */
+/* ---------- cabeçalho compacto integrado à busca-faixa ---------- */
+.est-faixa-cab { max-width: var(--largura); margin: 0 auto; padding: 10px 16px 6px; color: var(--branco);
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; }
+.est-faixa-cab h1 { margin: 0; font-size: var(--fs-h1); line-height: 1.2; color: var(--branco); }
+.est-faixa-cab .est-posicao { margin: 0; font-size: var(--fs-tab); color: var(--branco); }
+.est-faixa-cab .est-posicao b { font-weight: 600; }
+.est-faixa-cab .est-posicao[hidden] { display: none; }
+#busca-topo { padding: 4px 16px 20px; }
 
-/* ---------- busca, filtros (T-0035) e "Somente produtos com estoque" ----------
-   Computador: o .est-filtros some da árvore (display: contents) e tudo corre na .us-barra, na ordem do HTML, numa linha
-   ou em duas: busca, Filial, Categoria, Sistema, Família, a caixa e o "Limpar filtros". O botão "Filtros" só existe no celular. */
-.est-barra .est-q { flex: 1 1 320px; } /* o texto de exemplo cabe inteiro */
-.est-barra .est-filial { flex: 0 1 220px; }
-.est-barra .est-sel { flex: 1 1 180px; max-width: 280px; }
-.est-barra .est-com { flex: none; }
-.est-barra [hidden] { display: none; }
-.est-filtros { display: contents; }
-.est-bt-filtros { display: none; }
+/* ---------- largura total (MENOS É MAIS) e cabeçalho de resultados ---------- */
+.pagina-busca .res-topo { margin: 12px 0 10px; }
+.pagina-busca .res-topo h2 { font-size: var(--fs-h1); margin: 0; color: var(--escuro); }
+.res-conteudo { min-width: 0; }
+body:not(.est-larga) table.est { min-width: 0; width: 100%; }
+
+/* ---------- grupo Estoque na coluna lateral / modal Filtrar ---------- */
+.est-sel-bloco { display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 8px; }
+.est-sel-bloco label { font-size: 12px; font-weight: 600; color: var(--texto-2); }
+.est-sel-bloco select { width: 100%; height: 34px; border: 1px solid var(--borda-campo); border-radius: 6px;
+  padding: 0 8px; font: inherit; font-size: 13px; color: var(--texto); background: var(--branco); }
+dialog.painel-c .est-sel-bloco select { height: 44px; font-size: 14px; border-radius: 8px; }
+dialog.painel-c .painel-cab { padding: 6px 6px 6px 16px; }
+dialog.painel-c .painel-x:focus-visible { outline-offset: -3px; }
+dialog.painel-c .painel-cab b:focus { outline: none; }
 
 /* ---------- tabela ---------- */
-.est-rolar { overflow-x: auto; border-radius: var(--raio); box-shadow: var(--sombra); background: var(--branco); }
+.est-rolar { overflow-x: auto; border-radius: var(--raio); box-shadow: var(--sombra); background: var(--branco);
+  scrollbar-width: thin; scrollbar-color: var(--borda-campo) var(--fundo); }
+.est-rolar::-webkit-scrollbar { height: 10px; }
+.est-rolar::-webkit-scrollbar-track { background: var(--fundo); border-radius: 5px; }
+.est-rolar::-webkit-scrollbar-thumb { background: var(--borda-campo); border-radius: 5px; border: 2px solid var(--fundo); }
+.est-rolar::-webkit-scrollbar-thumb:hover { background: var(--texto-2); }
 .est-rolar table.us { box-shadow: none; border-radius: 0; overflow: visible; }
 table.est th { white-space: nowrap; }
 table.est .est-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .est-cod { font-weight: 600; color: var(--escuro); white-space: nowrap; }
-table.est td.est-c-cidade, table.est td.est-c-filial_bap { white-space: nowrap; } /* filial e nº filial sem quebra */
+table.est td.est-c-cidade, table.est td.est-c-filial_bap { white-space: nowrap; }
 table.est td.est-c-estoque b { font-size: 16px; color: var(--escuro); }
+.est-desc-txt { display: block; color: var(--texto); }
+.est-casou { display: block; margin-top: 2px; font-size: 12px; color: var(--verde-txt); font-weight: 500; }
 .est-vazio { color: var(--texto-2); }
 .est-td-mais { display: none; }
-.est-nada { color: var(--texto-2); font-size: 14px; }
+.est-aviso-vazio { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio);
+  padding: 28px 20px; text-align: center; box-shadow: var(--sombra); }
+.est-aviso-vazio b { display: block; font-size: 16px; color: var(--escuro); margin-bottom: 6px; }
+.est-aviso-vazio p { margin: 0; font-size: 14px; color: var(--texto-2); }
 .est-lista-carregando { padding: 40px 16px; }
 .est-mais { display: flex; justify-content: center; margin: 16px 0 0; }
 .est-mais[hidden] { display: none; }
 .est-erro .bt { margin-top: 4px; }
 
-/* computador: a caixa da tabela tem altura máxima, o cabeçalho fica parado no alto e a barra de rolar de lado fica sempre
-   à vista. Com muitas colunas (admin), a tabela rola de lado com a 1ª coluna (filial) parada à esquerda. */
+/* computador: cabeçalho da tabela fixo ao rolar e 1ª coluna (filial) fixa na visão admin */
 @media (min-width: 901px) {
   .est-rolar { overflow: auto; max-height: calc(100vh - var(--alto-topo) - 24px); }
   table.est thead th { position: sticky; top: 0; z-index: 2; }
-  table.est td.est-c-id_produto { white-space: nowrap; } /* o ID não quebra no hífen */
+  table.est td.est-c-id_produto { white-space: nowrap; }
   body.est-larga table.est { min-width: 2300px; }
   body.est-larga table.est td.est-c-descricao_produto { min-width: 280px; }
   body.est-larga table.est td:first-child { position: sticky; left: 0; z-index: 1; background: var(--branco); box-shadow: 1px 0 0 var(--linha); }
@@ -47,19 +65,13 @@ table.est td.est-c-estoque b { font-size: 16px; color: var(--escuro); }
   table.est tbody tr:hover td { background: var(--verde-claro); }
 }
 
-/* celular e tablet: cada linha vira um cartão (as regras da table.us); filial e nº filial no alto, depois o código e o
-   estoque lado a lado, depois a descrição. 3 colunas: filial | nº filial (e o código embaixo) | estoque */
+/* celular e tablet: cartões table.us, alvos táteis >= 44 px e sublinha Ref./Compatível abaixo da descrição */
 @media (max-width: 900px) {
+  .est-faixa-cab { padding: 8px 16px 4px; gap: 2px 12px; }
   .est-rolar { overflow: visible; box-shadow: none; background: none; border-radius: 0; }
-  /* celular e tablet: busca e caixa sempre à vista; Filial, Categoria, Sistema e Família atrás do "Filtros (N)" */
-  .est-barra .est-com { flex: 1 1 100%; }
-  .est-bt-filtros { display: inline-flex; height: 44px; padding: 0 18px; font-size: 14px; }
-  .est-filtros { display: none; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .est-aberta .est-filtros { display: grid; }
-  .est-barra .est-filtros .campo { max-width: none; }
   table.est tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; }
   table.est td { grid-column: 1 / -1; }
-  body.est-larga table.est td[data-rot]::before { flex-basis: 142px; } /* admin: "Custo do produto" cabe numa linha e os valores alinham; no vendedor fica o de 104 px, e o Fornecedor não quebra */
+  body.est-larga table.est td[data-rot]::before { flex-basis: 142px; }
   table.est td.est-c-cidade, table.est td.est-c-filial_bap { grid-row: 1; padding-bottom: 0; align-items: baseline; }
   table.est td.est-c-cidade { grid-column: 1; font-size: 13px; font-weight: 600; color: var(--texto-2); }
   table.est td.est-c-filial_bap { grid-column: 2 / -1; font-size: 12px; color: var(--texto-2); }
@@ -70,19 +82,21 @@ table.est td.est-c-estoque b { font-size: 16px; color: var(--escuro); }
   table.est td.est-c-cod_produto .est-cod { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
   table.est td.est-c-estoque { justify-content: flex-end; }
   table.est td.est-c-estoque b::after { content: " un."; font-size: 13px; font-weight: 500; color: var(--texto-2); }
-  table.est td.est-c-descricao_produto { border-bottom: 1px solid var(--linha); padding-bottom: 8px; margin-bottom: 4px; }
+  table.us.est td.est-c-descricao_produto { display: flex; flex-direction: column; gap: 2px;
+    border-bottom: 1px solid var(--linha); padding-bottom: 8px; margin-bottom: 4px; }
   table.est td.est-c-descricao_produto::before { display: none; }
-  table.est td.est-c-id_produto { overflow-wrap: anywhere; word-break: break-all; } /* quebra em qualquer ponto, sem preferir o hífen */
+  .est-casou { font-size: 12.5px; }
+  table.est td.est-c-id_produto { overflow-wrap: anywhere; word-break: break-all; }
   table.est .est-num { text-align: left; }
   table.est td.est-extra { display: none; }
   table.est tr.aberta td.est-extra { display: flex; }
   table.est td.est-td-mais { display: block; padding-top: 8px; }
-  /* "+ Detalhes": botão neutro, 44 px de toque, sem a borda verde em todo cartão */
   .est-bt-mais { width: 100%; height: 44px; justify-content: center; font-size: 14px; background: var(--branco); color: var(--verde-txt);
     border: 1px solid var(--borda-campo); }
   .est-bt-mais:hover { background: var(--verde-claro); border-color: var(--borda-campo); color: var(--verde-txt); }
   .est-mais .bt { width: 100%; justify-content: center; }
 }
-@media (max-width: 599px) {
-  .est-filtros { grid-template-columns: minmax(0, 1fr); } /* 390 px: um filtro por linha, o nome inteiro à vista */
+
+@media (max-width: 640px) {
+  dialog.painel-c .est-sel-bloco select { font-size: 16px; }
 }
