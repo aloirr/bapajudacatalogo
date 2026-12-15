@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Estoque · Catálogo online BAP</title>
 <meta name="robots" content="noindex">
-<!-- T-0034 · aba Estoque (interna). O servidor de login entrega esta página só ao admin e a quem tem a permissão
+<!-- T-0034 / T-0061 · aba Estoque (interna). O servidor de login entrega esta página só ao admin e a quem tem a permissão
      "Pode ver o estoque"; os outros recebem 404. A página não traz dado nenhum: tudo vem de GET /api/estoque. -->
 <link rel="icon" href="/assets/logo_escuro.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,34 +30,16 @@
   </div>
 </header>
 <main id="app" tabindex="-1">
-<div class="pg-cab"><div class="pg-cab-in">
-  <p class="trilha"><a href="/#/">Catálogo</a> › Estoque</p>
-  <h1>Estoque</h1>
-  <p class="est-posicao" id="est-posicao" hidden>Posição de <b id="est-data"></b> às <b id="est-hora"></b></p>
-</div></div>
-<div class="pg pg-larga">
-  <div class="us-barra est-barra">
-    <div class="campo est-q"><label for="est-busca">Buscar</label><input id="est-busca" type="search" placeholder="Código, fornecedor ou descrição" autocomplete="off"></div>
-    <!-- T-0035: no celular, Filial, Categoria, Sistema e Família ficam atrás do botão "Filtros (N)"; no computador, sempre à vista.
-         O HTML segue a ordem da tela (o Tab também): busca, "Filtros", os quatro filtros, a caixa e o "Limpar filtros" -->
-    <button type="button" class="bt bt-claro est-bt-filtros" id="est-bt-filtros" aria-expanded="false" aria-controls="est-filtros">Filtros<span id="est-n-filtros"></span></button>
-    <div class="est-filtros" id="est-filtros">
-      <div class="campo est-filial"><label for="est-filial">Filial</label>
-        <select id="est-filial"><option value="">Todas</option></select></div>
-      <div class="campo est-sel"><label for="est-categoria">Categoria</label>
-        <select id="est-categoria"><option value="">Todas</option></select></div>
-      <div class="campo est-sel"><label for="est-sistema">Sistema</label>
-        <select id="est-sistema"><option value="">Todos</option></select></div>
-      <div class="campo est-sel"><label for="est-familia">Família</label>
-        <select id="est-familia"><option value="">Todas</option></select></div>
+  <div class="busca-faixa">
+    <div class="est-faixa-cab">
+      <h1>Estoque</h1>
+      <p class="est-posicao" id="est-posicao" hidden>Posição de <b id="est-data"></b> às <b id="est-hora"></b></p>
     </div>
-    <label class="opcao est-com"><input id="est-com" type="checkbox">Somente produtos com estoque</label>
-    <button type="button" class="limpar-tudo est-limpar" id="est-limpar" hidden>Limpar filtros</button>
+    <div id="busca-topo"></div>
   </div>
-  <p class="us-total" id="est-total" aria-live="polite"></p>
-  <div id="est-lista"><div class="carregando">Carregando o estoque…</div></div>
-  <div class="est-mais" id="est-mais" hidden><button type="button" class="bt bt-claro" id="est-mais-bt"></button></div>
-</div>
+  <div class="pagina-busca" id="est-pagina">
+    <div class="carregando est-lista-carregando">Carregando o estoque…</div>
+  </div>
 </main>
 <footer class="rodape">
   <div class="rodape-in">
