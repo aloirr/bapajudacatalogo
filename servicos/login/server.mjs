@@ -639,13 +639,14 @@ export async function criarServico(opcoes = {}) {
     const j = JSON.parse(await fsp.readFile(arq, 'utf8'));
     const lista = [];
     const mapa = new Map();
-    for (const p of Array.isArray(j?.produtos) ? j.produtos : []) {
+    const produtos = Array.isArray(j?.produtos) ? j.produtos : [];
+    for (const p of produtos) {
       if (p && typeof p.c === 'string' && p.c.trim()) {
         lista.push(p.c);
         mapa.set(p.c.trim().toUpperCase(), typeof p.d === 'string' ? p.d.trim() : '');
       }
     }
-    produtosCache = { k, corpo: JSON.stringify({ total: lista.length, codigos: lista }), mapa };
+    produtosCache = { k, corpo: JSON.stringify({ total: lista.length, codigos: lista }), mapa, produtos };
     return produtosCache;
   }
 
@@ -887,9 +888,11 @@ export async function criarServico(opcoes = {}) {
     if (v === null || v === '' || !/^\d{1,9}$/.test(v)) return padrao;
     return Math.min(max, Math.max(min, Number(v)));
   };
-  function apiEstoque(req, res, s, url) {
+  async function apiEstoque(req, res, s, url) {
     if (req.method !== 'GET') return metodoErrado(res, 'GET');
     const ps = new URLSearchParams(url.split('?')[1] || '');
+    let catalogo = null;
+    try { catalogo = (await carregarProdutosCache()).produtos; } catch { /* catálogo opcional: estoque segue sem ele */ }
     const r = estoque.consultar({
       q: ps.get('q') || '',
       filial: ps.get('filial') || '',
@@ -897,6 +900,16 @@ export async function criarServico(opcoes = {}) {
       categoria: ps.get('categoria') || '',
       sistema: ps.get('sistema') || '',
       familia: ps.get('familia') || '',
+      li: ps.getAll('li'),
+      ca: ps.getAll('ca'),
+      si: ps.getAll('si'),
+      fa: ps.getAll('fa'),
+      vm: ps.get('vm') || '',
+      vmo: ps.get('vmo') || '',
+      va: ps.get('va') || '',
+      vmt: ps.get('vmt') || '',
+      vv: ps.get('vv') || '',
+      catalogo,
       desde: inteiro(ps.get('desde'), 0, 0, 1e9),
       limite: inteiro(ps.get('limite'), LIMITE_PADRAO, 1, LIMITE_MAX),
       admin: s.u.admin === true,

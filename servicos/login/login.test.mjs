@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { criarServico, caminhoLogico, tipoDaImagem, voltaSegura, podeVerEstoque, SESSAO_MS, JANELA_ERROS_MS } from './server.mjs';
-import { lerXlsx, criarEstoque, DESCOMPACTADO_MAX, LINHAS_MAX } from './estoque.mjs';
+import { lerXlsx, criarEstoque, extrairCodigosRef, coletarMarcasCatalogo, DESCOMPACTADO_MAX, LINHAS_MAX } from './estoque.mjs';
 import { zipar, xlsxFicticio } from './xlsx-ficticio.mjs';
 import { proximaRecarga, agendarRecarga } from './recarga.mjs';
 import { cnpjValido, temCampoProibido } from './historico.mjs';
@@ -980,7 +980,8 @@ test('estoque: o vendedor recebe só a lista branca; nenhuma chave nem valor de 
     for (const c of r.json.colunas) assert.ok(!CHAVES_INTERNAS.test(c.campo) && !CHAVES_INTERNAS.test(c.rotulo), c.campo);
     for (const m of MARCAS_INTERNAS) assert.ok(!r.texto.includes(m), `vazou ${m} em ${q}`);
     for (const l of r.json.linhas) assert.deepEqual(Object.keys(l), ['CIDADE', 'FILIAL_BAP', 'COD_PRODUTO', 'DESCRICAO_PRODUTO', 'FORNECEDOR', 'ESTOQUE']);
-    assert.deepEqual(Object.keys(r.json).sort(), ['colunas', 'desde', 'filiais', 'limite', 'linhas', 'opcoes', 'posicao', 'total']);
+    assert.deepEqual(Object.keys(r.json).sort(), ['colunas', 'desde', 'filiais', 'filtros', 'limite', 'linhas', 'motivos', 'opcoes', 'posicao', 'total', 'veiculos']);
+    assert.equal(r.json.motivos.length, r.json.linhas.length);
     // As opções (T-0035) são só nomes de classificação: listas de texto, sem nenhum valor interno.
     assert.deepEqual(Object.keys(r.json.opcoes), ['categorias', 'sistemas', 'familias']);
     for (const lista of Object.values(r.json.opcoes)) assert.ok(lista.every((x) => typeof x === 'string'));
@@ -1920,4 +1921,142 @@ test('1C-04 / RD-3C-04: PDF A4 de orçamento embute logotipo oficial (/XObject /
   // Trava inegociável: zero preço, valor ou estoque
   assert.ok(!/(?:R\$|pre[cç]o|estoque|valor|margem|custo)/i.test(pdfTxt), 'PDF não pode conter preço/valor/estoque');
 });
+
+test('estoque (T-0061): pesquisa igual à de Produtos — referências cruzadas (Psl) sem marca de concorrente, veículo, ano, filtros sobre universo e segurança do vendedor', async () => {
+  const siteReal = path.resolve(AQUI, '..', '..', 'site');
+  const prodJson = JSON.parse(fs.readFileSync(path.join(siteReal, 'data', 'produtos.json'), 'utf8'));
+  const catalogo = prodJson.produtos;
+
+  const cab = ['DATA', 'HORA', 'CIDADE', 'FILIAL_BAP', 'ID_PRODUTO', 'COD_FORNECEDOR', 'FORNECEDOR', 'COD_PRODUTO',
+    'DESCRICAO_PRODUTO', 'ESTOQUE', 'FILIAL_CD', 'PPEDIDO', 'ORIGEM_CUSTO', 'TABELA_CAPITAL', 'PRECO_CAPITAL', 'TABELA_INTERIOR',
+    'PRECO_INTERIOR', 'MARKUP_CAPITAL', 'MARKUP_INTERIOR', 'CATEGORIA', 'SISTEMA', 'FAMILIA', 'LINHA', 'SUCATA', 'CUSTO_TOTAL'];
+  const lin = (cod, desc, forn, est, cat, sis, fam, li, cid = 'BELÉM', fil = '40101005') => ({
+    DATA: 46366, HORA: 0.4743, CIDADE: cid, FILIAL_BAP: fil, ID_PRODUTO: `ID-${cod}`, COD_FORNECEDOR: `CF-${cod}`,
+    FORNECEDOR: forn, COD_PRODUTO: cod, DESCRICAO_PRODUTO: desc, ESTOQUE: est, FILIAL_CD: '40101002',
+    PPEDIDO: 14.5, ORIGEM_CUSTO: 'SECRET_ORIG', TABELA_CAPITAL: 'TAB_SEC', PRECO_CAPITAL: 29.9,
+    TABELA_INTERIOR: 'TAB_INT', PRECO_INTERIOR: 31.9, MARKUP_CAPITAL: 1.85, MARKUP_INTERIOR: 1.95,
+    CATEGORIA: cat, SISTEMA: sis, FAMILIA: fam, LINHA: li, SUCATA: 0, CUSTO_TOTAL: 16.2,
+  });
+  const buf = xlsxFicticio(cab, [
+    lin('FLU6331', 'FILTRO DE ÓLEO', 'BAP Filtros', 42, 'PEÇAS', 'FILTRAÇÃO', 'FILTROS DE ÓLEO', 'LEVE E PESADA'),
+    lin('FLU6006', 'FILTRO OLEO LUBRIFICANTE', 'BAP Filtros', 27, 'PEÇAS', 'FILTRAÇÃO', 'FILTROS DE ÓLEO', 'LEVE'),
+    lin('FLU6011', 'FILTRO OLEO LUBRIFICANTE', 'BAP Filtros', 64, 'PEÇAS', 'FILTRAÇÃO', 'FILTROS DE ÓLEO', 'LEVE'),
+    lin('FLU6012', 'FILTRO OLEO LUBRIFICANTE', 'BAP Filtros', 15, 'PEÇAS', 'FILTRAÇÃO', 'FILTROS DE ÓLEO', 'LEVE'),
+    lin('FLU6014', 'FILTRO OLEO LUBRIFICANTE', 'BAP Filtros', 0, 'PEÇAS', 'FILTRAÇÃO', 'FILTROS DE ÓLEO', 'LEVE'),
+    lin('FLU6017', 'FILTRO OLEO LUBRIFICANTE', 'BAP Filtros', 33, 'PEÇAS', 'FILTRAÇÃO', 'FILTROS DE ÓLEO', 'LEVE'),
+    lin('KAC11409', 'KIT AMORTECEDOR COMPLETO', 'BAP Suspensão', 19, 'PEÇAS', 'SUSPENSÃO', 'AMORTECEDORES E KITS', 'LEVE'),
+    lin('BAP45100', 'KIT RELACAO MOTO', 'BAP Motos', 35, 'PEÇAS LINHA MOTO', 'TRANSMISSÃO', 'KIT RELAÇÃO', 'MOTO'),
+    lin('FLU6331', 'FILTRO DE ÓLEO', 'BAP Filtros', 12, 'PEÇAS', 'FILTRAÇÃO', 'FILTROS DE ÓLEO', 'LEVE E PESADA', 'MANAUS', '40101002'),
+  ]);
+  const est = criarEstoque({ url: null });
+  await est.pronto;
+  est.aplicarBuffer(buf);
+
+  // 1. Busca "Psl" em Belém acha os 6 filtros PSL com Ref.: PSL... e zero marca comercial de concorrente ou campo interno
+  const rPsl = est.consultar({ q: 'Psl', filial: '40101005', catalogo, admin: false });
+  assert.equal(rPsl.total, 6);
+  assert.deepEqual(rPsl.linhas.map((l) => l.COD_PRODUTO), ['FLU6331', 'FLU6006', 'FLU6011', 'FLU6012', 'FLU6014', 'FLU6017']);
+  assert.ok(rPsl.motivos.every((m) => /^Ref\.: PSL\d+/i.test(m)), `motivos inválidos: ${JSON.stringify(rPsl.motivos)}`);
+  const rawPsl = JSON.stringify(rPsl);
+  for (const proibido of ['TECFIL', 'COFAP', 'NAKATA', 'SUNRISE', 'SECRET_ORIG', 'PPEDIDO', 'PRECO_CAPITAL', 'CUSTO_TOTAL']) {
+    assert.ok(!rawPsl.includes(proibido), `não pode vazar ${proibido} na resposta do vendedor`);
+  }
+  assert.ok(rPsl.linhas.every((l) => Object.keys(l).length === 6));
+
+  // 2. Filtros vêm só do universo da busca "Psl" em Belém (sem MOTO / SUSPENSÃO / TRANSMISSÃO zerados)
+  assert.deepEqual(rPsl.filtros.linha.map((x) => [x.valor, x.n, x.u]), [['LEVE', 5, 5], ['LEVE E PESADA', 1, 1]]);
+  assert.deepEqual(rPsl.filtros.sistema.map((x) => [x.valor, x.n]), [['FILTRAÇÃO', 6]]);
+  assert.equal(rPsl.filtros.com_estoque_total, 5);
+
+  // 3. Marcar "Somente com estoque" mantém as opções do universo na mesma ordem (u) e reduz n para 4/1
+  const rPslCom = est.consultar({ q: 'Psl', filial: '40101005', comEstoque: true, catalogo, admin: false });
+  assert.equal(rPslCom.total, 5);
+  assert.deepEqual(rPslCom.filtros.linha.map((x) => [x.valor, x.n, x.u]), [['LEVE', 4, 5], ['LEVE E PESADA', 1, 1]]);
+
+  // 4. Filtro de veículo (VW Gol 2012) encontra KAC11409 com motivo "Compatível · ..."
+  const rVei = est.consultar({ vm: 'VW', vmo: 'Gol', va: '2012', filial: '40101005', catalogo, admin: false });
+  assert.ok(rVei.linhas.some((l) => l.COD_PRODUTO === 'KAC11409'), 'deve achar KAC11409 para VW Gol 2012');
+  const idxKac = rVei.linhas.findIndex((l) => l.COD_PRODUTO === 'KAC11409');
+  assert.match(rVei.motivos[idxKac], /^Compatível · Volkswagen Gol/i);
+  assert.ok(rVei.veiculos.marcas.some((m) => /VOLKSWAGEN/i.test(m.valor) && m.n >= 1));
+
+  // 5. Busca com sinônimo de montadora (VW Saveiro 2020) encontra KAC11409 e não casa ano fora da faixa (1990)
+  const rVw = est.consultar({ q: 'vw saveiro 2020', filial: '40101005', catalogo, admin: false });
+  assert.ok(rVw.linhas.some((l) => l.COD_PRODUTO === 'KAC11409'));
+  const rAnoFora = est.consultar({ q: 'vw saveiro 1990', filial: '40101005', catalogo, admin: false });
+  assert.ok(!rAnoFora.linhas.some((l) => l.COD_PRODUTO === 'KAC11409'));
+
+  // 6. Item fora do catálogo (BAP45100) continua achável pelos campos da planilha
+  const rFora = est.consultar({ q: 'BAP45100', filial: '40101005', catalogo, admin: false });
+  assert.equal(rFora.total, 1);
+  assert.equal(rFora.linhas[0].COD_PRODUTO, 'BAP45100');
+
+  // 7. Admin recebe as 23 colunas na busca T-0061
+  const rAdm = est.consultar({ q: 'Psl', filial: '40101005', catalogo, admin: true });
+  assert.equal(rAdm.total, 6);
+  assert.equal(rAdm.colunas.length, 23);
+  assert.equal(rAdm.linhas[0].PRECO_CAPITAL, 29.9);
+
+  // 8. Ponta a ponta via HTTP /api/estoque cruzando com site/data/produtos.json real
+  const srvXlsx = http.createServer((req, res) => { res.writeHead(200); res.end(buf); });
+  await new Promise((r) => srvXlsx.listen(0, '127.0.0.1', r));
+  const portaX = srvXlsx.address().port;
+  try {
+    const s = await subir({ raiz: 'real', estoqueUrl: `http://127.0.0.1:${portaX}/est.xlsx` });
+    const eA = await s.pedir('/api/entrar', { metodo: 'POST', corpo: { usuario: 'admin', senha: SENHA_INICIAL } });
+    const tA = await s.pedir('/api/trocar-senha', { metodo: 'POST', cookie: cookieDe(eA), corpo: { senhaNova: falsa('admin-t0061') } });
+    const adm = cookieDe(tA);
+    const sVend = falsa('vend-t0061');
+    await s.pedir('/api/usuarios', { metodo: 'POST', cookie: adm, corpo: { usuario: 'vend.t0061', nome: 'Vendedor T61', senha: sVend, estoque: true } });
+    const eV = await s.pedir('/api/entrar', { metodo: 'POST', corpo: { usuario: 'vend.t0061', senha: sVend } });
+    const tV = await s.pedir('/api/trocar-senha', { metodo: 'POST', cookie: cookieDe(eV), corpo: { senhaNova: falsa('vend-t0061-n') } });
+    const vend = cookieDe(tV);
+
+    const hPsl = await s.pedir('/api/estoque?q=Psl&filial=40101005', { cookie: vend });
+    assert.equal(hPsl.status, 200);
+    assert.equal(hPsl.json.total, 6);
+    assert.ok(hPsl.json.motivos.every((m) => /^Ref\.: PSL\d+/i.test(m)));
+    assert.ok(!/TECFIL|PPEDIDO|PRECO_CAPITAL|SECRET_ORIG/.test(hPsl.texto));
+
+    const hVei = await s.pedir('/api/estoque?vm=VW&vmo=Gol&va=2012&filial=40101005&li=LEVE', { cookie: vend });
+    assert.equal(hVei.status, 200);
+    assert.ok(hVei.json.linhas.some((l) => l.COD_PRODUTO === 'KAC11409'));
+  } finally {
+    await new Promise((r) => srvXlsx.close(r));
+  }
+
+  // 9. Versão (vv=MSI) não derruba linha de catálogo sem versão livre específica (revisor-codigo #1)
+  const rVeiMsi = est.consultar({ vm: 'VW', vmo: 'Gol', va: '2012', vmt: '1.6', vv: 'MSI', filial: '40101005', catalogo, admin: false });
+  assert.ok(rVeiMsi.linhas.some((l) => l.COD_PRODUTO === 'KAC11409'), 'vv=MSI deve manter compatibilidade quando ve não restringe versão livre');
+
+  // 10. Filtro selecionado fora do universo preserva o rótulo original acentuado (revisor-codigo #2)
+  const rAcento = est.consultar({ q: 'Psl', filial: '40101005', ca: ['TRANSMISSÃO'], catalogo, admin: false });
+  assert.equal(rAcento.total, 0);
+  assert.ok(rAcento.filtros.categoria.some((x) => x.valor === 'TRANSMISSÃO' && x.n === 0), 'deve preservar acento no filtro selecionado fora do universo');
+
+  // 11. Varredura em 100% das referências de site/data/produtos.json: zero marca comercial concorrente e zero pontuação residual
+  const marcasProibidas = coletarMarcasCatalogo(catalogo);
+  let totalRefs = 0;
+  for (const prod of catalogo) {
+    for (const ref of Array.isArray(prod.r) ? prod.r : []) {
+      for (const it of extrairCodigosRef(ref, marcasProibidas)) {
+        totalRefs++;
+        assert.ok(!/^[^A-Za-z0-9]|[^A-Za-z0-9]$/.test(it.rotulo), `pontuação residual em ${prod.c}: ${it.rotulo}`);
+        for (const tok of it.rotulo.split(/\s+/)) {
+          const nu = tok.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+          assert.ok(!marcasProibidas.has(nu), `marca proibida "${nu}" vazou em ${prod.c}: ${it.rotulo}`);
+        }
+      }
+    }
+  }
+  assert.ok(totalRefs > 10000, 'deve varrer todo o catálogo real');
+  assert.deepEqual(extrairCodigosRef({ m: 'COFAP', c: 'Cofap GP32675' }, marcasProibidas).map((x) => x.rotulo), ['GP32675']);
+  assert.deepEqual(extrairCodigosRef({ m: 'NAKATA', c: 'Nakata HG 33010' }, marcasProibidas).map((x) => x.rotulo), ['HG 33010']);
+  assert.deepEqual(extrairCodigosRef({ m: 'FORD', c: 'ORIGINAL MOTORCRAFT J2MJ3290AA' }, marcasProibidas).map((x) => x.rotulo), ['J2MJ3290AA']);
+  assert.deepEqual(extrairCodigosRef({ m: 'RADNAQ', c: 'Radnaq FLUIDO FREIOS DOT3' }, marcasProibidas), []);
+  assert.deepEqual(extrairCodigosRef({ m: 'DELLA', c: 'ROSA P02645' }, marcasProibidas).map((x) => x.rotulo), ['P02645']);
+  assert.deepEqual(extrairCodigosRef({ m: 'CÓD. ORIGINAL', c: 'XC453503DA - ZF 8097975915' }, marcasProibidas).map((x) => x.rotulo), ['XC453503DA', '8097975915']);
+});
+
+
 
